@@ -1,0 +1,42 @@
+# Bored Games
+
+A responsive board-game site with four local pass-and-play games and live online private rooms for **Four in a Row**.
+
+- **Chess (2 players, local):** Legal moves, castling, en passant, promotion, checkmate, and draws. Repetition and fifty-move draws are applied automatically.
+- **Checkers (2 players, local):** American rules with mandatory captures, multi-jumps, and kings.
+- **Four in a Row (2 players, online & local):** Drop discs into columns and connect four in any direction. Create a private room to play across two devices using a 6-character code or invite link.
+- **Word Tiles (2–4 players, local):** Make words from a shared letter rack, one turn per player per round. Score one point per letter over four rounds. Set the player count and press **Restart** to start a new match with that count.
+
+## Run locally (with live multiplayer)
+
+Requires Node.js 18 or newer.
+
+```sh
+npm install
+npm start
+```
+
+Then open <http://localhost:3000>. To test online multiplayer by yourself, open a second browser tab, click **Create a room** in the first tab, and either paste the invite link or enter the 6-character room code in the second tab.
+
+You can still open `index.html` directly for local pass-and-play, though live rooms require running `npm start`.
+
+## Deploy online (free on Render)
+
+This repo includes a `render.yaml` blueprint for [Render](https://render.com) (free tier, supports WebSockets):
+
+1. Push this repo to GitHub.
+2. Sign in to [render.com](https://render.com) with GitHub.
+3. Click **New + → Blueprint** (or **Web Service**), select the `bored-games` repository, and click **Deploy**.
+4. Render will give you a live `https://...onrender.com` URL you can share with friends and family.
+
+*(Note: On Render’s free tier, the server sleeps after ~15 minutes of inactivity and takes ~30 seconds to wake up on the first visit.)*
+
+## Tests
+
+```sh
+npm test
+```
+
+## Credits
+
+Chess rules use chess.js 1.4.0 (BSD-2-Clause). Word Tiles uses a subset of word-list 4.1.0 (MIT), limited to words that can be made from the available racks. Both licenses are in `vendor/`.

@@ -1,0 +1,172 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { WebSocket } = require('ws');
+const { createAppServer } = require('../server.js');
+
+function startTestServer() {
+  const { server, wss, rooms } = createAppServer();
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      resolve({
+        baseUrl: `http://127.0.0.1:${port}`,
+        wsUrl: `ws://127.0.0.1:${port}/ws`,
+        rooms,
+        close: () => new Promise((done) => {
+          for (const client of wss.clients) client.terminate();
+          wss.close(() => server.close(done));
+        }),
+      });
+    });
+  });
+}
+
+function connectClient(wsUrl) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    const queue = [];
+    const waiters = [];
+
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(String(raw));
+      if (waiters.length) waiters.shift()(msg);
+      else queue.push(msg);
+    });
+
+    ws.once('open', () => {
+      resolve({
+        ws,
+        send: (payload) => ws.send(JSON.stringify(payload)),
+        next: (predicate) => new Promise((done, fail) => {
+          const timer = setTimeout(() => fail(new Error('Timed out waiting for message')), 2000);
+          function check(msg) {
+            if (!predicate || predicate(msg)) {
+              clearTimeout(timer);
+              done(msg);
+            } else {
+              waiters.push(check);
+            }
+          }
+          while (queue.length) {
+            const msg = queue.shift();
+            if (!predicate || predicate(msg)) {
+              clearTimeout(timer);
+              done(msg);
+              return;
+            }
+          }
+          waiters.push(check);
+        }),
+        close: () => new Promise((done) => {
+          if (ws.readyState === WebSocket.CLOSED) return done();
+          ws.once('close', done);
+          ws.close();
+        }),
+      });
+    });
+    ws.once('error', reject);
+  });
+}
+
+test('HTTP server serves static app files, health endpoint, and blocks server source', async () => {
+  const app = await startTestServer();
+  try {
+    const home = await fetch(app.baseUrl);
+    assert.equal(home.status, 200);
+    assert.match(await home.text(), /Bored Games/);
+
+    const health = await fetch(`${app.baseUrl}/health`);
+    assert.equal(health.status, 200);
+    assert.deepEqual(await health.json(), { ok: true, rooms: 0 });
+
+    const blocked = await fetch(`${app.baseUrl}/server.js`);
+    assert.equal(blocked.status, 404);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Two players can create, join, play Four in a Row, reconnect, and rematch', async () => {
+  const app = await startTestServer();
+  try {
+    const p1 = await connectClient(app.wsUrl);
+    p1.send({ type: 'create', game: 'four', name: 'Family Night', playerName: 'Alex' });
+    const created = await p1.next((m) => m.type === 'joined');
+    assert.match(created.code, /^[A-Z0-9]{6}$/);
+    assert.equal(created.seat, 1);
+    assert.equal(created.room.ready, false);
+    assert.equal(created.room.name, 'Family Night');
+
+    // Cannot move before opponent joins
+    p1.send({ type: 'move', col: 0 });
+    const waitErr = await p1.next((m) => m.type === 'error');
+    assert.match(waitErr.message, /Waiting for a second player/);
+
+    // Player 2 joins with the code
+    const p2 = await connectClient(app.wsUrl);
+    p2.send({ type: 'join', code: created.code, playerName: 'Sam' });
+    const joined2 = await p2.next((m) => m.type === 'joined');
+    assert.equal(joined2.seat, 2);
+    assert.equal(joined2.room.ready, true);
+    const p1Ready = await p1.next((m) => m.type === 'state' && m.room.ready);
+    assert.equal(p1Ready.room.players[1].name, 'Sam');
+
+    // Third player is rejected because the room is full
+    const p3 = await connectClient(app.wsUrl);
+    p3.send({ type: 'join', code: created.code });
+    const fullErr = await p3.next((m) => m.type === 'error');
+    assert.equal(fullErr.code, 'ROOM_FULL');
+    await p3.close();
+
+    // Player 2 cannot move out of turn
+    p2.send({ type: 'move', col: 0 });
+    const turnErr = await p2.next((m) => m.type === 'error');
+    assert.match(turnErr.message, /not your turn/i);
+
+    // Play a winning sequence for Player 1: columns 0,0,1,1,2,2,3
+    const moves = [
+      [p1, 0], [p2, 0],
+      [p1, 1], [p2, 1],
+      [p1, 2], [p2, 2],
+      [p1, 3],
+    ];
+    let lastState;
+    for (const [player, col] of moves) {
+      player.send({ type: 'move', col });
+      const [s1, s2] = await Promise.all([
+        p1.next((m) => m.type === 'state'),
+        p2.next((m) => m.type === 'state'),
+      ]);
+      assert.deepEqual(s1.room.state, s2.room.state);
+      lastState = s1.room.state;
+    }
+    assert.equal(lastState.winner, 1);
+    assert.equal(lastState.line.length, 4);
+
+    // Player 1 refreshes / reconnects with their token and keeps seat 1 + board state
+    await p1.close();
+    const p2SawDrop = await p2.next((m) => m.type === 'state');
+    assert.equal(p2SawDrop.room.players[0].connected, false);
+
+    const p1Again = await connectClient(app.wsUrl);
+    p1Again.send({ type: 'join', code: created.code, token: created.token });
+    const rejoined = await p1Again.next((m) => m.type === 'joined');
+    assert.equal(rejoined.seat, 1);
+    assert.equal(rejoined.room.state.winner, 1);
+    const p2SawBack = await p2.next((m) => m.type === 'state');
+    assert.equal(p2SawBack.room.players[0].connected, true);
+
+    // Rematch resets the board for both players
+    p2.send({ type: 'restart' });
+    const [r1, r2] = await Promise.all([
+      p1Again.next((m) => m.type === 'state'),
+      p2.next((m) => m.type === 'state'),
+    ]);
+    assert.equal(r1.room.state.winner, null);
+    assert.equal(r2.room.state.turn, 1);
+
+    await Promise.all([p1Again.close(), p2.close()]);
+  } finally {
+    await app.close();
+  }
+});

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101211">
+  <title>Bored Games — The online board game lounge</title>
+  <meta name="description" content="A no-fuss online board game lounge for friends and family.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/chess.js" defer></script>
+  <script src="vendor/word-tiles-words.js" defer></script>
+  <script src="game-rules.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="game-ui.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#top"><img src="favicon.svg" alt="" width="36" height="36"><span>Bored<span class="brand-accent">Games</span><small>THE ONLINE BOARD GAME LOUNGE</small></span></a>
+      <nav aria-label="Main navigation"><a href="#games" class="nav-link" aria-current="location">Games</a><a href="#rooms" class="nav-link">Rooms</a></nav>
+      <button class="button button-outline top-join" type="button" data-room="join"><svg aria-hidden="true"><use href="#icon-key"/></svg> Join with code</button>
+    </div>
+  </header>
+  <main class="shell" id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> GOOD TIMES, NO SETUP</p>
+        <h1 id="hero-title">It’s game<span class="accent"> night.</span></h1>
+        <p class="hero-description">Same table, different places. Find a board game, grab your people, and make a night of it.</p>
+        <div class="actions"><a href="#games" class="button button-primary"><svg aria-hidden="true"><use href="#icon-grid"/></svg> Browse games</a><button type="button" class="button button-outline" data-room="create"><svg aria-hidden="true"><use href="#icon-plus"/></svg> Create a room</button></div>
+      </div>
+      <svg class="hero-art" viewBox="0 0 520 350" aria-hidden="true">
+        <defs><pattern id="hero-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.15" fill="#a8c879" opacity=".23"/></pattern><linearGradient id="die-top" x2="1" y2="1"><stop stop-color="#e3ffa1"/><stop offset="1" stop-color="#b5ec58"/></linearGradient><linearGradient id="die-front" x2="0" y2="1"><stop stop-color="#b9f36a"/><stop offset="1" stop-color="#81bb3e"/></linearGradient></defs>
+        <path fill="url(#hero-dots)" d="M37 14h468v318H37z"/>
+        <g fill="none" stroke="#9ed148" stroke-width="1" opacity=".31"><ellipse cx="281" cy="175" rx="218" ry="112" transform="rotate(-23 281 175)"/><ellipse cx="281" cy="175" rx="183" ry="109" transform="rotate(24 281 175)"/></g>
+        <g fill="#d9ff95"><circle cx="87" cy="203" r="3"/><circle cx="449" cy="242" r="3"/><path d="M413 39l3 12 12 3-12 3-3 12-3-12-12-3 12-3zM115 109l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM204 302l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></g>
+        <g stroke="#171d1b" stroke-width="4" stroke-linejoin="round">
+          <path fill="#7256a8" d="M463 195l-6 71-57 41 5-72z"/><path fill="#9773ce" d="M405 235l-5 72-65-31 5-70z"/><path fill="#c6a2fb" d="M340 206l58-41 65 30-58 40z"/>
+        </g>
+        <g fill="#312244"><ellipse cx="374" cy="208" rx="8" ry="4"/><ellipse cx="402" cy="199" rx="8" ry="4"/><ellipse cx="428" cy="191" rx="8" ry="4"/><ellipse cx="369" cy="256" rx="5" ry="7" transform="rotate(-27 369 256)"/><ellipse cx="432" cy="250" rx="5" ry="7" transform="rotate(27 432 250)"/></g>
+        <g stroke="#1b2611" stroke-width="4" stroke-linejoin="round"><path d="M357 105l8 111-98 63-9-111z" fill="#6d9b36"/><path d="M258 168l9 111-111-49-9-109z" fill="url(#die-front)"/><path d="M147 121l96-63 114 47-99 63z" fill="url(#die-top)"/></g>
+        <g fill="#26391a"><ellipse cx="208" cy="119" rx="12" ry="6" transform="rotate(-7 208 119)"/><ellipse cx="251" cy="113" rx="12" ry="6" transform="rotate(-7 251 113)"/><ellipse cx="295" cy="106" rx="12" ry="6" transform="rotate(-7 295 106)"/><ellipse cx="176" cy="156" rx="7" ry="10" transform="rotate(-30 176 156)"/><ellipse cx="203" cy="200" rx="7" ry="10" transform="rotate(-30 203 200)"/><ellipse cx="231" cy="242" rx="7" ry="10" transform="rotate(-30 231 242)"/><ellipse cx="228" cy="178" rx="7" ry="10" transform="rotate(-30 228 178)"/><ellipse cx="180" cy="222" rx="7" ry="10" transform="rotate(-30 180 222)"/><ellipse cx="289" cy="183" rx="7" ry="10" transform="rotate(28 289 183)"/><ellipse cx="337" cy="199" rx="7" ry="10" transform="rotate(28 337 199)"/></g>
+      </svg>
+    </section>
+
+    <section class="section" id="games" aria-labelledby="games-title">
+      <div class="section-heading"><div><p class="eyebrow section-kicker">THE GAME SHELF</p><h2 id="games-title">Find your next game</h2><p>Pick a game and take turns sharing one device.</p></div><label class="search"><svg aria-hidden="true"><use href="#icon-search"/></svg><input id="game-search" type="search" placeholder="Search games…" aria-label="Search games"></label></div>
+      <div class="filters" aria-label="Game categories"><button type="button" aria-pressed="true" data-filter="All games">All games</button><button type="button" aria-pressed="false" data-filter="Strategy">Strategy</button><button type="button" aria-pressed="false" data-filter="Classics">Classics</button><button type="button" aria-pressed="false" data-filter="Party">Party</button></div>
+      <div class="game-grid" id="game-grid"></div><p class="empty" id="game-empty" hidden>No games match. Try a different search or category.</p><p id="game-status" class="sr-only" role="status"></p>
+    </section>
+
+    <section class="section rooms-section" id="rooms" aria-labelledby="rooms-title">
+      <div class="section-heading"><div><p class="eyebrow section-kicker">THE LOBBY</p><h2 id="rooms-title">Find a table</h2><p>Meet new people in a public room or keep a table just for friends.</p></div><button type="button" class="button button-outline" data-room="create"><svg aria-hidden="true"><use href="#icon-plus"/></svg> Create a room</button></div>
+      <div class="room-grid">
+        <article class="room-card"><span class="room-icon"><svg aria-hidden="true"><use href="#icon-people"/></svg></span><div><h3>Public rooms</h3><p>Public matchmaking is coming next. Start a private room to play Four in a Row online now.</p></div></article>
+        <article class="room-card"><span class="room-icon"><svg aria-hidden="true"><use href="#icon-key"/></svg></span><div><h3>Private rooms</h3><p>Create a Four in a Row room and share the 6-character code or invite link with a friend.</p><button class="text-button" type="button" data-room="join">Enter a code <span aria-hidden="true">→</span></button></div></article>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><div class="shell footer-inner"><a class="footer-brand" href="#top">Bored<span class="brand-accent">Games</span></a><span>Built for game night.</span></div></footer>
+
+  <dialog id="room-dialog" aria-labelledby="room-title" aria-describedby="room-description">
+    <div class="dialog-heading"><h2 id="room-title"></h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close dialog">×</button></form></div>
+    <p id="room-description"></p>
+    <form id="room-form"><div id="room-fields"></div><button type="submit" class="button button-primary" id="room-submit"></button><p id="room-feedback" role="status"></p></form>
+  </dialog>
+
+  <dialog id="game-dialog" aria-labelledby="play-title" aria-describedby="play-help">
+    <div class="dialog-heading"><h2 id="play-title"></h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close game">×</button></form></div>
+    <p id="play-help"></p>
+    <div id="room-banner" class="room-banner" hidden></div>
+    <div class="play-toolbar"><p id="play-status" role="status"></p><button type="button" class="button button-outline" id="play-restart">Restart</button></div>
+    <div id="play-area"></div>
+    <p id="play-notice" role="status"></p>
+  </dialog>
+
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="icon-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 3 3m-5-1 2 2"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="icon-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m2-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+  </svg>
+</body>
+</html>

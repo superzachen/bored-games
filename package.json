@@ -1,0 +1,16 @@
+{
+  "name": "bored-games",
+  "version": "1.0.0",
+  "description": "Online board game lounge with local pass-and-play and live multiplayer rooms",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
