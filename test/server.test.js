@@ -100,7 +100,7 @@ test('Two players can create, join, play Four in a Row, reconnect, and rematch',
     // Cannot move before opponent joins
     p1.send({ type: 'move', col: 0 });
     const waitErr = await p1.next((m) => m.type === 'error');
-    assert.match(waitErr.message, /Waiting for a second player/);
+    assert.match(waitErr.message, /Waiting for all players/);
 
     // Player 2 joins with the code
     const p2 = await connectClient(app.wsUrl);
@@ -166,6 +166,133 @@ test('Two players can create, join, play Four in a Row, reconnect, and rematch',
     assert.equal(r2.room.state.turn, 1);
 
     await Promise.all([p1Again.close(), p2.close()]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Chess online room syncs legal moves, enforces turns, and detects checkmate', async () => {
+  const app = await startTestServer();
+  try {
+    const white = await connectClient(app.wsUrl);
+    white.send({ type: 'create', game: 'chess', playerName: 'WhitePlayer' });
+    const created = await white.next((m) => m.type === 'joined');
+    assert.equal(created.room.game, 'chess');
+
+    const black = await connectClient(app.wsUrl);
+    black.send({ type: 'join', code: created.code, playerName: 'BlackPlayer' });
+    await black.next((m) => m.type === 'joined');
+    await white.next((m) => m.type === 'state' && m.room.ready);
+
+    // Black cannot move first
+    black.send({ type: 'move', from: 'e7', to: 'e5' });
+    const wrongTurn = await black.next((m) => m.type === 'error');
+    assert.match(wrongTurn.message, /not your turn/i);
+
+    // Fool's mate: f3, e5, g4, Qh4#
+    const sequence = [
+      [white, 'f2', 'f3'],
+      [black, 'e7', 'e5'],
+      [white, 'g2', 'g4'],
+      [black, 'd8', 'h4'],
+    ];
+    let lastFen;
+    for (const [player, from, to] of sequence) {
+      player.send({ type: 'move', from, to });
+      const [s1, s2] = await Promise.all([
+        white.next((m) => m.type === 'state'),
+        black.next((m) => m.type === 'state'),
+      ]);
+      assert.equal(s1.room.state.fen, s2.room.state.fen);
+      assert.deepEqual(s1.room.state.last, { from, to });
+      lastFen = s1.room.state.fen;
+    }
+    require('../vendor/chess.js');
+    assert.equal(new Chess(lastFen).isCheckmate(), true);
+
+    await Promise.all([white.close(), black.close()]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Checkers online room syncs moves and rejects illegal moves', async () => {
+  const app = await startTestServer();
+  try {
+    const red = await connectClient(app.wsUrl);
+    red.send({ type: 'create', game: 'checkers' });
+    const created = await red.next((m) => m.type === 'joined');
+
+    const black = await connectClient(app.wsUrl);
+    black.send({ type: 'join', code: created.code });
+    await black.next((m) => m.type === 'joined');
+    await red.next((m) => m.type === 'state' && m.room.ready);
+
+    // Illegal move is rejected
+    red.send({ type: 'move', from: 40, to: 0 });
+    const badMove = await red.next((m) => m.type === 'error');
+    assert.match(badMove.message, /not legal/i);
+
+    // Legal opening move: 40 -> 33
+    red.send({ type: 'move', from: 40, to: 33 });
+    const [s1, s2] = await Promise.all([
+      red.next((m) => m.type === 'state'),
+      black.next((m) => m.type === 'state'),
+    ]);
+    assert.equal(s1.room.state.board[33], 1);
+    assert.equal(s2.room.state.turn, -1);
+
+    await Promise.all([red.close(), black.close()]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Word Tiles online room supports 3 players, validates words, and advances rounds', async () => {
+  const app = await startTestServer();
+  try {
+    const p1 = await connectClient(app.wsUrl);
+    p1.send({ type: 'create', game: 'words', maxPlayers: 3, playerName: 'Ada' });
+    const created = await p1.next((m) => m.type === 'joined');
+    assert.equal(created.room.maxPlayers, 3);
+    assert.equal(created.room.ready, false);
+
+    const p2 = await connectClient(app.wsUrl);
+    p2.send({ type: 'join', code: created.code, playerName: 'Ben' });
+    const j2 = await p2.next((m) => m.type === 'joined');
+    assert.equal(j2.seat, 2);
+    assert.equal(j2.room.ready, false);
+    await p1.next((m) => m.type === 'state');
+
+    const p3 = await connectClient(app.wsUrl);
+    p3.send({ type: 'join', code: created.code, playerName: 'Cam' });
+    const j3 = await p3.next((m) => m.type === 'joined');
+    assert.equal(j3.seat, 3);
+    assert.equal(j3.room.ready, true);
+    await Promise.all([
+      p1.next((m) => m.type === 'state' && m.room.ready),
+      p2.next((m) => m.type === 'state' && m.room.ready),
+    ]);
+
+    // Invalid word is rejected without advancing turn
+    p1.send({ type: 'move', word: 'zzzzz' });
+    const badWord = await p1.next((m) => m.type === 'error');
+    assert.match(badWord.message, /rack|dictionary/i);
+
+    // All three players pass to finish Round 1
+    for (const player of [p1, p2, p3]) {
+      player.send({ type: 'move', word: null });
+      await Promise.all([
+        p1.next((m) => m.type === 'state'),
+        p2.next((m) => m.type === 'state'),
+        p3.next((m) => m.type === 'state'),
+      ]);
+    }
+    const room = app.rooms.get(created.code);
+    assert.equal(room.state.round, 1);
+    assert.equal(room.state.turn, 1);
+
+    await Promise.all([p1.close(), p2.close(), p3.close()]);
   } finally {
     await app.close();
   }

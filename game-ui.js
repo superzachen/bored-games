@@ -9,6 +9,7 @@
   const area = document.querySelector('#play-area');
   const restart = document.querySelector('#play-restart');
   const dictionary = new Set(WORD_TILES_DICTIONARY);
+  const gameKeys = ['chess', 'checkers', 'four', 'words'];
   const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles'];
   const instructions = [
     'Select a piece, then a highlighted square. White moves first.',
@@ -19,6 +20,7 @@
   const pieces = { p: ['Pawn', '♟'], r: ['Rook', '♜'], n: ['Knight', '♞'], b: ['Bishop', '♝'], q: ['Queen', '♛'], k: ['King', '♚'] };
   let game, state, selected, promotion, players = 2;
   let online = null;
+  let onlineChessMeta = { last: null, threefold: false };
 
   function escapeHtml(text) {
     return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -48,10 +50,17 @@
     return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
   }
 
+  function sendOnline(payload) {
+    if (online && online.ws.readyState === 1) {
+      online.ws.send(JSON.stringify(payload));
+    }
+  }
+
   function leaveOnline({ clearUrl = true } = {}) {
     if (!online) return;
     const session = online;
     online = null;
+    onlineChessMeta = { last: null, threefold: false };
     session.manualClose = true;
     clearTimeout(session.reconnectTimer);
     if (session.ws.readyState === 1) {
@@ -75,26 +84,125 @@
     render();
   }
 
+  function syncOnlineState(room) {
+    game = Math.max(0, gameKeys.indexOf(room.game));
+    selected = null;
+    promotion = null;
+    if (room.game === 'chess') {
+      state = new Chess(room.state.fen);
+      onlineChessMeta = { last: room.state.last || null, threefold: Boolean(room.state.threefold) };
+    } else {
+      state = room.state;
+      onlineChessMeta = { last: null, threefold: false };
+    }
+  }
+
+  function currentTurnSeat() {
+    if (!online || !online.room.ready) return null;
+    if (game === 0) return state.isGameOver() || onlineChessMeta.threefold ? null : (state.turn() === 'w' ? 1 : 2);
+    if (game === 1) return state.winner || state.draw ? null : (state.turn === 1 ? 1 : 2);
+    if (game === 2) return state.winner || state.draw ? null : state.turn;
+    if (game === 3) return state.over ? null : state.turn + 1;
+    return null;
+  }
+
+  function seatSideLabel(gameKey, seat) {
+    if (gameKey === 'chess') return seat === 1 ? 'White' : 'Black';
+    if (gameKey === 'checkers') return seat === 1 ? 'Red' : 'Black';
+    if (gameKey === 'four') return seat === 1 ? 'Gold' : 'Coral';
+    return `P${seat}`;
+  }
+
+  function seatDotClass(gameKey, seat) {
+    if (gameKey === 'four') return `room-dot-${seat}`;
+    return `room-dot-${gameKey}-${seat}`;
+  }
+
+  function seatDisplayName(seat) {
+    if (!online) return `Player ${seat}`;
+    const entry = online.room.players[seat - 1];
+    return entry?.name || `Player ${seat}`;
+  }
+
+  function renderRoomBanner() {
+    if (!online) {
+      banner.hidden = true;
+      banner.innerHTML = '';
+      return;
+    }
+    const { code, seat, room } = online;
+    const activeSeat = currentTurnSeat();
+    const pills = room.players.map((player, index) => {
+      const num = index + 1;
+      const isTurn = activeSeat === num;
+      const label = player
+        ? `${escapeHtml(player.name)}${num === seat ? ' (you)' : ''}${player.connected ? '' : ' · offline'}`
+        : 'Waiting for friend…';
+      return `<span class="room-player${isTurn ? ' active' : ''}"><span class="room-dot ${seatDotClass(room.game, num)}${player?.connected ? '' : ' room-dot-off'}" aria-hidden="true"></span>${seatSideLabel(room.game, num)}: ${label}</span>`;
+    }).join('');
+    banner.hidden = false;
+    banner.innerHTML = `
+      <div class="room-banner-top">
+        <span class="room-code-pill">Room <code>${escapeHtml(code)}</code></span>
+        <button type="button" class="button button-outline" data-copy-link>Copy invite link</button>
+      </div>
+      <div class="room-players">${pills}</div>`;
+  }
+
   function render() {
+    renderRoomBanner();
     [renderChess, renderCheckers, renderFour, renderWords][game]();
   }
 
   function renderChess() {
     const side = state.turn() === 'w' ? 'White' : 'Black';
     const otherSide = side === 'White' ? 'Black' : 'White';
+    const threefold = online ? onlineChessMeta.threefold : state.isThreefoldRepetition();
     const result = state.isCheckmate() ? `${otherSide} wins by checkmate.`
       : state.isStalemate() ? 'Draw by stalemate.'
       : state.isInsufficientMaterial() ? 'Draw by insufficient material.'
-      : state.isThreefoldRepetition() ? 'Draw by threefold repetition.'
+      : threefold ? 'Draw by threefold repetition.'
       : state.isDrawByFiftyMoves() ? 'Draw by the fifty-move rule.' : '';
-    status.textContent = result || (promotion ? `${side}: choose a promotion piece.` : `${side} to move${state.isCheck() ? ' · Check!' : ''}`);
-    const moves = result || !selected ? [] : state.moves({ square: selected, verbose: true });
-    const last = state.history({ verbose: true }).at(-1);
-    const squares = state.board().flatMap((row, r) => row.map((piece, c) => {
+
+    let canPlay = !result;
+    if (online) {
+      const { seat, room } = online;
+      const myColor = seat === 1 ? 'w' : 'b';
+      const opponent = room.players[seat === 1 ? 1 : 0];
+      canPlay = Boolean(room.ready && !result && state.turn() === myColor);
+      restart.textContent = result ? 'Rematch' : 'Restart';
+      if (!room.ready) {
+        status.textContent = `Waiting for a second player… Share code ${room.code} or copy the invite link.`;
+      } else if (result) {
+        status.textContent = state.isCheckmate()
+          ? (state.turn() !== myColor ? 'You win by checkmate!' : `${opponent?.name || otherSide} wins by checkmate.`)
+          : result;
+      } else if (promotion) {
+        status.textContent = `${side}: choose a promotion piece.`;
+      } else if (opponent && !opponent.connected) {
+        status.textContent = `${opponent.name} disconnected — waiting for them to reconnect…`;
+      } else if (state.turn() === myColor) {
+        status.textContent = `Your turn (${side})${state.isCheck() ? ' · Check!' : ''}`;
+      } else {
+        status.textContent = `Waiting for ${opponent?.name || side} (${side})…${state.isCheck() ? ' · Check!' : ''}`;
+      }
+    } else {
+      restart.textContent = 'Restart';
+      status.textContent = result || (promotion ? `${side}: choose a promotion piece.` : `${side} to move${state.isCheck() ? ' · Check!' : ''}`);
+    }
+
+    const moves = !canPlay || !selected ? [] : state.moves({ square: selected, verbose: true });
+    const last = online ? onlineChessMeta.last : state.history({ verbose: true }).at(-1);
+    const flipped = Boolean(online && online.seat === 2);
+    const board = state.board();
+    const rowOrder = flipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const colOrder = flipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const squares = rowOrder.flatMap((r) => colOrder.map((c) => {
+      const piece = board[r][c];
       const cell = `${'abcdefgh'[c]}${8 - r}`;
       const label = piece ? `${cell}, ${piece.color === 'w' ? 'White' : 'Black'} ${pieces[piece.type][0]}` : `${cell}, empty`;
       const marker = piece ? `<span class="chess-piece chess-${piece.color}" aria-hidden="true">${pieces[piece.type][1]}</span>` : '';
-      return square({ cell, label, marker, r, c, active: selected === cell, target: moves.some((move) => move.to === cell), last: last?.from === cell || last?.to === cell, disabled: Boolean(result || promotion) });
+      return square({ cell, label, marker, r, c, active: selected === cell, target: moves.some((move) => move.to === cell), last: last?.from === cell || last?.to === cell, disabled: Boolean(!canPlay || promotion) });
     })).join('');
     const choices = promotion ? `<div class="promotion" aria-label="Promote pawn">${['q', 'r', 'b', 'n'].map((type) => `<button class="button button-outline" data-promote="${type}" type="button">${pieces[type][0]}</button>`).join('')}</div>` : '';
     area.innerHTML = `<div class="square-board">${squares}</div>${choices}`;
@@ -108,62 +216,86 @@
     const from = selected;
     const piece = state.get(cell);
     const move = from && state.moves({ square: from, verbose: true }).find((option) => option.to === cell);
-    if (move?.promotion) promotion = { from, to: cell };
-    else if (move) {
-      state.move({ from, to: cell });
-      selected = null;
-    } else selected = piece?.color === state.turn() && from !== cell ? cell : null;
+    if (move?.promotion) {
+      promotion = { from, to: cell };
+    } else if (move) {
+      if (online) {
+        sendOnline({ type: 'move', from, to: cell });
+        selected = null;
+      } else {
+        state.move({ from, to: cell });
+        selected = null;
+      }
+    } else {
+      const allowedColor = online ? (online.seat === 1 ? 'w' : 'b') : state.turn();
+      selected = piece?.color === allowedColor && state.turn() === allowedColor && from !== cell ? cell : null;
+    }
   }
 
   const checkerSide = (side) => side === 1 ? 'Red' : 'Black';
   function renderCheckers() {
     const moves = checkerMoves(state);
-    selected = state.forced ?? selected;
+    const myTurnValue = online ? (online.seat === 1 ? 1 : -1) : state.turn;
+    const isOver = Boolean(state.winner || state.draw);
+    const canPlay = online ? Boolean(online.room.ready && !isOver && state.turn === myTurnValue) : !isOver;
+    selected = canPlay ? (state.forced ?? selected) : null;
     const side = checkerSide(state.turn);
-    status.textContent = state.winner ? `${checkerSide(state.winner)} wins.` : state.draw ? 'Draw after 80 moves without a capture or a man moving.'
-      : state.forced !== null ? `${side} must continue the jump.` : `${side} to move${moves.some((move) => move.capture !== undefined) ? ' · Capture required' : ''}`;
-    const squares = state.board.map((piece, cell) => {
+    const mustCapture = moves.some((move) => move.capture !== undefined);
+
+    if (online) {
+      const { seat, room } = online;
+      const opponent = room.players[seat === 1 ? 1 : 0];
+      restart.textContent = isOver ? 'Rematch' : 'Restart';
+      if (!room.ready) {
+        status.textContent = `Waiting for a second player… Share code ${room.code} or copy the invite link.`;
+      } else if (state.winner) {
+        status.textContent = state.winner === myTurnValue ? `You win! (${checkerSide(myTurnValue)})` : `${opponent?.name || checkerSide(state.winner)} wins.`;
+      } else if (state.draw) {
+        status.textContent = 'Draw after 80 moves without a capture or a man moving.';
+      } else if (opponent && !opponent.connected) {
+        status.textContent = `${opponent.name} disconnected — waiting for them to reconnect…`;
+      } else if (state.turn === myTurnValue) {
+        status.textContent = state.forced !== null
+          ? 'Your turn — continue the jump!'
+          : `Your turn (${side})${mustCapture ? ' · Capture required' : ''}`;
+      } else {
+        status.textContent = `Waiting for ${opponent?.name || side} (${side})…`;
+      }
+    } else {
+      restart.textContent = 'Restart';
+      status.textContent = state.winner ? `${checkerSide(state.winner)} wins.` : state.draw ? 'Draw after 80 moves without a capture or a man moving.'
+        : state.forced !== null ? `${side} must continue the jump.` : `${side} to move${mustCapture ? ' · Capture required' : ''}`;
+    }
+
+    const flipped = Boolean(online && online.seat === 2);
+    const order = Array.from({ length: 64 }, (_, i) => (flipped ? 63 - i : i));
+    const squares = order.map((cell) => {
+      const piece = state.board[cell];
       const r = Math.floor(cell / 8), c = cell % 8;
       const label = `${'abcdefgh'[c]}${8 - r}, ${piece ? `${checkerSide(Math.sign(piece))} ${Math.abs(piece) === 2 ? 'king' : 'checker'}` : 'empty'}`;
       const marker = piece ? `<span class="checker checker-${piece > 0 ? 'red' : 'black'}" aria-hidden="true">${Math.abs(piece) === 2 ? '♛' : ''}</span>` : '';
-      return square({ cell, label, marker, r, c, active: selected === cell, target: moves.some((move) => move.from === selected && move.to === cell), disabled: (r + c) % 2 === 0 || Boolean(state.winner || state.draw) });
+      return square({ cell, label, marker, r, c, active: selected === cell, target: canPlay && moves.some((move) => move.from === selected && move.to === cell), disabled: (r + c) % 2 === 0 || !canPlay });
     }).join('');
     area.innerHTML = `<div class="square-board">${squares}</div>`;
   }
 
   function checkersClick(cell) {
     const to = Number(cell);
-    if (selected !== null && moveChecker(state, selected, to)) selected = state.forced;
-    else if (state.forced === null) selected = selected !== to && checkerMoves(state).some((move) => move.from === to) ? to : null;
+    const moves = checkerMoves(state);
+    if (selected !== null && moves.some((move) => move.from === selected && move.to === to)) {
+      if (online) {
+        sendOnline({ type: 'move', from: selected, to });
+        selected = null;
+      } else if (moveChecker(state, selected, to)) {
+        selected = state.forced;
+      }
+    } else if (state.forced === null) {
+      selected = selected !== to && moves.some((move) => move.from === to) ? to : null;
+    }
   }
 
   const discSide = (side) => side === 1 ? 'Gold' : 'Coral';
-  function renderRoomBanner() {
-    if (!online) {
-      banner.hidden = true;
-      banner.innerHTML = '';
-      return;
-    }
-    const { code, seat, room } = online;
-    const pills = [1, 2].map((num) => {
-      const player = room.players[num - 1];
-      const isTurn = room.ready && !state.winner && !state.draw && state.turn === num;
-      const label = player
-        ? `${escapeHtml(player.name)}${num === seat ? ' (you)' : ''}${player.connected ? '' : ' · offline'}`
-        : 'Waiting for friend…';
-      return `<span class="room-player${isTurn ? ' active' : ''}"><span class="room-dot room-dot-${num}${player?.connected ? '' : ' room-dot-off'}" aria-hidden="true"></span>${discSide(num)}: ${label}</span>`;
-    }).join('');
-    banner.hidden = false;
-    banner.innerHTML = `
-      <div class="room-banner-top">
-        <span class="room-code-pill">Room <code>${escapeHtml(code)}</code></span>
-        <button type="button" class="button button-outline" data-copy-link>Copy invite link</button>
-      </div>
-      <div class="room-players">${pills}</div>`;
-  }
-
   function renderFour() {
-    renderRoomBanner();
     let canPlay = true;
     if (online) {
       const { seat, room } = online;
@@ -203,18 +335,43 @@
 
   function renderWords() {
     const high = Math.max(...state.scores);
-    const winners = state.scores.flatMap((score, player) => score === high ? [`Player ${player + 1}`] : []);
-    status.textContent = state.over ? (winners.length === 1 ? `${winners[0]} wins with ${high} points!` : `Tie at ${high} points: ${winners.join(', ')}.`) : `Round ${state.round + 1} of ${state.racks.length} · Player ${state.turn + 1}’s turn`;
-    const scores = `<ul class="word-scores" aria-label="Scores">${state.scores.map((score, i) => `<li>Player ${i + 1}: <strong>${score}</strong></li>`).join('')}</ul>`;
-    const options = `<label class="player-option" for="word-players">Players in a new match <select id="word-players">${[2, 3, 4].map((count) => `<option${count === players ? ' selected' : ''}>${count}</option>`).join('')}</select></label>`;
-    const controls = state.over ? '' : `<div class="word-rack" aria-label="Letter rack">${[...state.racks[state.round]].map((letter, i) => `<button class="word-tile" type="button" data-letter="${letter}" aria-label="Add ${letter.toUpperCase()}, tile ${i + 1}">${letter.toUpperCase()}</button>`).join('')}</div>
-      <form id="word-form"><label for="word-input">Your word</label><input id="word-input" name="word" maxlength="7" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="button button-primary" type="submit">Play word</button><button class="button button-outline" type="button" id="word-pass">Pass</button></form>`;
+    const winners = state.scores.flatMap((score, player) => score === high ? [seatDisplayName(player + 1)] : []);
+    let canPlay = !state.over;
+
+    if (online) {
+      const { seat, room } = online;
+      const missing = room.players.filter((p) => !p).length;
+      const activePlayer = room.players[state.turn];
+      canPlay = Boolean(room.ready && !state.over && state.turn + 1 === seat);
+      restart.textContent = state.over ? 'Rematch' : 'Restart';
+      if (!room.ready) {
+        status.textContent = `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'}… Share code ${room.code} or copy the invite link.`;
+      } else if (state.over) {
+        status.textContent = winners.length === 1 ? `${winners[0]} wins with ${high} points!` : `Tie at ${high} points: ${winners.join(', ')}.`;
+      } else if (state.turn + 1 === seat) {
+        status.textContent = `Round ${state.round + 1} of ${state.racks.length} · Your turn!`;
+      } else {
+        status.textContent = `Round ${state.round + 1} of ${state.racks.length} · Waiting for ${activePlayer?.name || `Player ${state.turn + 1}`}…`;
+      }
+    } else {
+      restart.textContent = 'Restart';
+      status.textContent = state.over ? (winners.length === 1 ? `${winners[0]} wins with ${high} points!` : `Tie at ${high} points: ${winners.join(', ')}.`) : `Round ${state.round + 1} of ${state.racks.length} · Player ${state.turn + 1}’s turn`;
+    }
+
+    const scores = `<ul class="word-scores" aria-label="Scores">${state.scores.map((score, i) => `<li>${escapeHtml(seatDisplayName(i + 1))}: <strong>${score}</strong></li>`).join('')}</ul>`;
+    const options = online ? '' : `<label class="player-option" for="word-players">Players in a new match <select id="word-players">${[2, 3, 4].map((count) => `<option${count === players ? ' selected' : ''}>${count}</option>`).join('')}</select></label>`;
+    const controls = state.over ? '' : `<div class="word-rack" aria-label="Letter rack">${[...state.racks[state.round]].map((letter, i) => `<button class="word-tile" type="button" data-letter="${letter}" aria-label="Add ${letter.toUpperCase()}, tile ${i + 1}" ${canPlay ? '' : 'disabled'}>${letter.toUpperCase()}</button>`).join('')}</div>
+      <form id="word-form"><label for="word-input">${canPlay ? 'Your word' : 'Waiting for your turn…'}</label><input id="word-input" name="word" maxlength="7" autocomplete="off" autocapitalize="none" spellcheck="false" ${canPlay ? '' : 'disabled'}><button class="button button-primary" type="submit" ${canPlay ? '' : 'disabled'}>Play word</button><button class="button button-outline" type="button" id="word-pass" ${canPlay ? '' : 'disabled'}>Pass</button></form>`;
     const entries = state.history.filter((entry) => state.over || entry.round === state.round);
-    const history = entries.length ? `<ul class="word-history" aria-label="${state.over ? 'Match history' : 'Words played this round'}">${entries.map((entry) => `<li>${state.over ? `Round ${entry.round + 1} · ` : ''}Player ${entry.player + 1}: ${entry.word ? `${entry.word} (+${entry.points})` : 'passed'}</li>`).join('')}</ul>` : '';
+    const history = entries.length ? `<ul class="word-history" aria-label="${state.over ? 'Match history' : 'Words played this round'}">${entries.map((entry) => `<li>${state.over ? `Round ${entry.round + 1} · ` : ''}${escapeHtml(seatDisplayName(entry.player + 1))}: ${entry.word ? `${escapeHtml(entry.word)} (+${entry.points})` : 'passed'}</li>`).join('')}</ul>` : '';
     area.innerHTML = `${options}${scores}${controls}${history}`;
   }
 
   function submitWord(word) {
+    if (online) {
+      sendOnline({ type: 'move', word });
+      return;
+    }
     const error = playWord(state, word, dictionary);
     notice.textContent = error || '';
     if (!error) render();
@@ -251,13 +408,13 @@
           storageSet(`bored-games:room:${msg.code}`, msg.token);
           setRoomParam(msg.code);
           online = { ws, code: msg.code, seat: msg.seat, token: msg.token, room: msg.room, manualClose: false, reconnectTimer: null };
-          game = 2;
-          state = msg.room.state;
+          syncOnlineState(msg.room);
           notice.textContent = '';
-          title.textContent = msg.room.name && msg.room.name !== 'Four in a Row'
-            ? `Four in a Row · ${msg.room.name}`
-            : 'Four in a Row';
-          help.textContent = instructions[2];
+          const defaultName = names[game];
+          title.textContent = msg.room.name && msg.room.name !== defaultName
+            ? `${defaultName} · ${msg.room.name}`
+            : defaultName;
+          help.textContent = instructions[game];
           render();
           if (!dialog.open) dialog.showModal();
           if (!settled) {
@@ -269,7 +426,7 @@
 
         if (msg.type === 'state' && online && online.ws === ws) {
           online.room = msg.room;
-          state = msg.room.state;
+          syncOnlineState(msg.room);
           notice.textContent = '';
           render();
           return;
@@ -316,8 +473,8 @@
     });
   }
 
-  function createRoom({ name, playerName } = {}) {
-    return connectRoom({ type: 'create', game: 'four', name, playerName });
+  function createRoom({ game: gameKey = 'four', maxPlayers = 2, name, playerName } = {}) {
+    return connectRoom({ type: 'create', game: gameKey, maxPlayers, name, playerName });
   }
 
   function joinRoom({ code, playerName } = {}) {
@@ -356,7 +513,7 @@
 
   restart.addEventListener('click', () => {
     if (online) {
-      if (online.ws.readyState === 1) online.ws.send(JSON.stringify({ type: 'restart' }));
+      sendOnline({ type: 'restart' });
       return;
     }
     if (game === 3) players = Number(area.querySelector('#word-players').value);
@@ -367,8 +524,15 @@
     const button = event.target.closest('button');
     if (!button) return;
     if (button.dataset.promote) {
-      const to = promotion.to;
-      state.move({ ...promotion, promotion: button.dataset.promote });
+      const { from, to } = promotion;
+      if (online) {
+        sendOnline({ type: 'move', from, to, promotion: button.dataset.promote });
+        promotion = null;
+        selected = null;
+        render();
+        return;
+      }
+      state.move({ from, to, promotion: button.dataset.promote });
       promotion = null;
       selected = null;
       render();
@@ -376,9 +540,7 @@
     } else if (button.dataset.cell !== undefined) {
       const { cell } = button.dataset;
       if (online && game === 2) {
-        if (online.ws.readyState === 1) {
-          online.ws.send(JSON.stringify({ type: 'move', col: Number(cell) }));
-        }
+        sendOnline({ type: 'move', col: Number(cell) });
         return;
       }
       if (game === 0) chessClick(cell);
@@ -388,9 +550,9 @@
       (area.querySelector('[data-promote]') || area.querySelector(`[data-cell="${cell}"]:not(:disabled)`) || area.querySelector('[data-cell]:not(:disabled)') || restart).focus();
     } else if (button.dataset.letter) {
       const input = area.querySelector('#word-input');
-      if (input.value.length < input.maxLength) input.value += button.dataset.letter;
+      if (input && !input.disabled && input.value.length < input.maxLength) input.value += button.dataset.letter;
       notice.textContent = '';
-      input.focus();
+      input?.focus();
     } else if (button.id === 'word-pass') submitWord(null);
   });
 

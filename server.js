@@ -3,11 +3,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { WebSocketServer } = require('ws');
-const { newFour, dropFour } = require('./game-rules.js');
+const { newCheckers, moveChecker, newFour, dropFour, newWords, playWord } = require('./game-rules.js');
+require('./vendor/chess.js');
+require('./vendor/word-tiles-words.js');
+
+const Chess = globalThis.Chess;
+const WORD_DICTIONARY = new Set(globalThis.WORD_TILES_DICTIONARY);
 
 const ROOT = __dirname;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_IDLE_MS = 30 * 60 * 1000;
+
+const GAME_DEFAULTS = {
+  chess: { title: 'Chess', minPlayers: 2, maxPlayers: 2 },
+  checkers: { title: 'Checkers', minPlayers: 2, maxPlayers: 2 },
+  four: { title: 'Four in a Row', minPlayers: 2, maxPlayers: 2 },
+  words: { title: 'Word Tiles', minPlayers: 2, maxPlayers: 4 },
+};
 
 const STATIC_FILES = new Map([
   ['/', { file: 'index.html', type: 'text/html; charset=utf-8' }],
@@ -41,26 +53,97 @@ function send(ws, payload) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(payload));
 }
 
+function createInitialGame(game, maxPlayers) {
+  if (game === 'chess') return { chess: new Chess(), last: null };
+  if (game === 'checkers') return newCheckers();
+  if (game === 'words') return newWords(maxPlayers);
+  return newFour();
+}
+
+function serializeState(room) {
+  if (room.game === 'chess') {
+    return {
+      fen: room.state.chess.fen(),
+      last: room.state.last,
+      threefold: room.state.chess.isThreefoldRepetition(),
+    };
+  }
+  return room.state;
+}
+
+function seatNumbers(room) {
+  return Array.from({ length: room.maxPlayers }, (_, i) => i + 1);
+}
+
+function isRoomReady(room) {
+  return seatNumbers(room).every((seat) => Boolean(room.seats[seat]));
+}
+
 function roomSnapshot(room) {
+  const seats = seatNumbers(room);
   return {
     code: room.code,
     name: room.name,
     game: room.game,
-    ready: Boolean(room.seats[1] && room.seats[2]),
-    players: [1, 2].map((seat) => {
+    maxPlayers: room.maxPlayers,
+    ready: isRoomReady(room),
+    players: seats.map((seat) => {
       const entry = room.seats[seat];
       return entry ? { seat, name: entry.name, connected: Boolean(entry.ws && entry.ws.readyState === 1) } : null;
     }),
-    state: room.state,
+    state: serializeState(room),
   };
 }
 
 function broadcast(room, excludeWs = null) {
   const payload = { type: 'state', room: roomSnapshot(room) };
-  for (const seat of [1, 2]) {
+  for (const seat of seatNumbers(room)) {
     const client = room.seats[seat]?.ws;
     if (client && client !== excludeWs) send(client, payload);
   }
+}
+
+function applyMove(room, seat, msg) {
+  if (room.game === 'four') {
+    if (room.state.turn !== seat) return 'It is not your turn yet.';
+    if (!dropFour(room.state, msg.col)) return 'That column cannot be played.';
+    return null;
+  }
+
+  if (room.game === 'checkers') {
+    const expectedSeat = room.state.turn === 1 ? 1 : 2;
+    if (expectedSeat !== seat) return 'It is not your turn yet.';
+    if (!moveChecker(room.state, msg.from, msg.to)) return 'That move is not legal.';
+    return null;
+  }
+
+  if (room.game === 'chess') {
+    const { chess } = room.state;
+    if (chess.isGameOver()) return 'This match is over.';
+    const expectedSeat = chess.turn() === 'w' ? 1 : 2;
+    if (expectedSeat !== seat) return 'It is not your turn yet.';
+    if (typeof msg.from !== 'string' || typeof msg.to !== 'string') return 'Invalid chess move.';
+    const moveArg = { from: msg.from, to: msg.to };
+    if (typeof msg.promotion === 'string' && ['q', 'r', 'b', 'n'].includes(msg.promotion)) {
+      moveArg.promotion = msg.promotion;
+    }
+    try {
+      const moved = chess.move(moveArg);
+      room.state.last = { from: moved.from, to: moved.to };
+      return null;
+    } catch {
+      return 'That move is not legal.';
+    }
+  }
+
+  if (room.game === 'words') {
+    if (room.state.over) return 'This match is over.';
+    if (room.state.turn + 1 !== seat) return 'It is not your turn yet.';
+    const input = msg.word === null ? null : typeof msg.word === 'string' ? msg.word : '';
+    return playWord(room.state, input, WORD_DICTIONARY);
+  }
+
+  return 'Unsupported game.';
 }
 
 function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
@@ -132,18 +215,27 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
       }
 
       if (msg.type === 'create') {
+        const game = Object.prototype.hasOwnProperty.call(GAME_DEFAULTS, msg.game) ? msg.game : 'four';
+        const spec = GAME_DEFAULTS[game];
+        const requestedPlayers = Number(msg.maxPlayers);
+        const maxPlayers = Number.isInteger(requestedPlayers) && requestedPlayers >= spec.minPlayers && requestedPlayers <= spec.maxPlayers
+          ? requestedPlayers
+          : spec.minPlayers;
+
         detach(ws);
         const code = randomCode(rooms);
         const token = crypto.randomBytes(16).toString('hex');
+        const seats = {};
+        for (let s = 1; s <= maxPlayers; s++) seats[s] = null;
+        seats[1] = { token, name: cleanText(msg.playerName, 'Player 1', 24), ws };
+
         const room = {
           code,
-          name: cleanText(msg.name, 'Four in a Row', 40),
-          game: 'four',
-          state: newFour(),
-          seats: {
-            1: { token, name: cleanText(msg.playerName, 'Player 1', 24), ws },
-            2: null,
-          },
+          name: cleanText(msg.name, spec.title, 40),
+          game,
+          maxPlayers,
+          state: createInitialGame(game, maxPlayers),
+          seats,
           updatedAt: Date.now(),
         };
         rooms.set(code, room);
@@ -167,7 +259,7 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
         const token = typeof msg.token === 'string' ? msg.token : '';
         let seat = null;
         if (token) {
-          for (const candidate of [1, 2]) {
+          for (const candidate of seatNumbers(room)) {
             if (room.seats[candidate]?.token === token) {
               seat = candidate;
               break;
@@ -192,16 +284,17 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
           return;
         }
 
-        if (room.seats[2]) {
-          send(ws, { type: 'error', code: 'ROOM_FULL', message: 'That room already has two players.' });
+        const openSeat = seatNumbers(room).find((candidate) => !room.seats[candidate]);
+        if (!openSeat) {
+          send(ws, { type: 'error', code: 'ROOM_FULL', message: 'That room is already full.' });
           return;
         }
 
         const newToken = crypto.randomBytes(16).toString('hex');
-        room.seats[2] = { token: newToken, name: cleanText(msg.playerName, 'Player 2', 24), ws };
+        room.seats[openSeat] = { token: newToken, name: cleanText(msg.playerName, `Player ${openSeat}`, 24), ws };
         room.updatedAt = Date.now();
-        ws.membership = { code, seat: 2 };
-        send(ws, { type: 'joined', code, seat: 2, token: newToken, room: roomSnapshot(room) });
+        ws.membership = { code, seat: openSeat };
+        send(ws, { type: 'joined', code, seat: openSeat, token: newToken, room: roomSnapshot(room) });
         broadcast(room, ws);
         return;
       }
@@ -213,16 +306,13 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
           send(ws, { type: 'error', message: 'You are not in a room.' });
           return;
         }
-        if (!room.seats[1] || !room.seats[2]) {
-          send(ws, { type: 'error', message: 'Waiting for a second player to join.' });
+        if (!isRoomReady(room)) {
+          send(ws, { type: 'error', message: 'Waiting for all players to join.' });
           return;
         }
-        if (room.state.turn !== membership.seat) {
-          send(ws, { type: 'error', message: 'It is not your turn yet.' });
-          return;
-        }
-        if (!dropFour(room.state, msg.col)) {
-          send(ws, { type: 'error', message: 'That column cannot be played.' });
+        const error = applyMove(room, membership.seat, msg);
+        if (error) {
+          send(ws, { type: 'error', message: error });
           return;
         }
         room.updatedAt = Date.now();
@@ -237,7 +327,7 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
           send(ws, { type: 'error', message: 'You are not in a room.' });
           return;
         }
-        room.state = newFour();
+        room.state = createInitialGame(room.game, room.maxPlayers);
         room.updatedAt = Date.now();
         broadcast(room);
         return;
@@ -257,7 +347,7 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
   const timer = setInterval(() => {
     const cutoff = Date.now() - ROOM_IDLE_MS;
     for (const [code, room] of rooms) {
-      const anyConnected = [1, 2].some((seat) => room.seats[seat]?.ws?.readyState === 1);
+      const anyConnected = seatNumbers(room).some((seat) => room.seats[seat]?.ws?.readyState === 1);
       if (!anyConnected && room.updatedAt < cutoff) rooms.delete(code);
     }
   }, cleanupIntervalMs);
