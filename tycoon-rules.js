@@ -8,6 +8,14 @@
     { id: 'fox', label: 'Fox', icon: '🦊' },
     { id: 'panda', label: 'Panda', icon: '🐼' },
     { id: 'car', label: 'Racer', icon: '🏎️' },
+    { id: 'dragon', label: 'Dragon', icon: '🐉' },
+    { id: 'unicorn', label: 'Unicorn', icon: '🦄' },
+    { id: 'robot', label: 'Robot', icon: '🤖' },
+    { id: 'ghost', label: 'Ghost', icon: '👻' },
+    { id: 'shark', label: 'Shark', icon: '🦈' },
+    { id: 'penguin', label: 'Penguin', icon: '🐧' },
+    { id: 'hat', label: 'Top Hat', icon: '🎩' },
+    { id: 'ufo', label: 'UFO', icon: '🛸' },
   ];
 
   const TYCOON_BOARD = [
@@ -108,6 +116,7 @@
       dice: null,
       rollSeq: 0,
       lastMove: null, // { player, from, to, dice, seq }
+      lastCard: null, // { deck: 'chance' | 'chest', text, player }
       doubles: 0,
       trade: null, // { from, to, offerCash, requestCash, offerProps, requestProps }
       winner: null,
@@ -377,6 +386,7 @@
       } else if (space.type === 'chance' || space.type === 'chest') {
         const deck = space.type === 'chance' ? CHANCE_CARDS : CHEST_CARDS;
         const card = deck[Math.floor(random() * deck.length)];
+        state.lastCard = { deck: space.type, text: card.text, player: p.id };
         addLog(`${label(p.id)} drew ${space.name}: ${card.text}`);
         if (card.kind === 'cash') {
           p.cash += card.amount;
@@ -467,6 +477,7 @@
       const isDoubles = d1 === d2;
       state.dice = [d1, d2];
       state.rollSeq++;
+      state.lastCard = null;
       const startPos = player.pos;
 
       if (player.jail) {

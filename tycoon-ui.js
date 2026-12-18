@@ -13,15 +13,37 @@
   const TOKEN_MAP = new Map(TYCOON_TOKENS.map((t) => [t.id, t]));
   const tokenIcon = (id, fallbackNum) => TOKEN_MAP.get(id)?.icon || String(fallbackNum);
 
-  // 11x11 perimeter coordinates [row, col] for spaces 0..39 (clockwise from bottom-right GO)
+  // 11x11 perimeter coordinates [row, col] rotated 90° clockwise:
+  // GO is bottom-left [11, 1], moving UP left edge -> Jail [1, 1] -> RIGHT top edge ->
+  // Free Parking [1, 11] -> DOWN right edge -> Go to Jail [11, 11] -> LEFT bottom edge -> GO.
   const GRID_POS = [
-    [11, 11], [11, 10], [11, 9], [11, 8], [11, 7], [11, 6], [11, 5], [11, 4], [11, 3], [11, 2], [11, 1],
-    [10, 1], [9, 1], [8, 1], [7, 1], [6, 1], [5, 1], [4, 1], [3, 1], [2, 1], [1, 1],
+    [11, 1], [10, 1], [9, 1], [8, 1], [7, 1], [6, 1], [5, 1], [4, 1], [3, 1], [2, 1], [1, 1],
     [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7], [1, 8], [1, 9], [1, 10], [1, 11],
-    [2, 11], [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11],
+    [2, 11], [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11],
+    [11, 10], [11, 9], [11, 8], [11, 7], [11, 6], [11, 5], [11, 4], [11, 3], [11, 2],
   ];
 
-  // Pip positions on a 3x3 grid for dice values 1..6
+  function spaceSide(idx) {
+    if (idx === 0 || idx === 10 || idx === 20 || idx === 30) return 'corner';
+    if (idx < 10) return 'left';
+    if (idx < 20) return 'top';
+    if (idx < 30) return 'right';
+    return 'bottom';
+  }
+
+  function spaceIcon(space) {
+    if (space.type === 'go') return '🏁';
+    if (space.type === 'jail') return '🔒';
+    if (space.type === 'parking') return '🅿️';
+    if (space.type === 'gotojail') return '🚨';
+    if (space.type === 'chest') return '🎁';
+    if (space.type === 'chance') return '❓';
+    if (space.type === 'rail') return '✈️';
+    if (space.type === 'tax') return '💸';
+    if (space.type === 'util') return space.name.includes('Solar') ? '⚡' : '💧';
+    return '';
+  }
+
   const PIP_LAYOUTS = {
     1: [4],
     2: [0, 8],
@@ -73,7 +95,16 @@
     return entry.replace(/Player (\d+)/g, (_, num) => seatDisplayName(Number(num)));
   }
 
-  function triggerRollAnimation(state, rerender) {
+  // Update the dice overlay DOM in place so it never flashes or re-triggers zoomInStage
+  function patchDiceOverlay(area) {
+    if (!diceOverlay) return;
+    const pair = area.querySelector('.cine-dice-pair');
+    const caption = area.querySelector('.cine-dice-caption');
+    if (pair) pair.innerHTML = `${dieHtml(diceOverlay.d1, diceOverlay.rolling)}${dieHtml(diceOverlay.d2, diceOverlay.rolling)}`;
+    if (caption) caption.textContent = diceOverlay.rolling ? 'Rolling…' : `${diceOverlay.d1 + diceOverlay.d2}${diceOverlay.doubles ? ' · ✨ DOUBLES!' : ''}`;
+  }
+
+  function triggerRollAnimation(state, area, rerender) {
     const move = state.lastMove;
     if (!move || move.seq <= lastSeenSeq) return;
     lastSeenSeq = move.seq;
@@ -85,23 +116,23 @@
     animTimers = [];
 
     const [d1, d2] = move.dice;
-    // Start token visually at `from` while dice roll dramatically in the center
     animPosOverride = { player: move.player, pos: move.from };
     diceOverlay = { d1: ((d1 + 2) % 6) + 1, d2: ((d2 + 4) % 6) + 1, rolling: true, doubles: false };
 
-    // Rapid face cycling during tumble
+    // Rapid face cycling in-place (no full innerHTML rewrites!)
     for (let step = 1; step <= 5; step++) {
       animTimers.push(setTimeout(() => {
         if (!diceOverlay) return;
         diceOverlay = { d1: ((d1 + step) % 6) + 1, d2: ((d2 + step * 2) % 6) + 1, rolling: true, doubles: false };
-        rerender();
+        patchDiceOverlay(area);
       }, step * 110));
     }
 
-    // Snap & land on final rolled values
+    // Snap & bounce onto final rolled values in-place
     animTimers.push(setTimeout(() => {
+      if (!diceOverlay) return;
       diceOverlay = { d1, d2, rolling: false, doubles: d1 === d2 };
-      rerender();
+      patchDiceOverlay(area);
     }, 680));
 
     // Clear overlay and hop token step-by-step from `from` to `to`
@@ -113,20 +144,21 @@
         rerender();
         return;
       }
+      rerender();
       for (let s = 1; s <= steps; s++) {
         animTimers.push(setTimeout(() => {
           const nextPos = (move.from + s) % TYCOON_BOARD.length;
           animPosOverride = s === steps ? null : { player: move.player, pos: nextPos };
           rerender();
-        }, s * 75));
+        }, s * 80));
       }
     }, 1280));
   }
 
   function render(ctx) {
-    const { state, online, area, status, restart, players, seatDisplayName, rerender } = ctx;
+    const { state, online, area, status, rerender } = ctx;
 
-    // Manage live countdown timer during token selection
+    // Manage live countdown timer in-place (never rewrites DOM every tick!)
     if (state.phase === 'tokens' && state.tokenDeadline) {
       if (!countdownInterval) {
         countdownInterval = setInterval(() => {
@@ -135,12 +167,21 @@
             countdownInterval = null;
             return;
           }
-          if (!online && state.tokenDeadline && Date.now() >= state.tokenDeadline) {
+          const remainingMs = Math.max(0, (state.tokenDeadline || Date.now()) - Date.now());
+          const secs = Math.ceil(remainingMs / 1000);
+          const numEl = area.querySelector('.token-timer-num');
+          if (numEl) numEl.textContent = `${secs}s`;
+          const allPicked = state.players.every((p) => Boolean(p.token));
+          status.textContent = allPicked
+            ? `Everyone picked! Starting in ${secs}s… (you can still switch)`
+            : `Pick your token! ${secs}s remaining`;
+
+          if (!online && remainingMs <= 0) {
             finalizeTokens(state);
             clearInterval(countdownInterval);
             countdownInterval = null;
+            rerender();
           }
-          rerender();
         }, 250);
       }
     } else if (countdownInterval) {
@@ -150,7 +191,7 @@
 
     // Trigger cinematic dice & hop animation on new roll
     if (state.rollSeq > lastSeenSeq) {
-      triggerRollAnimation(state, rerender);
+      triggerRollAnimation(state, area, rerender);
     }
 
     if (state.phase === 'lobby') {
@@ -164,7 +205,7 @@
     renderBoard(ctx);
   }
 
-  function renderLobby({ state, online, area, status, restart, players, seatDisplayName }) {
+  function renderLobby({ online, area, status, restart, players }) {
     restart.textContent = 'Restart';
     if (online) {
       const { seat, room } = online;
@@ -199,7 +240,6 @@
     const remainingMs = Math.max(0, (state.tokenDeadline || Date.now()) - Date.now());
     const secs = Math.ceil(remainingMs / 1000);
     const activePicker = online ? online.seat - 1 : Math.min(localPicker, state.players.length - 1);
-    const myToken = state.players[activePicker]?.token;
     const allPicked = state.players.every((p) => Boolean(p.token));
 
     status.textContent = allPicked
@@ -223,7 +263,7 @@
       return `<button type="button" class="token-card${isMine ? ' mine' : ''}${isOther ? ' taken' : ''}" data-tycoon="pickToken" data-token="${t.id}" ${isOther ? 'disabled' : ''}>
         <span class="token-emoji">${t.icon}</span>
         <span class="token-label">${t.label}</span>
-        ${isMine ? '<span class="token-tag">Selected (click to unpick)</span>' : isOther ? `<span class="token-tag">${escapeHtml(seatDisplayName(takenBy.id + 1))}</span>` : ''}
+        ${isMine ? '<span class="token-tag">Selected</span>' : isOther ? `<span class="token-tag">${escapeHtml(seatDisplayName(takenBy.id + 1))}</span>` : ''}
       </button>`;
     }).join('');
 
@@ -268,15 +308,17 @@
     const playerStrip = `<div class="tycoon-players">${state.players.map((p, i) => {
       const turnClass = !isOver && state.turn === i ? ' active' : '';
       const outClass = p.bankrupt ? ' bankrupt' : '';
-      const tag = p.bankrupt ? 'Bankrupt' : `$${p.cash}${p.jail ? ' · Jail' : ''}${p.jailCards ? ` · 🎫${p.jailCards}` : ''}`;
+      const tag = p.bankrupt ? 'Bankrupt' : `$${p.cash}${p.jail ? ' · 🔒Jail' : ''}${p.jailCards ? ` · 🎫${p.jailCards}` : ''}`;
       return `<div class="tycoon-player${turnClass}${outClass}"><span class="tycoon-strip-icon">${tokenIcon(p.token, i + 1)}</span><strong>${escapeHtml(seatDisplayName(i + 1))}</strong><span>${tag}</span></div>`;
     }).join('')}</div>`;
 
     const spacesHtml = TYCOON_BOARD.map((space, idx) => {
       const [row, col] = GRID_POS[idx];
+      const side = spaceSide(idx);
       const owner = state.owners[idx];
       const level = state.houses[idx];
       const isMortgaged = state.mortgaged[idx];
+      const icon = spaceIcon(space);
       const tokens = state.players
         .filter((p) => {
           if (p.bankrupt) return false;
@@ -291,18 +333,61 @@
 
       const bar = space.group ? `<span class="tycoon-bar tycoon-bar-${space.group}"></span>` : '';
       const ownerDot = owner !== null ? `<span class="tycoon-owner room-dot-words-${owner + 1}" title="Owned by ${escapeHtml(seatDisplayName(owner + 1))}"></span>` : '';
-      const housesTag = level === 5 ? '<span class="tycoon-hotel" title="Hotel">🏨</span>' : level > 0 ? `<span class="tycoon-houses" title="${level} houses">${'▪'.repeat(level)}</span>` : '';
-      const priceTag = space.price && owner === null ? `<span class="tycoon-price">$${space.price}</span>` : isMortgaged ? '<span class="tycoon-price">M</span>' : '';
+      const housesTag = level === 5 ? '<span class="tycoon-hotel" title="Hotel">🏨</span>' : level > 0 ? `<span class="tycoon-houses" title="${level} houses">${'🏠'.repeat(level)}</span>` : '';
+      let subTag = '';
+      if (space.price) {
+        subTag = owner === null ? `<span class="tycoon-price">$${space.price}</span>` : (isMortgaged ? '<span class="tycoon-price">MORT</span>' : '');
+      } else if (space.type === 'go') {
+        subTag = '<span class="tycoon-price">+$200</span>';
+      } else if (space.type === 'tax') {
+        subTag = `<span class="tycoon-price">-$${space.amount}</span>`;
+      } else if (space.type === 'parking' && state.pot > 0) {
+        subTag = `<span class="tycoon-price pot-badge">$${state.pot}</span>`;
+      }
+
       const isSelected = selectedSpace === idx ? ' selected-space' : '';
       const clickable = space.price ? `data-tycoon="inspect" data-space="${idx}"` : '';
 
-      return `<button type="button" class="tycoon-space tycoon-type-${space.type}${isMortgaged ? ' is-mortgaged' : ''}${isSelected}" style="grid-row:${row};grid-column:${col}" ${clickable} title="${space.name}${space.price ? ` ($${space.price})` : ''}">${bar}<span class="tycoon-name">${space.name}</span><span class="tycoon-sub">${ownerDot}${housesTag}${priceTag}</span><span class="tycoon-tokens">${tokens}</span></button>`;
+      return `<button type="button" class="tycoon-space tycoon-side-${side} tycoon-type-${space.type}${isMortgaged ? ' is-mortgaged' : ''}${isSelected}" style="grid-row:${row};grid-column:${col}" ${clickable} title="${space.name}${space.price ? ` ($${space.price})` : ''}">
+        ${bar}
+        <div class="tycoon-space-body">
+          ${icon ? `<span class="tycoon-space-icon" aria-hidden="true">${icon}</span>` : ''}
+          <span class="tycoon-name">${space.name}</span>
+          <span class="tycoon-sub">${ownerDot}${housesTag}${subTag}</span>
+          <span class="tycoon-tokens">${tokens}</span>
+        </div>
+      </button>`;
     }).join('');
 
-    // Center panel content
+    // Classic Center Card Decks (Community Treasure Chest & Chance)
+    const decksHtml = `
+      <div class="tycoon-decks" aria-hidden="true">
+        <div class="tycoon-deck deck-chest">
+          <span class="deck-icon">🎁</span>
+          <strong>Community Chest</strong>
+        </div>
+        <div class="tycoon-brand-center">
+          <span class="tycoon-brand-title">CITY TYCOON</span>
+          <span class="tycoon-brand-sub">WORLD EDITION${state.pot > 0 ? ` · 🅿️ $${state.pot}` : ''}</span>
+        </div>
+        <div class="tycoon-deck deck-chance">
+          <span class="deck-icon">❓</span>
+          <strong>Chance</strong>
+        </div>
+      </div>`;
+
     let centerBody = '';
 
-    // Incoming trade banner for target player
+    // Highlight newly drawn Chance / Community Chest card
+    if (state.lastCard) {
+      const isChest = state.lastCard.deck === 'chest';
+      centerBody += `<div class="tycoon-drawn-card ${isChest ? 'drawn-chest' : 'drawn-chance'}">
+        <span class="drawn-icon">${isChest ? '🎁' : '❓'}</span>
+        <div><strong>${isChest ? 'Community Chest' : 'Chance'}</strong> · ${escapeHtml(seatDisplayName(state.lastCard.player + 1))}<p>${escapeHtml(state.lastCard.text)}</p></div>
+      </div>`;
+    }
+
+    // Incoming trade banner
     if (state.trade && (state.trade.to === myIndex || (!online && state.trade))) {
       const t = state.trade;
       const offerList = [t.offerCash ? `$${t.offerCash}` : '', ...t.offerProps.map((i) => TYCOON_BOARD[i].name)].filter(Boolean).join(', ') || 'nothing';
@@ -310,7 +395,7 @@
       centerBody += `<div class="tycoon-trade-banner"><strong>Trade Offer from ${escapeHtml(seatDisplayName(t.from + 1))} → ${escapeHtml(seatDisplayName(t.to + 1))}</strong><p>Offers: ${escapeHtml(offerList)} · Wants: ${escapeHtml(reqList)}</p><div class="tycoon-actions"><button type="button" class="button button-primary" data-tycoon="tradeAccept">Accept</button><button type="button" class="button button-outline" data-tycoon="tradeDecline">Decline</button></div></div>`;
     }
 
-    // Property Deed Inspector if a space is clicked
+    // Property Deed Inspector
     if (selectedSpace !== null && TYCOON_BOARD[selectedSpace]?.price) {
       const sp = TYCOON_BOARD[selectedSpace];
       const owner = state.owners[selectedSpace];
@@ -337,7 +422,7 @@
       </div>`;
     }
 
-    // Trade proposal form
+    // Trade form
     if (showTrade && canPlay && (state.phase === 'manage' || state.phase === 'roll')) {
       const others = state.players.filter((p) => !p.bankrupt && p.id !== active.id);
       const myProps = TYCOON_BOARD.map((s, i) => ({ s, i })).filter(({ i }) => state.owners[i] === active.id && state.houses[i] === 0);
@@ -355,8 +440,7 @@
       </form>`;
     }
 
-    const diceLine = state.dice ? `Last roll: <strong>${state.dice[0]} + ${state.dice[1]} = ${state.dice[0] + state.dice[1]}</strong>${state.dice[0] === state.dice[1] ? ' ✨ Doubles!' : ''}` : 'Click any city to inspect its deed.';
-    const potLine = state.pot > 0 ? ` · Free Parking: <strong>$${state.pot}</strong>` : '';
+    const diceLine = state.dice ? `Last roll: <strong>${state.dice[0]} + ${state.dice[1]} = ${state.dice[0] + state.dice[1]}</strong>${state.dice[0] === state.dice[1] ? ' ✨ Doubles!' : ''}` : 'Start at GO (bottom-left) and move UP! Click any city for its deed.';
 
     let actionButtons = '';
     if (canPlay) {
@@ -374,7 +458,7 @@
       }
     }
 
-    const logHtml = `<ul class="tycoon-log" aria-label="Game log">${state.log.slice(0, 5).map((entry) => `<li>${escapeHtml(formatLog(entry, seatDisplayName))}</li>`).join('')}</ul>`;
+    const logHtml = `<ul class="tycoon-log" aria-label="Game log">${state.log.slice(0, 4).map((entry) => `<li>${escapeHtml(formatLog(entry, seatDisplayName))}</li>`).join('')}</ul>`;
 
     const overlayHtml = diceOverlay ? `
       <div class="tycoon-dice-overlay" role="status" aria-live="polite">
@@ -384,7 +468,7 @@
         </div>
       </div>` : '';
 
-    area.innerHTML = `${playerStrip}<div class="tycoon-board-40">${spacesHtml}<div class="tycoon-center-40"><p class="tycoon-dice">${diceLine}${potLine}</p><div class="tycoon-actions">${actionButtons}</div>${centerBody}${logHtml}${overlayHtml}</div></div>`;
+    area.innerHTML = `${playerStrip}<div class="tycoon-board-40">${spacesHtml}<div class="tycoon-center-40">${decksHtml}<p class="tycoon-dice">${diceLine}</p><div class="tycoon-actions">${actionButtons}</div>${centerBody}${logHtml}${overlayHtml}</div></div>`;
   }
 
   function handleClick(button, ctx) {
@@ -434,7 +518,6 @@
         const err = pickToken(state, localPicker, token, Date.now());
         notice.textContent = err || '';
         if (!err) {
-          // Auto-advance local picker to next player who hasn't picked yet
           const nextUnpicked = state.players.findIndex((p) => !p.token);
           if (nextUnpicked !== -1) localPicker = nextUnpicked;
           rerender();
