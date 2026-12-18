@@ -297,3 +297,65 @@ test('Word Tiles online room supports 3 players, validates words, and advances r
     await app.close();
   }
 });
+
+test('City Tycoon online room supports host start, token selection, and synced dice rolls', async () => {
+  const app = await startTestServer();
+  try {
+    const p1 = await connectClient(app.wsUrl);
+    p1.send({ type: 'create', game: 'tycoon', maxPlayers: 4, playerName: 'Maya' });
+    const created = await p1.next((m) => m.type === 'joined');
+    assert.equal(created.room.game, 'tycoon');
+    assert.equal(created.room.state.phase, 'lobby');
+
+    const p2 = await connectClient(app.wsUrl);
+    p2.send({ type: 'join', code: created.code, playerName: 'Leo' });
+    await p2.next((m) => m.type === 'joined');
+    await p1.next((m) => m.type === 'state' && m.room.ready);
+
+    // Non-host cannot start the game
+    p2.send({ type: 'move', kind: 'hostStart' });
+    const hostErr = await p2.next((m) => m.type === 'error');
+    assert.match(hostErr.message, /host/i);
+
+    // Host starts -> enters token selection with 30s timer
+    p1.send({ type: 'move', kind: 'hostStart' });
+    const [t1, t2] = await Promise.all([
+      p1.next((m) => m.type === 'state'),
+      p2.next((m) => m.type === 'state'),
+    ]);
+    assert.equal(t1.room.state.phase, 'tokens');
+    assert.equal(t2.room.state.players.length, 2);
+
+    // Both players pick tokens -> timer shortens to 5s
+    p1.send({ type: 'move', kind: 'pickToken', token: 'cat' });
+    await Promise.all([p1.next((m) => m.type === 'state'), p2.next((m) => m.type === 'state')]);
+    p2.send({ type: 'move', kind: 'pickToken', token: 'dino' });
+    const [picked1] = await Promise.all([p1.next((m) => m.type === 'state'), p2.next((m) => m.type === 'state')]);
+    assert.equal(picked1.room.state.tokenShortened, true);
+
+    // Fast-forward room directly into roll phase to test dice sync without sleeping 5s
+    const room = app.rooms.get(created.code);
+    if (room.tokenTimer) clearTimeout(room.tokenTimer);
+    room.state.phase = 'roll';
+    room.state.tokenDeadline = null;
+
+    // Player 2 cannot roll out of turn
+    p2.send({ type: 'move', kind: 'roll' });
+    const err = await p2.next((m) => m.type === 'error');
+    assert.match(err.message, /not your turn/i);
+
+    // Player 1 rolls and both receive identical state with dice and lastMove
+    p1.send({ type: 'move', kind: 'roll' });
+    const [s1, s2] = await Promise.all([
+      p1.next((m) => m.type === 'state'),
+      p2.next((m) => m.type === 'state'),
+    ]);
+    assert.deepEqual(s1.room.state, s2.room.state);
+    assert.equal(Array.isArray(s1.room.state.dice), true);
+    assert.equal(s1.room.state.rollSeq, 1);
+
+    await Promise.all([p1.close(), p2.close()]);
+  } finally {
+    await app.close();
+  }
+});

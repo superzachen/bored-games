@@ -1,5 +1,6 @@
 (() => {
   const { newCheckers, checkerMoves, moveChecker, newFour, dropFour, newWords, playWord } = BoardGameRules;
+  const { newTycoon } = TycoonRules;
   const dialog = document.querySelector('#game-dialog');
   const title = document.querySelector('#play-title');
   const help = document.querySelector('#play-help');
@@ -9,13 +10,14 @@
   const area = document.querySelector('#play-area');
   const restart = document.querySelector('#play-restart');
   const dictionary = new Set(WORD_TILES_DICTIONARY);
-  const gameKeys = ['chess', 'checkers', 'four', 'words'];
-  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles'];
+  const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon'];
+  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon'];
   const instructions = [
     'Select a piece, then a highlighted square. White moves first.',
     'Red moves first. Captures are mandatory. Keep jumping with the same piece when possible.',
     'Choose a column to drop a disc. Get four in a line horizontally, vertically, or diagonally.',
     'Take turns making one word from the shared rack. Each letter is worth one point. Highest score after four rounds wins.',
+    'Roll dice, buy properties, complete color sets to build houses, and be the last player standing.',
   ];
   const pieces = { p: ['Pawn', '♟'], r: ['Rook', '♜'], n: ['Knight', '♞'], b: ['Bishop', '♝'], q: ['Queen', '♛'], k: ['King', '♚'] };
   let game, state, selected, promotion, players = 2;
@@ -75,10 +77,11 @@
 
   function start() {
     leaveOnline();
+    TycoonUI.resetUiState();
     selected = null;
     promotion = null;
     notice.textContent = '';
-    state = [() => new Chess(), newCheckers, newFour, () => newWords(players)][game]();
+    state = [() => new Chess(), newCheckers, newFour, () => newWords(players), () => newTycoon(players, { phase: 'lobby' })][game]();
     title.textContent = names[game];
     help.textContent = instructions[game];
     render();
@@ -103,6 +106,7 @@
     if (game === 1) return state.winner || state.draw ? null : (state.turn === 1 ? 1 : 2);
     if (game === 2) return state.winner || state.draw ? null : state.turn;
     if (game === 3) return state.over ? null : state.turn + 1;
+    if (game === 4) return state.winner !== null ? null : state.turn + 1;
     return null;
   }
 
@@ -115,6 +119,7 @@
 
   function seatDotClass(gameKey, seat) {
     if (gameKey === 'four') return `room-dot-${seat}`;
+    if (gameKey === 'tycoon') return `room-dot-words-${seat}`;
     return `room-dot-${gameKey}-${seat}`;
   }
 
@@ -150,8 +155,9 @@
   }
 
   function render() {
+    dialog.classList.toggle('dialog-wide', game === 4);
     renderRoomBanner();
-    [renderChess, renderCheckers, renderFour, renderWords][game]();
+    [renderChess, renderCheckers, renderFour, renderWords, renderTycoon][game]();
   }
 
   function renderChess() {
@@ -378,6 +384,26 @@
     (area.querySelector('#word-input') || restart).focus();
   }
 
+  function tycoonCtx() {
+    return {
+      state,
+      online,
+      area,
+      status,
+      notice,
+      restart,
+      players,
+      seatDisplayName,
+      sendOnline,
+      rerender: render,
+      setPlayers: (n) => { players = n; },
+    };
+  }
+
+  function renderTycoon() {
+    TycoonUI.render(tycoonCtx());
+  }
+
   function connectRoom(initialPayload) {
     if (!isAvailable()) {
       return Promise.reject(new Error('Start the server with "npm start" and open http://localhost:3000 to play online rooms.'));
@@ -495,6 +521,7 @@
   });
 
   dialog.addEventListener('close', () => {
+    TycoonUI.resetUiState();
     leaveOnline();
   });
 
@@ -516,7 +543,8 @@
       sendOnline({ type: 'restart' });
       return;
     }
-    if (game === 3) players = Number(area.querySelector('#word-players').value);
+    if (game === 3) players = Number(area.querySelector('#word-players')?.value || players);
+    if (game === 4) players = Number(area.querySelector('#tycoon-players')?.value || players);
     start();
   });
 
@@ -553,10 +581,17 @@
       if (input && !input.disabled && input.value.length < input.maxLength) input.value += button.dataset.letter;
       notice.textContent = '';
       input?.focus();
+    } else if (button.dataset.tycoon) {
+      TycoonUI.handleClick(button, tycoonCtx());
     } else if (button.id === 'word-pass') submitWord(null);
   });
 
   area.addEventListener('submit', (event) => {
+    if (event.target.id === 'tycoon-trade-form') {
+      event.preventDefault();
+      TycoonUI.handleTradeSubmit(event.target, tycoonCtx());
+      return;
+    }
     if (event.target.id !== 'word-form') return;
     event.preventDefault();
     submitWord(area.querySelector('#word-input').value);

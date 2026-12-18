@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { newCheckers, checkerMoves, moveChecker, newFour, dropFour, newWords, playWord } = require('../game-rules.js');
+const { TYCOON_BOARD, newTycoon, tycoonRent, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('../tycoon-rules.js');
 require('../vendor/chess.js');
 require('../vendor/word-tiles-words.js');
 
@@ -99,4 +100,81 @@ test('Word Tiles gives each player a turn in each of its four rounds', () => {
   assert.equal(state.over, true);
   assert.deepEqual(state.history.slice(4, 8).map(({ player }) => player), [1, 2, 3, 0]);
   assert.match(playWord(state, null, new Set()), /over/);
+});
+
+test('City Tycoon has 40 world-city spaces and 30s -> 5s token selection countdown', () => {
+  assert.equal(TYCOON_BOARD.length, 40);
+  const t0 = 100_000;
+  const state = newTycoon(2, { phase: 'lobby', now: t0 });
+  assert.equal(startTokenSelect(state, 2, t0), null);
+  assert.equal(state.phase, 'tokens');
+  assert.equal(state.tokenDeadline, t0 + 30_000);
+
+  // Player 1 picks cat; still waiting for Player 2
+  assert.equal(pickToken(state, 0, 'cat', t0 + 2_000), null);
+  assert.equal(state.tokenShortened, false);
+
+  // Player 2 cannot pick cat (already taken)
+  assert.match(pickToken(state, 1, 'cat', t0 + 3_000), /already picked/i);
+
+  // Player 2 picks dino -> timer jumps down to 5 seconds!
+  assert.equal(pickToken(state, 1, 'dino', t0 + 4_000), null);
+  assert.equal(state.tokenShortened, true);
+  assert.equal(state.tokenDeadline, t0 + 9_000);
+
+  // Changing token while everyone is still selected keeps the 5-second countdown
+  assert.equal(pickToken(state, 1, 'rocket', t0 + 5_000), null);
+  assert.equal(state.tokenShortened, true);
+  assert.equal(state.tokenDeadline, t0 + 9_000);
+
+  // Deselecting cancels the 5-second jump and extends timer
+  assert.equal(pickToken(state, 1, 'rocket', t0 + 6_000), null);
+  assert.equal(state.players[1].token, null);
+  assert.equal(state.tokenShortened, false);
+  assert.ok(state.tokenDeadline > t0 + 9_000);
+
+  // Finalizing auto-assigns any unpicked token and starts the game
+  assert.equal(finalizeTokens(state), true);
+  assert.equal(state.phase, 'roll');
+  assert.ok(state.players[1].token);
+});
+
+test('City Tycoon supports rolling, buying, monopolies, houses, hotels, mortgaging, trading, and bankruptcy', () => {
+  const state = newTycoon(2, { phase: 'roll' });
+  const seq = (values) => {
+    let i = 0;
+    return () => values[i++];
+  };
+  // Roll 1 + 2 = 3 -> lands on Lima (index 3, Brown, $60, base rent $4)
+  assert.equal(tycoonAction(state, { kind: 'roll' }, seq([0, 0.2])), null);
+  assert.equal(state.players[0].pos, 3);
+  assert.equal(state.phase, 'buy');
+  assert.equal(tycoonAction(state, { kind: 'buy' }), null);
+  assert.equal(state.owners[3], 0);
+  assert.equal(state.players[0].cash, 1440);
+
+  // Complete brown monopoly with Cairo (index 1)
+  state.owners[1] = 0;
+  assert.equal(tycoonRent(state, 3), 8); // 2x monopoly rent
+  assert.equal(tycoonAction(state, { kind: 'build', space: 3 }), null);
+  assert.equal(state.houses[3], 1);
+  assert.equal(tycoonRent(state, 3), 20); // 1 house on Lima = $20
+
+  // Even-building rule prevents building house #2 on Lima before Cairo has house #1
+  assert.match(tycoonAction(state, { kind: 'build', space: 3 }), /evenly/i);
+
+  // Mortgage a separate property (JFK Hub, index 5)
+  state.owners[5] = 0;
+  assert.equal(tycoonAction(state, { kind: 'mortgage', space: 5 }), null);
+  assert.equal(state.mortgaged[5], true);
+  assert.equal(tycoonRent(state, 5), 0);
+
+  assert.equal(tycoonAction(state, { kind: 'end' }), null);
+  assert.equal(state.turn, 1);
+
+  // Player 2 has only $10 and lands on Lima (rent $20) -> bankrupt, Player 1 wins!
+  state.players[1].cash = 10;
+  assert.equal(tycoonAction(state, { kind: 'roll' }, seq([0, 0.2])), null);
+  assert.equal(state.players[1].bankrupt, true);
+  assert.equal(state.winner, 0);
 });

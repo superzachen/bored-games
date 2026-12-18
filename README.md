@@ -1,11 +1,12 @@
 # Bored Games
 
-A responsive board-game site with four games playable both locally (pass-and-play) and online in live private rooms.
+A responsive board-game site with five games playable both locally (pass-and-play) and online in live private rooms.
 
 - **Chess (2 players, online & local):** Legal moves, castling, en passant, promotion, checkmate, and draws. Board flips automatically for Black in online rooms.
 - **Checkers (2 players, online & local):** American rules with mandatory captures, multi-jumps, and kings. Board flips automatically for Black in online rooms.
 - **Four in a Row (2 players, online & local):** Drop discs into columns and connect four in any direction.
 - **Word Tiles (2–4 players, online & local):** Make words from a shared letter rack, one turn per player per round. Score one point per letter over four rounds.
+- **City Tycoon (2–4 players, online & local):** Monopoly-style property game with dice, doubles, Chance & Community cards, Jail, Free Parking pot, color-set monopolies, houses, and bankruptcy.
 
 ## Run locally (with live multiplayer)
 
