@@ -89,10 +89,118 @@
   let showTrade = false;
   let localPicker = 0;
   let lastSeenSeq = 0;
+  let lastCountdownSec = null;
+  let prevSnap = null;
   let countdownInterval = null;
   let animTimers = [];
   let animPosOverride = null; // { player, pos }
   let diceOverlay = null; // { d1, d2, rolling, doubles }
+
+  function sfx(name, opts) {
+    globalThis.GameSfx?.play(name, opts);
+  }
+
+  function takeSnapshot(state) {
+    return {
+      phase: state.phase,
+      turn: state.turn,
+      rollSeq: state.rollSeq,
+      pot: state.pot,
+      winner: state.winner,
+      owners: [...state.owners],
+      houses: [...state.houses],
+      mortgaged: [...state.mortgaged],
+      players: state.players.map((p) => ({
+        cash: p.cash,
+        pos: p.pos,
+        jail: p.jail,
+        bankrupt: p.bankrupt,
+        token: p.token,
+      })),
+      trade: Boolean(state.trade),
+      lastCardKey: state.lastCard ? `${state.lastCard.deck}:${state.lastCard.player}:${state.lastCard.text}` : null,
+    };
+  }
+
+  function detectRollLandingSfx(prev, state) {
+    if (!prev || !state.lastMove) return null;
+    if (state.winner !== null && prev.winner === null) return { name: 'win' };
+    if (state.players.some((p, i) => p.bankrupt && !prev.players[i]?.bankrupt)) return { name: 'bankrupt' };
+
+    const moverId = state.lastMove.player;
+    const prevMover = prev.players[moverId];
+    const nowMover = state.players[moverId];
+    if (prevMover && nowMover && !prevMover.jail && nowMover.jail) return { name: 'jail' };
+
+    const cardKey = state.lastCard ? `${state.lastCard.deck}:${state.lastCard.player}:${state.lastCard.text}` : null;
+    if (cardKey && cardKey !== prev.lastCardKey) {
+      return { name: 'cardDraw', opts: { deck: state.lastCard.deck } };
+    }
+    if (prev.pot > 0 && state.pot === 0 && state.lastMove.to === 20) return { name: 'jackpot' };
+    if (state.pot > prev.pot) return { name: 'tax' };
+    if (prevMover?.jail && nowMover && !nowMover.jail && state.lastMove.to !== state.lastMove.from) {
+      return { name: 'bailOut' };
+    }
+    const someoneGotPaid = state.players.some((p, i) => i !== moverId && prev.players[i] && p.cash > prev.players[i].cash);
+    if (someoneGotPaid && prevMover && nowMover && nowMover.cash < prevMover.cash) {
+      return { name: 'rentPay' };
+    }
+    return null;
+  }
+
+  function playImmediateSfx(prev, state) {
+    if (!prev) return;
+    if (prev.phase === 'tokens' && state.phase === 'roll') {
+      sfx('gameStart');
+      return;
+    }
+    if (state.phase === 'tokens' && state.players.some((p, i) => p.token && p.token !== prev.players[i]?.token)) {
+      sfx('tokenPick');
+      return;
+    }
+    if (state.winner !== null && prev.winner === null) {
+      sfx('win');
+      return;
+    }
+    if (state.players.some((p, i) => p.bankrupt && !prev.players[i]?.bankrupt)) {
+      sfx('bankrupt');
+      return;
+    }
+    if (!prev.trade && state.trade) {
+      sfx('tradeOffer');
+      return;
+    }
+    if (prev.trade && !state.trade) {
+      const ownersChanged = state.owners.some((o, i) => o !== prev.owners[i]);
+      const cashChanged = state.players.some((p, i) => prev.players[i] && p.cash !== prev.players[i].cash);
+      sfx(ownersChanged || cashChanged ? 'tradeAccept' : 'tradeDecline');
+      return;
+    }
+    if (state.owners.some((o, i) => o !== null && prev.owners[i] === null)) {
+      sfx('buy');
+      return;
+    }
+    const builtIdx = state.houses.findIndex((h, i) => h > prev.houses[i]);
+    if (builtIdx !== -1) {
+      sfx('build', { hotel: state.houses[builtIdx] === 5 });
+      return;
+    }
+    if (state.mortgaged.some((m, i) => m && !prev.mortgaged[i])) {
+      sfx('mortgage', { unmortgage: false });
+      return;
+    }
+    if (state.mortgaged.some((m, i) => !m && prev.mortgaged[i])) {
+      sfx('mortgage', { unmortgage: true });
+      return;
+    }
+    if (state.players.some((p, i) => prev.players[i]?.jail > 0 && p.jail === 0)) {
+      sfx('bailOut');
+      return;
+    }
+    if (prev.phase === 'manage' && state.phase === 'roll' && prev.turn !== state.turn) {
+      sfx('turnEnd');
+    }
+  }
 
   function clearTimers() {
     for (const id of animTimers) clearTimeout(id);
@@ -109,6 +217,8 @@
     showTrade = false;
     localPicker = 0;
     lastSeenSeq = 0;
+    lastCountdownSec = null;
+    prevSnap = null;
     animPosOverride = null;
     diceOverlay = null;
   }
@@ -129,25 +239,33 @@
     if (caption) caption.textContent = diceOverlay.rolling ? 'Rolling…' : `Rolled ${diceOverlay.d1 + diceOverlay.d2}!`;
   }
 
-  function triggerRollAnimation(state, area, rerender) {
+  function triggerRollAnimation(state, area, rerender, landingSfx) {
     const move = state.lastMove;
     if (!move || move.seq <= lastSeenSeq) return;
     lastSeenSeq = move.seq;
 
+    const [d1, d2] = move.dice;
     const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return;
+    if (reducedMotion) {
+      sfx('diceLand', { doubles: d1 === d2 });
+      if (landingSfx) {
+        animTimers.push(setTimeout(() => sfx(landingSfx.name, landingSfx.opts), 180));
+      }
+      return;
+    }
 
     for (const id of animTimers) clearTimeout(id);
     animTimers = [];
 
-    const [d1, d2] = move.dice;
     animPosOverride = { player: move.player, pos: move.from };
     diceOverlay = { d1: ((d1 + 2) % 6) + 1, d2: ((d2 + 4) % 6) + 1, rolling: true, doubles: false };
+    sfx('diceTick', { step: 0 });
 
     for (let step = 1; step <= 5; step++) {
       animTimers.push(setTimeout(() => {
         if (!diceOverlay) return;
         diceOverlay = { d1: ((d1 + step) % 6) + 1, d2: ((d2 + step * 2) % 6) + 1, rolling: true, doubles: false };
+        sfx('diceTick', { step });
         patchDiceOverlay(area);
       }, step * 115));
     }
@@ -155,6 +273,7 @@
     animTimers.push(setTimeout(() => {
       if (!diceOverlay) return;
       diceOverlay = { d1, d2, rolling: false, doubles: d1 === d2 };
+      sfx('diceLand', { doubles: d1 === d2 });
       patchDiceOverlay(area);
     }, 700));
 
@@ -164,6 +283,7 @@
       const steps = move.to === move.from ? 0 : (move.to - move.from + TYCOON_BOARD.length) % TYCOON_BOARD.length;
       if (steps === 0 || steps > 15) {
         animPosOverride = null;
+        if (landingSfx) sfx(landingSfx.name, landingSfx.opts);
         rerender();
         return;
       }
@@ -172,6 +292,11 @@
         animTimers.push(setTimeout(() => {
           const nextPos = (move.from + s) % TYCOON_BOARD.length;
           animPosOverride = s === steps ? null : { player: move.player, pos: nextPos };
+          sfx('hop', { step: s });
+          if (nextPos === 0) sfx('passGo');
+          if (s === steps && landingSfx) {
+            animTimers.push(setTimeout(() => sfx(landingSfx.name, landingSfx.opts), 110));
+          }
           rerender();
         }, s * 220));
       }
@@ -191,6 +316,10 @@
           }
           const remainingMs = Math.max(0, (state.tokenDeadline || Date.now()) - Date.now());
           const secs = Math.ceil(remainingMs / 1000);
+          if (secs > 0 && secs <= 5 && secs !== lastCountdownSec) {
+            lastCountdownSec = secs;
+            sfx('countdownTick', { urgent: secs <= 3 });
+          }
           const numEl = area.querySelector('.token-timer-num');
           if (numEl) numEl.textContent = `${secs}s`;
           const allPicked = state.players.every((p) => Boolean(p.token));
@@ -209,10 +338,19 @@
     } else if (countdownInterval) {
       clearInterval(countdownInterval);
       countdownInterval = null;
+      lastCountdownSec = null;
     }
 
-    if (state.rollSeq > lastSeenSeq) {
-      triggerRollAnimation(state, area, rerender);
+    if (prevSnap === null || state.rollSeq < lastSeenSeq) {
+      lastSeenSeq = state.rollSeq;
+      prevSnap = takeSnapshot(state);
+    } else if (state.rollSeq > lastSeenSeq) {
+      const landingSfx = detectRollLandingSfx(prevSnap, state);
+      prevSnap = takeSnapshot(state);
+      triggerRollAnimation(state, area, rerender, landingSfx);
+    } else {
+      playImmediateSfx(prevSnap, state);
+      prevSnap = takeSnapshot(state);
     }
 
     if (state.phase === 'lobby') {
@@ -523,11 +661,13 @@
   function handleClick(button, ctx) {
     const kind = button.dataset.tycoon;
     if (!kind) return false;
+    globalThis.GameSfx?.unlock();
     const { state, online, notice, sendOnline, rerender, setPlayers } = ctx;
 
     if (kind === 'inspect') {
       const idx = Number(button.dataset.space);
       selectedSpace = selectedSpace === idx ? null : idx;
+      sfx('uiTap');
       rerender();
       return true;
     }
@@ -538,6 +678,7 @@
     }
     if (kind === 'toggleTrade') {
       showTrade = !showTrade;
+      sfx('uiTap');
       rerender();
       return true;
     }
@@ -588,6 +729,7 @@
   }
 
   function handleTradeSubmit(form, ctx) {
+    globalThis.GameSfx?.unlock();
     const { state, online, notice, sendOnline, rerender } = ctx;
     const data = new FormData(form);
     const payload = {

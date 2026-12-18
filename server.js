@@ -30,6 +30,7 @@ const STATIC_FILES = new Map([
   ['/app.js', { file: 'app.js', type: 'application/javascript; charset=utf-8' }],
   ['/game-rules.js', { file: 'game-rules.js', type: 'application/javascript; charset=utf-8' }],
   ['/tycoon-rules.js', { file: 'tycoon-rules.js', type: 'application/javascript; charset=utf-8' }],
+  ['/sfx.js', { file: 'sfx.js', type: 'application/javascript; charset=utf-8' }],
   ['/tycoon-ui.js', { file: 'tycoon-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/game-ui.js', { file: 'game-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],

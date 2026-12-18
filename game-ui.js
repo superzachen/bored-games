@@ -10,6 +10,7 @@
   const area = document.querySelector('#play-area');
   const restart = document.querySelector('#play-restart');
   const fullscreenBtn = document.querySelector('#play-fullscreen');
+  const soundBtn = document.querySelector('#play-sound');
   const dictionary = new Set(WORD_TILES_DICTIONARY);
   const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon'];
   const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon'];
@@ -520,6 +521,20 @@
     start();
     dialog.showModal();
   });
+
+  function syncSoundButton() {
+    if (!soundBtn || !globalThis.GameSfx) return;
+    const muted = GameSfx.isMuted();
+    soundBtn.textContent = muted ? '🔇 Muted' : '🔊 Sound';
+    soundBtn.setAttribute('aria-pressed', String(!muted));
+  }
+
+  soundBtn?.addEventListener('click', () => {
+    globalThis.GameSfx?.toggleMute();
+    syncSoundButton();
+  });
+
+  syncSoundButton();
 
   function syncFullscreenButton() {
     if (!fullscreenBtn) return;
