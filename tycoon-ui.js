@@ -13,6 +13,31 @@
   const TOKEN_MAP = new Map(TYCOON_TOKENS.map((t) => [t.id, t]));
   const tokenIcon = (id, fallbackNum) => TOKEN_MAP.get(id)?.icon || String(fallbackNum);
 
+  const CITY_ART = {
+    Cairo: '🔺',
+    Lima: '⛰️',
+    Bangkok: '🛕',
+    Athens: '🏛️',
+    Lisbon: '🚋',
+    Dublin: '☘️',
+    Prague: '🏰',
+    Madrid: '💃',
+    Seoul: '🏯',
+    Toronto: '🍁',
+    Berlin: '🌉',
+    Rome: '🏟️',
+    Sydney: '⛵',
+    Dubai: '🏙️',
+    Paris: '🗼',
+    Singapore: '🌴',
+    Zurich: '🏔️',
+    London: '🎡',
+    'New York': '🗽',
+    'Hong Kong': '🌃',
+    Tokyo: '⛩️',
+    Monaco: '🛥️',
+  };
+
   // 11x11 perimeter coordinates [row, col] rotated 90° clockwise:
   // GO is bottom-left [11, 1], moving UP left edge -> Jail [1, 1] -> RIGHT top edge ->
   // Free Parking [1, 11] -> DOWN right edge -> Go to Jail [11, 11] -> LEFT bottom edge -> GO.
@@ -31,7 +56,8 @@
     return 'bottom';
   }
 
-  function spaceIcon(space) {
+  function spaceWatermark(space) {
+    if (space.type === 'prop') return CITY_ART[space.name] || '🏙️';
     if (space.type === 'go') return '🏁';
     if (space.type === 'jail') return '🔒';
     if (space.type === 'parking') return '🅿️';
@@ -95,7 +121,6 @@
     return entry.replace(/Player (\d+)/g, (_, num) => seatDisplayName(Number(num)));
   }
 
-  // Update the dice overlay DOM in place so it never flashes or re-triggers zoomInStage
   function patchDiceOverlay(area) {
     if (!diceOverlay) return;
     const pair = area.querySelector('.cine-dice-pair');
@@ -119,23 +144,21 @@
     animPosOverride = { player: move.player, pos: move.from };
     diceOverlay = { d1: ((d1 + 2) % 6) + 1, d2: ((d2 + 4) % 6) + 1, rolling: true, doubles: false };
 
-    // Rapid face cycling in-place (no full innerHTML rewrites!)
     for (let step = 1; step <= 5; step++) {
       animTimers.push(setTimeout(() => {
         if (!diceOverlay) return;
         diceOverlay = { d1: ((d1 + step) % 6) + 1, d2: ((d2 + step * 2) % 6) + 1, rolling: true, doubles: false };
         patchDiceOverlay(area);
-      }, step * 110));
+      }, step * 115));
     }
 
-    // Snap & bounce onto final rolled values in-place
     animTimers.push(setTimeout(() => {
       if (!diceOverlay) return;
       diceOverlay = { d1, d2, rolling: false, doubles: d1 === d2 };
       patchDiceOverlay(area);
-    }, 680));
+    }, 700));
 
-    // Clear overlay and hop token step-by-step from `from` to `to`
+    // Clear dice overlay, then hop slowly (220ms per space) so every step is clear!
     animTimers.push(setTimeout(() => {
       diceOverlay = null;
       const steps = move.to === move.from ? 0 : (move.to - move.from + TYCOON_BOARD.length) % TYCOON_BOARD.length;
@@ -150,15 +173,14 @@
           const nextPos = (move.from + s) % TYCOON_BOARD.length;
           animPosOverride = s === steps ? null : { player: move.player, pos: nextPos };
           rerender();
-        }, s * 80));
+        }, s * 220));
       }
-    }, 1280));
+    }, 1350));
   }
 
   function render(ctx) {
     const { state, online, area, status, rerender } = ctx;
 
-    // Manage live countdown timer in-place (never rewrites DOM every tick!)
     if (state.phase === 'tokens' && state.tokenDeadline) {
       if (!countdownInterval) {
         countdownInterval = setInterval(() => {
@@ -189,7 +211,6 @@
       countdownInterval = null;
     }
 
-    // Trigger cinematic dice & hop animation on new roll
     if (state.rollSeq > lastSeenSeq) {
       triggerRollAnimation(state, area, rerender);
     }
@@ -283,7 +304,8 @@
     const active = state.players[state.turn];
     const isOver = state.winner !== null;
     const myIndex = online ? online.seat - 1 : state.turn;
-    const canPlay = online ? Boolean(online.room.ready && !isOver && state.turn === myIndex && !diceOverlay) : Boolean(!isOver && !diceOverlay);
+    const isAnimating = Boolean(diceOverlay || animPosOverride);
+    const canPlay = online ? Boolean(online.room.ready && !isOver && state.turn === myIndex && !isAnimating) : Boolean(!isOver && !isAnimating);
 
     if (online) {
       restart.textContent = isOver ? 'Rematch' : 'Restart';
@@ -305,20 +327,15 @@
         : `${seatDisplayName(state.turn + 1)}’s turn · ${state.phase === 'buy' ? 'Buy or skip' : state.phase === 'manage' ? 'Manage or end turn' : 'Roll dice'}`;
     }
 
-    const playerStrip = `<div class="tycoon-players">${state.players.map((p, i) => {
-      const turnClass = !isOver && state.turn === i ? ' active' : '';
-      const outClass = p.bankrupt ? ' bankrupt' : '';
-      const tag = p.bankrupt ? 'Bankrupt' : `$${p.cash}${p.jail ? ' · 🔒Jail' : ''}${p.jailCards ? ` · 🎫${p.jailCards}` : ''}`;
-      return `<div class="tycoon-player${turnClass}${outClass}"><span class="tycoon-strip-icon">${tokenIcon(p.token, i + 1)}</span><strong>${escapeHtml(seatDisplayName(i + 1))}</strong><span>${tag}</span></div>`;
-    }).join('')}</div>`;
-
     const spacesHtml = TYCOON_BOARD.map((space, idx) => {
       const [row, col] = GRID_POS[idx];
       const side = spaceSide(idx);
       const owner = state.owners[idx];
       const level = state.houses[idx];
       const isMortgaged = state.mortgaged[idx];
-      const icon = spaceIcon(space);
+      const watermark = spaceWatermark(space);
+      const steppingHere = animPosOverride && animPosOverride.pos === idx;
+
       const tokens = state.players
         .filter((p) => {
           if (p.bankrupt) return false;
@@ -336,7 +353,7 @@
       const housesTag = level === 5 ? '<span class="tycoon-hotel" title="Hotel">🏨</span>' : level > 0 ? `<span class="tycoon-houses" title="${level} houses">${'🏠'.repeat(level)}</span>` : '';
       let subTag = '';
       if (space.price) {
-        subTag = owner === null ? `<span class="tycoon-price">$${space.price}</span>` : (isMortgaged ? '<span class="tycoon-price">MORT</span>' : '');
+        subTag = owner === null ? `<span class="tycoon-price">$${space.price}</span>` : (isMortgaged ? '<span class="tycoon-price">MORT</span>' : `<span class="tycoon-price">$${tycoonRent(state, idx)}</span>`);
       } else if (space.type === 'go') {
         subTag = '<span class="tycoon-price">+$200</span>';
       } else if (space.type === 'tax') {
@@ -348,10 +365,10 @@
       const isSelected = selectedSpace === idx ? ' selected-space' : '';
       const clickable = space.price ? `data-tycoon="inspect" data-space="${idx}"` : '';
 
-      return `<button type="button" class="tycoon-space tycoon-side-${side} tycoon-type-${space.type}${isMortgaged ? ' is-mortgaged' : ''}${isSelected}" style="grid-row:${row};grid-column:${col}" ${clickable} title="${space.name}${space.price ? ` ($${space.price})` : ''}">
+      return `<button type="button" class="tycoon-space tycoon-side-${side} tycoon-type-${space.type}${isMortgaged ? ' is-mortgaged' : ''}${isSelected}${steppingHere ? ' stepping-here' : ''}" style="grid-row:${row};grid-column:${col}" ${clickable} title="${space.name}${space.price ? ` ($${space.price})` : ''}">
         ${bar}
+        ${watermark ? `<span class="tycoon-bg-art" aria-hidden="true">${watermark}</span>` : ''}
         <div class="tycoon-space-body">
-          ${icon ? `<span class="tycoon-space-icon" aria-hidden="true">${icon}</span>` : ''}
           <span class="tycoon-name">${space.name}</span>
           <span class="tycoon-sub">${ownerDot}${housesTag}${subTag}</span>
           <span class="tycoon-tokens">${tokens}</span>
@@ -359,7 +376,7 @@
       </button>`;
     }).join('');
 
-    // Classic Center Card Decks (Community Treasure Chest & Chance)
+    // Top row of center: Community Chest deck + World Emblem + Chance deck
     const decksHtml = `
       <div class="tycoon-decks" aria-hidden="true">
         <div class="tycoon-deck deck-chest">
@@ -368,7 +385,7 @@
         </div>
         <div class="tycoon-brand-center">
           <span class="tycoon-brand-title">CITY TYCOON</span>
-          <span class="tycoon-brand-sub">WORLD EDITION${state.pot > 0 ? ` · 🅿️ $${state.pot}` : ''}</span>
+          <span class="tycoon-brand-sub">WORLD CITIES EDITION${state.pot > 0 ? ` · 🅿️ POT $${state.pot}` : ''}</span>
         </div>
         <div class="tycoon-deck deck-chance">
           <span class="deck-icon">❓</span>
@@ -376,72 +393,7 @@
         </div>
       </div>`;
 
-    let centerBody = '';
-
-    // Highlight newly drawn Chance / Community Chest card
-    if (state.lastCard) {
-      const isChest = state.lastCard.deck === 'chest';
-      centerBody += `<div class="tycoon-drawn-card ${isChest ? 'drawn-chest' : 'drawn-chance'}">
-        <span class="drawn-icon">${isChest ? '🎁' : '❓'}</span>
-        <div><strong>${isChest ? 'Community Chest' : 'Chance'}</strong> · ${escapeHtml(seatDisplayName(state.lastCard.player + 1))}<p>${escapeHtml(state.lastCard.text)}</p></div>
-      </div>`;
-    }
-
-    // Incoming trade banner
-    if (state.trade && (state.trade.to === myIndex || (!online && state.trade))) {
-      const t = state.trade;
-      const offerList = [t.offerCash ? `$${t.offerCash}` : '', ...t.offerProps.map((i) => TYCOON_BOARD[i].name)].filter(Boolean).join(', ') || 'nothing';
-      const reqList = [t.requestCash ? `$${t.requestCash}` : '', ...t.requestProps.map((i) => TYCOON_BOARD[i].name)].filter(Boolean).join(', ') || 'nothing';
-      centerBody += `<div class="tycoon-trade-banner"><strong>Trade Offer from ${escapeHtml(seatDisplayName(t.from + 1))} → ${escapeHtml(seatDisplayName(t.to + 1))}</strong><p>Offers: ${escapeHtml(offerList)} · Wants: ${escapeHtml(reqList)}</p><div class="tycoon-actions"><button type="button" class="button button-primary" data-tycoon="tradeAccept">Accept</button><button type="button" class="button button-outline" data-tycoon="tradeDecline">Decline</button></div></div>`;
-    }
-
-    // Property Deed Inspector
-    if (selectedSpace !== null && TYCOON_BOARD[selectedSpace]?.price) {
-      const sp = TYCOON_BOARD[selectedSpace];
-      const owner = state.owners[selectedSpace];
-      const level = state.houses[selectedSpace];
-      const isMine = canPlay && owner === active.id && (state.phase === 'manage' || state.phase === 'roll');
-      const canBuild = isMine && sp.type === 'prop' && tycoonHasMonopoly(state, active.id, sp.group) && level < 5;
-      const rentInfo = sp.type === 'prop'
-        ? `Rent: $${sp.rents[0]} · 1H $${sp.rents[1]} · 2H $${sp.rents[2]} · 3H $${sp.rents[3]} · 4H $${sp.rents[4]} · Hotel $${sp.rents[5]} (Build: $${sp.houseCost})`
-        : sp.type === 'rail'
-          ? 'Transit Rent: 1 hub $25 · 2 hubs $50 · 3 hubs $100 · 4 hubs $200'
-          : 'Utility Rent: 4× dice (1 owned) · 10× dice (both owned)';
-
-      centerBody += `<div class="tycoon-deed">
-        <div class="tycoon-deed-head">
-          <strong>${sp.name}</strong>
-          <span>${owner === null ? `For sale · $${sp.price}` : `Owner: ${escapeHtml(seatDisplayName(owner + 1))}${state.mortgaged[selectedSpace] ? ' (Mortgaged)' : ''}`}</span>
-          <button type="button" class="icon-button" data-tycoon="closeInspect" aria-label="Close deed">×</button>
-        </div>
-        <p class="tycoon-deed-rent">${rentInfo}</p>
-        ${isMine ? `<div class="tycoon-actions">
-          ${canBuild ? `<button type="button" class="button button-primary" data-tycoon="build" data-space="${selectedSpace}" ${active.cash < sp.houseCost ? 'disabled' : ''}>Build ${level === 4 ? 'Hotel' : 'House'} ($${sp.houseCost})</button>` : ''}
-          ${!state.mortgaged[selectedSpace] ? `<button type="button" class="button button-outline" data-tycoon="mortgage" data-space="${selectedSpace}">Mortgage (+$${Math.floor(sp.price / 2)})</button>` : `<button type="button" class="button button-outline" data-tycoon="unmortgage" data-space="${selectedSpace}" ${active.cash < Math.ceil(sp.price * 0.55) ? 'disabled' : ''}>Unmortgage (-$${Math.ceil(sp.price * 0.55)})</button>`}
-        </div>` : ''}
-      </div>`;
-    }
-
-    // Trade form
-    if (showTrade && canPlay && (state.phase === 'manage' || state.phase === 'roll')) {
-      const others = state.players.filter((p) => !p.bankrupt && p.id !== active.id);
-      const myProps = TYCOON_BOARD.map((s, i) => ({ s, i })).filter(({ i }) => state.owners[i] === active.id && state.houses[i] === 0);
-      const otherProps = TYCOON_BOARD.map((s, i) => ({ s, i })).filter(({ i }) => state.owners[i] !== null && state.owners[i] !== active.id && state.houses[i] === 0);
-      centerBody += `<form class="tycoon-trade-form" id="tycoon-trade-form">
-        <div class="tycoon-deed-head"><strong>Propose Trade</strong><button type="button" class="icon-button" data-tycoon="toggleTrade" aria-label="Close trade">×</button></div>
-        <div class="trade-row">
-          <label>With <select name="to">${others.map((p) => `<option value="${p.id}">${escapeHtml(seatDisplayName(p.id + 1))}</option>`).join('')}</select></label>
-          <label>Offer $ <input name="offerCash" type="number" min="0" max="${active.cash}" value="0"></label>
-          <label>Ask $ <input name="requestCash" type="number" min="0" value="0"></label>
-        </div>
-        ${myProps.length ? `<div class="trade-chips"><span>Your cities:</span>${myProps.map(({ s, i }) => `<label><input type="checkbox" name="offerProps" value="${i}">${s.name}</label>`).join('')}</div>` : ''}
-        ${otherProps.length ? `<div class="trade-chips"><span>Their cities:</span>${otherProps.map(({ s, i }) => `<label><input type="checkbox" name="requestProps" value="${i}">${s.name} (${escapeHtml(seatDisplayName(state.owners[i] + 1))})</label>`).join('')}</div>` : ''}
-        <button type="submit" class="button button-primary">Send Trade Offer</button>
-      </form>`;
-    }
-
-    const diceLine = state.dice ? `Last roll: <strong>${state.dice[0]} + ${state.dice[1]} = ${state.dice[0] + state.dice[1]}</strong>${state.dice[0] === state.dice[1] ? ' ✨ Doubles!' : ''}` : 'Start at GO (bottom-left) and move UP! Click any city for its deed.';
-
+    // Turn Spotlight + Action Controls
     let actionButtons = '';
     if (canPlay) {
       if (state.phase === 'roll') {
@@ -454,11 +406,108 @@
         const space = TYCOON_BOARD[active.pos];
         actionButtons = `<button type="button" class="button button-primary" data-tycoon="buy" ${active.cash < space.price ? 'disabled' : ''}>Buy ${space.name} ($${space.price})</button><button type="button" class="button button-outline" data-tycoon="skip">Skip</button>`;
       } else if (state.phase === 'manage') {
-        actionButtons = `<button type="button" class="button button-primary" data-tycoon="end">End Turn →</button><button type="button" class="button button-outline" data-tycoon="toggleTrade">Trade</button>`;
+        actionButtons = `<button type="button" class="button button-primary" data-tycoon="end">End Turn →</button><button type="button" class="button button-outline" data-tycoon="toggleTrade">🤝 Trade</button>`;
       }
     }
 
-    const logHtml = `<ul class="tycoon-log" aria-label="Game log">${state.log.slice(0, 4).map((entry) => `<li>${escapeHtml(formatLog(entry, seatDisplayName))}</li>`).join('')}</ul>`;
+    const activeSpace = TYCOON_BOARD[active.pos];
+    const diceBadge = state.dice
+      ? `<span class="turn-dice-pill">🎲 ${state.dice[0]} + ${state.dice[1]} = ${state.dice[0] + state.dice[1]}${state.dice[0] === state.dice[1] ? ' ✨' : ''}</span>`
+      : '<span class="turn-dice-pill">Start at GO ↑</span>';
+
+    const turnStageHtml = `
+      <div class="tycoon-turn-stage">
+        <div class="turn-stage-info">
+          <span class="turn-stage-avatar">${tokenIcon(active.token, active.id + 1)}</span>
+          <div>
+            <strong>${escapeHtml(seatDisplayName(active.id + 1))}’s Turn</strong>
+            <p>On <span>${activeSpace.name}</span> · Cash <span>$${active.cash}</span></p>
+          </div>
+          ${diceBadge}
+        </div>
+        ${actionButtons ? `<div class="tycoon-actions">${actionButtons}</div>` : ''}
+      </div>`;
+
+    let middleCards = '';
+
+    if (state.lastCard) {
+      const isChest = state.lastCard.deck === 'chest';
+      middleCards += `<div class="tycoon-drawn-card ${isChest ? 'drawn-chest' : 'drawn-chance'}">
+        <span class="drawn-icon">${isChest ? '🎁' : '❓'}</span>
+        <div><strong>${isChest ? 'Community Chest' : 'Chance'}</strong> · ${escapeHtml(seatDisplayName(state.lastCard.player + 1))}<p>${escapeHtml(state.lastCard.text)}</p></div>
+      </div>`;
+    }
+
+    if (state.trade && (state.trade.to === myIndex || (!online && state.trade))) {
+      const t = state.trade;
+      const offerList = [t.offerCash ? `$${t.offerCash}` : '', ...t.offerProps.map((i) => TYCOON_BOARD[i].name)].filter(Boolean).join(', ') || 'nothing';
+      const reqList = [t.requestCash ? `$${t.requestCash}` : '', ...t.requestProps.map((i) => TYCOON_BOARD[i].name)].filter(Boolean).join(', ') || 'nothing';
+      middleCards += `<div class="tycoon-trade-banner"><strong>Trade Offer from ${escapeHtml(seatDisplayName(t.from + 1))} → ${escapeHtml(seatDisplayName(t.to + 1))}</strong><p>Offers: ${escapeHtml(offerList)} · Wants: ${escapeHtml(reqList)}</p><div class="tycoon-actions"><button type="button" class="button button-primary" data-tycoon="tradeAccept">Accept</button><button type="button" class="button button-outline" data-tycoon="tradeDecline">Decline</button></div></div>`;
+    }
+
+    if (selectedSpace !== null && TYCOON_BOARD[selectedSpace]?.price) {
+      const sp = TYCOON_BOARD[selectedSpace];
+      const owner = state.owners[selectedSpace];
+      const level = state.houses[selectedSpace];
+      const isMine = canPlay && owner === active.id && (state.phase === 'manage' || state.phase === 'roll');
+      const canBuild = isMine && sp.type === 'prop' && tycoonHasMonopoly(state, active.id, sp.group) && level < 5;
+      const rentInfo = sp.type === 'prop'
+        ? `Rent: $${sp.rents[0]} · 1H $${sp.rents[1]} · 2H $${sp.rents[2]} · 3H $${sp.rents[3]} · 4H $${sp.rents[4]} · Hotel $${sp.rents[5]} (Build: $${sp.houseCost})`
+        : sp.type === 'rail'
+          ? 'Transit Rent: 1 hub $25 · 2 hubs $50 · 3 hubs $100 · 4 hubs $200'
+          : 'Utility Rent: 4× dice (1 owned) · 10× dice (both owned)';
+
+      middleCards += `<div class="tycoon-deed">
+        <div class="tycoon-deed-head">
+          <strong>${spaceWatermark(sp)} ${sp.name}</strong>
+          <span>${owner === null ? `For sale · $${sp.price}` : `Owner: ${escapeHtml(seatDisplayName(owner + 1))}${state.mortgaged[selectedSpace] ? ' (Mortgaged)' : ''}`}</span>
+          <button type="button" class="icon-button" data-tycoon="closeInspect" aria-label="Close deed">×</button>
+        </div>
+        <p class="tycoon-deed-rent">${rentInfo}</p>
+        ${isMine ? `<div class="tycoon-actions">
+          ${canBuild ? `<button type="button" class="button button-primary" data-tycoon="build" data-space="${selectedSpace}" ${active.cash < sp.houseCost ? 'disabled' : ''}>Build ${level === 4 ? 'Hotel' : 'House'} ($${sp.houseCost})</button>` : ''}
+          ${!state.mortgaged[selectedSpace] ? `<button type="button" class="button button-outline" data-tycoon="mortgage" data-space="${selectedSpace}">Mortgage (+$${Math.floor(sp.price / 2)})</button>` : `<button type="button" class="button button-outline" data-tycoon="unmortgage" data-space="${selectedSpace}" ${active.cash < Math.ceil(sp.price * 0.55) ? 'disabled' : ''}>Unmortgage (-$${Math.ceil(sp.price * 0.55)})</button>`}
+        </div>` : ''}
+      </div>`;
+    }
+
+    if (showTrade && canPlay && (state.phase === 'manage' || state.phase === 'roll')) {
+      const others = state.players.filter((p) => !p.bankrupt && p.id !== active.id);
+      const myProps = TYCOON_BOARD.map((s, i) => ({ s, i })).filter(({ i }) => state.owners[i] === active.id && state.houses[i] === 0);
+      const otherProps = TYCOON_BOARD.map((s, i) => ({ s, i })).filter(({ i }) => state.owners[i] !== null && state.owners[i] !== active.id && state.houses[i] === 0);
+      middleCards += `<form class="tycoon-trade-form" id="tycoon-trade-form">
+        <div class="tycoon-deed-head"><strong>Propose Trade</strong><button type="button" class="icon-button" data-tycoon="toggleTrade" aria-label="Close trade">×</button></div>
+        <div class="trade-row">
+          <label>With <select name="to">${others.map((p) => `<option value="${p.id}">${escapeHtml(seatDisplayName(p.id + 1))}</option>`).join('')}</select></label>
+          <label>Offer $ <input name="offerCash" type="number" min="0" max="${active.cash}" value="0"></label>
+          <label>Ask $ <input name="requestCash" type="number" min="0" value="0"></label>
+        </div>
+        ${myProps.length ? `<div class="trade-chips"><span>Your cities:</span>${myProps.map(({ s, i }) => `<label><input type="checkbox" name="offerProps" value="${i}">${s.name}</label>`).join('')}</div>` : ''}
+        ${otherProps.length ? `<div class="trade-chips"><span>Their cities:</span>${otherProps.map(({ s, i }) => `<label><input type="checkbox" name="requestProps" value="${i}">${s.name} (${escapeHtml(seatDisplayName(state.owners[i] + 1))})</label>`).join('')}</div>` : ''}
+        <button type="submit" class="button button-primary">Send Trade Offer</button>
+      </form>`;
+    }
+
+    // Bottom split dashboard: Player Portfolios (left) + Live Activity Log (right)
+    const portfolioHtml = state.players.map((p, i) => {
+      const owned = TYCOON_BOARD.map((sp, idx) => ({ sp, idx })).filter(({ idx }) => state.owners[idx] === i);
+      const dots = owned.map(({ sp }) => (
+        `<span class="portfolio-pip ${sp.group ? `tycoon-bar-${sp.group}` : 'portfolio-pip-special'}" title="${sp.name}"></span>`
+      )).join('');
+      const turnClass = !isOver && state.turn === i ? ' active' : '';
+      return `<div class="portfolio-card${turnClass}${p.bankrupt ? ' bankrupt' : ''}">
+        <div class="portfolio-top">
+          <span class="tycoon-strip-icon">${tokenIcon(p.token, i + 1)}</span>
+          <strong>${escapeHtml(seatDisplayName(i + 1))}</strong>
+          <span class="portfolio-cash">${p.bankrupt ? 'OUT' : `$${p.cash}`}</span>
+        </div>
+        <div class="portfolio-props">${dots || '<span class="portfolio-none">No properties yet</span>'}${p.jail ? '<span class="portfolio-tag">🔒 Jail</span>' : ''}${p.jailCards ? `<span class="portfolio-tag">🎫×${p.jailCards}</span>` : ''}</div>
+      </div>`;
+    }).join('');
+
+    const logHtml = `<div class="tycoon-log-panel"><h4>Activity Feed</h4><ul class="tycoon-log" aria-label="Game log">${state.log.slice(0, 6).map((entry) => `<li>${escapeHtml(formatLog(entry, seatDisplayName))}</li>`).join('')}</ul></div>`;
+
+    const bottomDashboard = `<div class="tycoon-bottom-grid"><div class="tycoon-portfolio-panel"><h4>Players &amp; Properties</h4><div class="portfolio-list">${portfolioHtml}</div></div>${logHtml}</div>`;
 
     const overlayHtml = diceOverlay ? `
       <div class="tycoon-dice-overlay" role="status" aria-live="polite">
@@ -468,7 +517,7 @@
         </div>
       </div>` : '';
 
-    area.innerHTML = `${playerStrip}<div class="tycoon-board-40">${spacesHtml}<div class="tycoon-center-40">${decksHtml}<p class="tycoon-dice">${diceLine}</p><div class="tycoon-actions">${actionButtons}</div>${centerBody}${logHtml}${overlayHtml}</div></div>`;
+    area.innerHTML = `<div class="tycoon-board-wrap"><div class="tycoon-board-40">${spacesHtml}<div class="tycoon-center-40">${decksHtml}${turnStageHtml}${middleCards}${bottomDashboard}${overlayHtml}</div></div></div>`;
   }
 
   function handleClick(button, ctx) {
