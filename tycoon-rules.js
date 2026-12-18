@@ -446,7 +446,7 @@
       }
 
       if (state.winner === null) {
-        state.phase = isDoubles ? 'roll' : 'manage';
+        state.phase = 'manage';
       }
     }
 
@@ -508,24 +508,14 @@
         return null;
       }
 
-      if (isDoubles) {
-        state.doubles++;
-        if (state.doubles >= 3) {
-          state.lastMove = { player: player.id, from: startPos, to: 10, dice: [d1, d2], seq: state.rollSeq };
-          sendToJail(player, 'rolled doubles 3 times in a row and went to Jail!');
-          return null;
-        }
-      } else {
-        state.doubles = 0;
-      }
-
+      state.doubles = 0;
       player.pos = (player.pos + sum) % TYCOON_BOARD.length;
       state.lastMove = { player: player.id, from: startPos, to: player.pos, dice: [d1, d2], seq: state.rollSeq };
       if (player.pos < startPos) {
         player.cash += 200;
         addLog(`${label(player.id)} passed GO and collected $200.`);
       }
-      landOn(player, isDoubles, sum);
+      landOn(player, false, sum);
       return null;
     }
 
@@ -537,14 +527,14 @@
       player.cash -= space.price;
       state.owners[player.pos] = player.id;
       addLog(`${label(player.id)} bought ${space.name} for $${space.price}.`);
-      state.phase = state.doubles > 0 ? 'roll' : 'manage';
+      state.phase = 'manage';
       return null;
     }
 
     if (action?.kind === 'skip') {
       if (state.phase !== 'buy') return 'Nothing to skip right now.';
       addLog(`${label(player.id)} skipped buying ${TYCOON_BOARD[player.pos].name}.`);
-      state.phase = state.doubles > 0 ? 'roll' : 'manage';
+      state.phase = 'manage';
       return null;
     }
 

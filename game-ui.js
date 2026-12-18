@@ -9,6 +9,7 @@
   const notice = document.querySelector('#play-notice');
   const area = document.querySelector('#play-area');
   const restart = document.querySelector('#play-restart');
+  const fullscreenBtn = document.querySelector('#play-fullscreen');
   const dictionary = new Set(WORD_TILES_DICTIONARY);
   const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon'];
   const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon'];
@@ -520,7 +521,47 @@
     dialog.showModal();
   });
 
+  function syncFullscreenButton() {
+    if (!fullscreenBtn) return;
+    const active = document.fullscreenElement === dialog || dialog.classList.contains('is-fullscreen');
+    fullscreenBtn.textContent = active ? '✕ Exit fullscreen' : '⛶ Fullscreen';
+    fullscreenBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  fullscreenBtn?.addEventListener('click', async () => {
+    const nativeActive = document.fullscreenElement === dialog;
+    if (nativeActive) {
+      await document.exitFullscreen().catch(() => {});
+      dialog.classList.remove('is-fullscreen');
+      syncFullscreenButton();
+      return;
+    }
+    if (dialog.classList.contains('is-fullscreen')) {
+      dialog.classList.remove('is-fullscreen');
+      syncFullscreenButton();
+      return;
+    }
+    if (typeof dialog.requestFullscreen === 'function') {
+      try {
+        await dialog.requestFullscreen();
+        syncFullscreenButton();
+        return;
+      } catch {
+        // Fall through to CSS fullscreen mode if native fullscreen is blocked
+      }
+    }
+    dialog.classList.add('is-fullscreen');
+    syncFullscreenButton();
+  });
+
+  document.addEventListener('fullscreenchange', syncFullscreenButton);
+
   dialog.addEventListener('close', () => {
+    if (document.fullscreenElement === dialog) {
+      document.exitFullscreen().catch(() => {});
+    }
+    dialog.classList.remove('is-fullscreen');
+    syncFullscreenButton();
     TycoonUI.resetUiState();
     leaveOnline();
   });

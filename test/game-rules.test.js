@@ -178,3 +178,17 @@ test('City Tycoon supports rolling, buying, monopolies, houses, hotels, mortgagi
   assert.equal(state.players[1].bankrupt, true);
   assert.equal(state.winner, 0);
 });
+
+test('City Tycoon gives strictly one roll per player even on doubles and cycles 1->2->3->4->1', () => {
+  const state = newTycoon(4, { phase: 'roll' });
+  const rollDoubles = () => 0.35; // always rolls 3 + 3 = 6 (Bangkok, buyable)
+  for (let expectedTurn = 0; expectedTurn < 4; expectedTurn++) {
+    assert.equal(state.turn, expectedTurn);
+    assert.equal(tycoonAction(state, { kind: 'roll' }, rollDoubles), null);
+    if (state.phase === 'buy') assert.equal(tycoonAction(state, { kind: 'skip' }), null);
+    assert.equal(state.phase, 'manage');
+    assert.match(tycoonAction(state, { kind: 'roll' }, rollDoubles), /cannot roll/i);
+    assert.equal(tycoonAction(state, { kind: 'end' }), null);
+  }
+  assert.equal(state.turn, 0);
+});

@@ -69,7 +69,13 @@
   </dialog>
 
   <dialog id="game-dialog" aria-labelledby="play-title" aria-describedby="play-help">
-    <div class="dialog-heading"><h2 id="play-title"></h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close game">×</button></form></div>
+    <div class="dialog-heading">
+      <h2 id="play-title"></h2>
+      <div class="dialog-controls">
+        <button type="button" class="button button-outline fullscreen-button" id="play-fullscreen" aria-label="Toggle fullscreen">⛶ Fullscreen</button>
+        <form method="dialog"><button type="submit" class="icon-button" aria-label="Close game">×</button></form>
+      </div>
+    </div>
     <p id="play-help"></p>
     <div id="room-banner" class="room-banner" hidden></div>
     <div class="play-toolbar"><p id="play-status" role="status"></p><button type="button" class="button button-outline" id="play-restart">Restart</button></div>

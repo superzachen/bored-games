@@ -74,6 +74,19 @@ h2{font-size:clamp(26px,3.6vw,36px);line-height:1.12;letter-spacing:-.045em;marg
 dialog{width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);padding:24px;background:var(--panel);color:var(--text);border:1px solid #455240;border-radius:var(--radius);box-shadow:0 20px 80px #0008}
 dialog::backdrop{background:#080b08bd}
 .dialog-heading{display:flex;align-items:start;justify-content:space-between;gap:12px}
+.dialog-controls{display:flex;align-items:center;gap:8px;flex:none}
+.fullscreen-button{min-height:32px;padding:4px 10px;font-size:12px}
+#game-dialog:fullscreen,#game-dialog.is-fullscreen{width:100vw!important;max-width:100vw;height:100vh;max-height:100vh;margin:0;padding:14px 24px;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 48%,#202d1e 0%,#0f1410 56%,#070908 100%);display:flex;flex-direction:column}
+#game-dialog:fullscreen .dialog-heading,#game-dialog.is-fullscreen .dialog-heading,
+#game-dialog:fullscreen #play-help,#game-dialog.is-fullscreen #play-help,
+#game-dialog:fullscreen #room-banner,#game-dialog.is-fullscreen #room-banner,
+#game-dialog:fullscreen .play-toolbar,#game-dialog.is-fullscreen .play-toolbar{width:min(1080px,100%);margin-inline:auto}
+#game-dialog:fullscreen #play-help,#game-dialog.is-fullscreen #play-help{display:none}
+#game-dialog:fullscreen #play-area,#game-dialog.is-fullscreen #play-area{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;width:100%}
+#game-dialog:fullscreen .tycoon-board-wrap,#game-dialog.is-fullscreen .tycoon-board-wrap{width:100%;height:100%;display:grid;place-items:center;overflow:auto}
+#game-dialog:fullscreen .tycoon-board-40,#game-dialog.is-fullscreen .tycoon-board-40{width:min(calc(100vh - 150px),calc(100vw - 48px));height:min(calc(100vh - 150px),calc(100vw - 48px));min-width:680px;min-height:680px;grid-template-columns:1.25fr repeat(9,minmax(0,1fr)) 1.25fr;grid-template-rows:1.25fr repeat(9,minmax(0,1fr)) 1.25fr;box-shadow:0 24px 80px #000c}
+#game-dialog:fullscreen .square-board,#game-dialog.is-fullscreen .square-board{width:min(calc(100vh - 180px),calc(100vw - 48px),640px)}
+#game-dialog:fullscreen .four-board,#game-dialog.is-fullscreen .four-board{width:min(calc(100vh - 180px),calc(100vw - 48px),640px);max-width:none}
 dialog h2{font-size:27px}
 dialog p{color:var(--muted);font-size:14px}
 .icon-button{background:transparent;border:1px solid var(--line);border-radius:7px;color:var(--text);width:32px;height:32px;font-size:22px;line-height:1}

@@ -126,7 +126,7 @@
     const pair = area.querySelector('.cine-dice-pair');
     const caption = area.querySelector('.cine-dice-caption');
     if (pair) pair.innerHTML = `${dieHtml(diceOverlay.d1, diceOverlay.rolling)}${dieHtml(diceOverlay.d2, diceOverlay.rolling)}`;
-    if (caption) caption.textContent = diceOverlay.rolling ? 'Rolling…' : `${diceOverlay.d1 + diceOverlay.d2}${diceOverlay.doubles ? ' · ✨ DOUBLES!' : ''}`;
+    if (caption) caption.textContent = diceOverlay.rolling ? 'Rolling…' : `Rolled ${diceOverlay.d1 + diceOverlay.d2}!`;
   }
 
   function triggerRollAnimation(state, area, rerender) {
@@ -412,7 +412,7 @@
 
     const activeSpace = TYCOON_BOARD[active.pos];
     const diceBadge = state.dice
-      ? `<span class="turn-dice-pill">🎲 ${state.dice[0]} + ${state.dice[1]} = ${state.dice[0] + state.dice[1]}${state.dice[0] === state.dice[1] ? ' ✨' : ''}</span>`
+      ? `<span class="turn-dice-pill">🎲 ${state.dice[0]} + ${state.dice[1]} = ${state.dice[0] + state.dice[1]}</span>`
       : '<span class="turn-dice-pill">Start at GO ↑</span>';
 
     const turnStageHtml = `
@@ -513,7 +513,7 @@
       <div class="tycoon-dice-overlay" role="status" aria-live="polite">
         <div class="tycoon-dice-stage">
           <div class="cine-dice-pair">${dieHtml(diceOverlay.d1, diceOverlay.rolling)}${dieHtml(diceOverlay.d2, diceOverlay.rolling)}</div>
-          <p class="cine-dice-caption">${diceOverlay.rolling ? 'Rolling…' : `${diceOverlay.d1 + diceOverlay.d2}${diceOverlay.doubles ? ' · ✨ DOUBLES!' : ''}`}</p>
+          <p class="cine-dice-caption">${diceOverlay.rolling ? 'Rolling…' : `Rolled ${diceOverlay.d1 + diceOverlay.d2}!`}</p>
         </div>
       </div>` : '';
 
