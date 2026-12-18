@@ -523,15 +523,20 @@
 
   function syncFullscreenButton() {
     if (!fullscreenBtn) return;
-    const active = document.fullscreenElement === dialog || dialog.classList.contains('is-fullscreen');
-    fullscreenBtn.textContent = active ? '✕ Exit fullscreen' : '⛶ Fullscreen';
-    fullscreenBtn.setAttribute('aria-pressed', String(active));
+    const active = Boolean(document.fullscreenElement) || dialog.classList.contains('is-fullscreen');
+    if (!document.fullscreenElement && dialog.dataset.nativeFs === 'true') {
+      dialog.dataset.nativeFs = 'false';
+      dialog.classList.remove('is-fullscreen');
+    }
+    const isNowActive = Boolean(document.fullscreenElement) || dialog.classList.contains('is-fullscreen');
+    fullscreenBtn.textContent = isNowActive ? '✕ Exit fullscreen' : '⛶ Fullscreen';
+    fullscreenBtn.setAttribute('aria-pressed', String(isNowActive));
   }
 
   fullscreenBtn?.addEventListener('click', async () => {
-    const nativeActive = document.fullscreenElement === dialog;
-    if (nativeActive) {
+    if (document.fullscreenElement) {
       await document.exitFullscreen().catch(() => {});
+      dialog.dataset.nativeFs = 'false';
       dialog.classList.remove('is-fullscreen');
       syncFullscreenButton();
       return;
@@ -541,25 +546,26 @@
       syncFullscreenButton();
       return;
     }
-    if (typeof dialog.requestFullscreen === 'function') {
+    dialog.classList.add('is-fullscreen');
+    const target = document.documentElement;
+    if (typeof target.requestFullscreen === 'function') {
       try {
-        await dialog.requestFullscreen();
-        syncFullscreenButton();
-        return;
+        await target.requestFullscreen();
+        dialog.dataset.nativeFs = 'true';
       } catch {
-        // Fall through to CSS fullscreen mode if native fullscreen is blocked
+        dialog.dataset.nativeFs = 'false';
       }
     }
-    dialog.classList.add('is-fullscreen');
     syncFullscreenButton();
   });
 
   document.addEventListener('fullscreenchange', syncFullscreenButton);
 
   dialog.addEventListener('close', () => {
-    if (document.fullscreenElement === dialog) {
+    if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
+    dialog.dataset.nativeFs = 'false';
     dialog.classList.remove('is-fullscreen');
     syncFullscreenButton();
     TycoonUI.resetUiState();

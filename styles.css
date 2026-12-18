@@ -76,17 +76,41 @@ dialog::backdrop{background:#080b08bd}
 .dialog-heading{display:flex;align-items:start;justify-content:space-between;gap:12px}
 .dialog-controls{display:flex;align-items:center;gap:8px;flex:none}
 .fullscreen-button{min-height:32px;padding:4px 10px;font-size:12px}
-#game-dialog:fullscreen,#game-dialog.is-fullscreen{width:100vw!important;max-width:100vw;height:100vh;max-height:100vh;margin:0;padding:14px 24px;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 48%,#202d1e 0%,#0f1410 56%,#070908 100%);display:flex;flex-direction:column}
-#game-dialog:fullscreen .dialog-heading,#game-dialog.is-fullscreen .dialog-heading,
-#game-dialog:fullscreen #play-help,#game-dialog.is-fullscreen #play-help,
-#game-dialog:fullscreen #room-banner,#game-dialog.is-fullscreen #room-banner,
-#game-dialog:fullscreen .play-toolbar,#game-dialog.is-fullscreen .play-toolbar{width:min(1080px,100%);margin-inline:auto}
-#game-dialog:fullscreen #play-help,#game-dialog.is-fullscreen #play-help{display:none}
-#game-dialog:fullscreen #play-area,#game-dialog.is-fullscreen #play-area{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;width:100%}
-#game-dialog:fullscreen .tycoon-board-wrap,#game-dialog.is-fullscreen .tycoon-board-wrap{width:100%;height:100%;display:grid;place-items:center;overflow:auto}
-#game-dialog:fullscreen .tycoon-board-40,#game-dialog.is-fullscreen .tycoon-board-40{width:min(calc(100vh - 150px),calc(100vw - 48px));height:min(calc(100vh - 150px),calc(100vw - 48px));min-width:680px;min-height:680px;grid-template-columns:1.25fr repeat(9,minmax(0,1fr)) 1.25fr;grid-template-rows:1.25fr repeat(9,minmax(0,1fr)) 1.25fr;box-shadow:0 24px 80px #000c}
-#game-dialog:fullscreen .square-board,#game-dialog.is-fullscreen .square-board{width:min(calc(100vh - 180px),calc(100vw - 48px),640px)}
-#game-dialog:fullscreen .four-board,#game-dialog.is-fullscreen .four-board{width:min(calc(100vh - 180px),calc(100vw - 48px),640px);max-width:none}
+#game-dialog.is-fullscreen{position:fixed;inset:0;width:100vw!important;max-width:100vw!important;height:100vh!important;max-height:100vh!important;margin:0;padding:8px 16px 10px;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 50%,#21301f 0%,#0f1510 54%,#070908 100%);display:flex;flex-direction:column;gap:4px;overflow:hidden}
+#game-dialog.is-fullscreen .dialog-heading{align-items:center;gap:10px;min-height:30px}
+#game-dialog.is-fullscreen h2{font-size:18px;margin:0}
+#game-dialog.is-fullscreen .fullscreen-button{min-height:28px;padding:3px 9px;font-size:11.5px}
+#game-dialog.is-fullscreen .icon-button{width:28px;height:28px;font-size:18px}
+#game-dialog.is-fullscreen #play-help{display:none}
+#game-dialog.is-fullscreen #room-banner{margin:0;padding:4px 10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border-radius:8px;font-size:11.5px}
+#game-dialog.is-fullscreen .room-banner-top{gap:6px}
+#game-dialog.is-fullscreen .room-banner .button{min-height:24px;padding:2px 8px;font-size:11px}
+#game-dialog.is-fullscreen .room-player{padding:2px 7px;font-size:11px}
+#game-dialog.is-fullscreen .play-toolbar{margin:0;min-height:28px;gap:8px}
+#game-dialog.is-fullscreen #play-status{font-size:13px}
+#game-dialog.is-fullscreen .play-toolbar .button{min-height:26px;padding:2px 9px;font-size:11.5px}
+#game-dialog.is-fullscreen #play-notice{margin:2px 0 0;font-size:12px;text-align:center}
+#game-dialog.is-fullscreen #play-area{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;width:100%}
+#game-dialog.is-fullscreen .tycoon-board-wrap{width:100%;height:100%;display:grid;place-items:center;overflow:hidden}
+#game-dialog.is-fullscreen .tycoon-board-40{width:min(calc(100vh - 92px),calc(100vw - 24px));height:min(calc(100vh - 92px),calc(100vw - 24px));min-width:0;min-height:0;grid-template-columns:1.28fr repeat(9,minmax(0,1fr)) 1.28fr;grid-template-rows:1.28fr repeat(9,minmax(0,1fr)) 1.28fr;gap:clamp(2px,.35vh,5px);padding:clamp(4px,.6vh,8px);box-shadow:0 24px 90px #000d}
+#game-dialog.is-fullscreen .tycoon-space-body{padding:clamp(3px,.45vh,7px) clamp(4px,.5vh,8px);gap:1px}
+#game-dialog.is-fullscreen .tycoon-name{font-size:clamp(9px,1.15vh,14px)}
+#game-dialog.is-fullscreen .tycoon-side-corner .tycoon-name{font-size:clamp(10px,1.3vh,15px)}
+#game-dialog.is-fullscreen .tycoon-price{font-size:clamp(8.5px,1vh,12px)}
+#game-dialog.is-fullscreen .tycoon-bg-art{font-size:clamp(20px,3.2vh,44px)}
+#game-dialog.is-fullscreen .tycoon-side-corner .tycoon-bg-art{font-size:clamp(26px,4.2vh,56px)}
+#game-dialog.is-fullscreen .tycoon-token{width:clamp(16px,2.2vh,28px);height:clamp(16px,2.2vh,28px);font-size:clamp(10px,1.4vh,17px)}
+#game-dialog.is-fullscreen .tycoon-center-40{padding:clamp(8px,1.4vh,20px);gap:clamp(6px,1vh,12px)}
+#game-dialog.is-fullscreen .tycoon-deck{padding:clamp(6px,1vh,14px) 10px;font-size:clamp(9.5px,1.05vh,12px)}
+#game-dialog.is-fullscreen .deck-icon{font-size:clamp(18px,2.6vh,32px)}
+#game-dialog.is-fullscreen .tycoon-brand-title{font-size:clamp(14px,2vh,24px)}
+#game-dialog.is-fullscreen .tycoon-turn-stage{padding:clamp(8px,1.1vh,14px) clamp(10px,1.3vh,16px);gap:8px}
+#game-dialog.is-fullscreen .turn-stage-avatar{width:clamp(32px,4vh,46px);height:clamp(32px,4vh,46px);font-size:clamp(18px,2.3vh,26px)}
+#game-dialog.is-fullscreen .turn-stage-info strong{font-size:clamp(13px,1.5vh,17px)}
+#game-dialog.is-fullscreen .turn-stage-info p,#game-dialog.is-fullscreen .tycoon-log{font-size:clamp(10.5px,1.15vh,13px)}
+#game-dialog.is-fullscreen .tycoon-actions .button{min-height:clamp(30px,3.6vh,42px);padding:4px 14px;font-size:clamp(11.5px,1.3vh,14px)}
+#game-dialog.is-fullscreen .square-board{width:min(calc(100vh - 110px),calc(100vw - 32px),760px)}
+#game-dialog.is-fullscreen .four-board{width:min(calc(100vh - 110px),calc(100vw - 32px),760px);max-width:none}
 dialog h2{font-size:27px}
 dialog p{color:var(--muted);font-size:14px}
 .icon-button{background:transparent;border:1px solid var(--line);border-radius:7px;color:var(--text);width:32px;height:32px;font-size:22px;line-height:1}
