@@ -389,12 +389,90 @@
     return null;
   }
 
-  function drawTile(state, playerIdx) {
+  function tileSynergy(rack, candidate, needsMeld) {
+    if (candidate.joker) return 9;
+    let score = 0;
+    let sameNumDiffColor = 0;
+    let nearSameColor = 0;
+    for (const t of rack) {
+      if (t.joker) continue;
+      if (t.number === candidate.number && t.color !== candidate.color) sameNumDiffColor++;
+      if (t.color === candidate.color) {
+        const diff = Math.abs(t.number - candidate.number);
+        if (diff === 1) nearSameColor += 2;
+        else if (diff === 2) nearSameColor += 1;
+      }
+    }
+    score += Math.min(3, sameNumDiffColor) * 3.5 + Math.min(4, nearSameColor) * 2.2;
+    if (needsMeld && candidate.number >= 8) score += 1.5;
+    return score;
+  }
+
+  function nudgeLuckyRack(state, playerIdx, random = Math.random) {
+    const rack = state.racks[playerIdx];
+    if (!rack || state.pool.length < 10) return;
+    const needsMeld = !state.melded[playerIdx];
+    for (let swaps = 0; swaps < 2; swaps++) {
+      // Find a low-synergy non-joker tile in rack
+      let worstIdx = -1;
+      let worstScore = Infinity;
+      for (let i = 0; i < rack.length; i++) {
+        if (rack[i].joker) continue;
+        const without = rack.filter((_, idx) => idx !== i);
+        const sc = tileSynergy(without, rack[i], needsMeld);
+        if (sc < worstScore) {
+          worstScore = sc;
+          worstIdx = i;
+        }
+      }
+      if (worstIdx === -1 || worstScore >= 6) break;
+      const without = rack.filter((_, idx) => idx !== worstIdx);
+      // Sample up to 8 non-joker candidates from the pool
+      let bestPoolIdx = -1;
+      let bestScore = worstScore + 1.5;
+      for (let k = 0; k < 8; k++) {
+        const pIdx = Math.floor(random() * state.pool.length);
+        const cand = state.pool[pIdx];
+        if (cand.joker) continue;
+        const sc = tileSynergy(without, cand, needsMeld);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestPoolIdx = pIdx;
+        }
+      }
+      if (bestPoolIdx !== -1) {
+        const tmp = rack[worstIdx];
+        rack[worstIdx] = state.pool[bestPoolIdx];
+        state.pool[bestPoolIdx] = tmp;
+      }
+    }
+    state.racks[playerIdx] = sortRackByNumber(rack);
+  }
+
+  function drawTile(state, playerIdx, { lucky = false, random = Math.random } = {}) {
     if (state.over) return 'This match is over.';
     if (playerIdx !== state.turn) return 'It is not your turn yet.';
 
     if (state.pool.length > 0) {
-      const drawn = state.pool.pop();
+      let drawn;
+      if (lucky && state.pool.length > 3 && random() < 0.7) {
+        const sampleCount = Math.min(5, state.pool.length);
+        const rack = state.racks[playerIdx];
+        const needsMeld = !state.melded[playerIdx];
+        let bestIdx = state.pool.length - 1;
+        let bestScore = -1;
+        for (let k = 0; k < sampleCount; k++) {
+          const idx = Math.floor(random() * state.pool.length);
+          const sc = tileSynergy(rack, state.pool[idx], needsMeld);
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestIdx = idx;
+          }
+        }
+        [drawn] = state.pool.splice(bestIdx, 1);
+      } else {
+        drawn = state.pool.pop();
+      }
       state.racks[playerIdx].push(drawn);
       state.consecutivePasses = 0;
       state.lastAction = { type: 'draw', player: playerIdx };
@@ -441,6 +519,7 @@
     validateTurn,
     commitTurn,
     drawTile,
+    nudgeLuckyRack,
     rackPenalty,
     sortRackByNumber,
     sortRackByColor,

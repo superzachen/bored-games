@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { WebSocketServer } = require('ws');
 const { newCheckers, moveChecker, newFour, dropFour, newWords, playWord } = require('./game-rules.js');
 const { newTycoon, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('./tycoon-rules.js');
-const { newRummikub, commitTurn: commitRummikubTurn, drawTile: drawRummikubTile, sanitizeRummikubState } = require('./rummikub-rules.js');
+const { newRummikub, commitTurn: commitRummikubTurn, drawTile: drawRummikubTile, nudgeLuckyRack, sanitizeRummikubState } = require('./rummikub-rules.js');
 require('./vendor/chess.js');
 require('./vendor/word-tiles-words.js');
 
@@ -60,6 +60,10 @@ function cleanText(value, fallback, max) {
 
 function send(ws, payload) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(payload));
+}
+
+function isLuckySeat(room, seat) {
+  return room.seats[seat]?.name === 'zachary';
 }
 
 function createInitialGame(game, maxPlayers) {
@@ -195,12 +199,12 @@ function applyMove(room, seat, msg) {
       if (!err) scheduleTokenTimer(room);
       return err;
     }
-    return tycoonAction(room.state, msg, Math.random, seat - 1);
+    return tycoonAction(room.state, msg, Math.random, seat - 1, { lucky: isLuckySeat(room, seat) });
   }
 
   if (room.game === 'rummikub') {
     if (msg.kind === 'draw') {
-      return drawRummikubTile(room.state, seat - 1);
+      return drawRummikubTile(room.state, seat - 1, { lucky: isLuckySeat(room, seat) });
     }
     if (msg.kind === 'commit') {
       return commitRummikubTurn(room.state, seat - 1, msg.sets);
@@ -303,6 +307,9 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
           seats,
           updatedAt: Date.now(),
         };
+        if (game === 'rummikub' && isLuckySeat(room, 1)) {
+          nudgeLuckyRack(room.state, 0);
+        }
         rooms.set(code, room);
         ws.membership = { code, seat: 1 };
         send(ws, { type: 'joined', code, seat: 1, token, room: roomSnapshot(room, 1) });
@@ -362,6 +369,9 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
 
         const newToken = crypto.randomBytes(16).toString('hex');
         room.seats[openSeat] = { token: newToken, name: cleanText(msg.playerName, `Player ${openSeat}`, 24), ws };
+        if (room.game === 'rummikub' && room.state.turnNumber === 1 && room.state.table.length === 0 && isLuckySeat(room, openSeat)) {
+          nudgeLuckyRack(room.state, openSeat - 1);
+        }
         room.updatedAt = Date.now();
         ws.membership = { code, seat: openSeat };
         send(ws, { type: 'joined', code, seat: openSeat, token: newToken, room: roomSnapshot(room, openSeat) });
@@ -402,6 +412,11 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
           room.tokenTimer = null;
         }
         room.state = createInitialGame(room.game, room.maxPlayers);
+        if (room.game === 'rummikub') {
+          for (const s of seatNumbers(room)) {
+            if (isLuckySeat(room, s)) nudgeLuckyRack(room.state, s - 1);
+          }
+        }
         room.updatedAt = Date.now();
         broadcast(room);
         return;

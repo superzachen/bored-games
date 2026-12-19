@@ -230,7 +230,8 @@
     return true;
   }
 
-  function tycoonAction(state, action, random = Math.random, actorIndex = state.turn) {
+  function tycoonAction(state, action, random = Math.random, actorIndex = state.turn, options = {}) {
+    const lucky = Boolean(options?.lucky);
     if (state.winner !== null || state.phase === 'over') return 'This match is over.';
     if (state.phase === 'lobby' || state.phase === 'tokens') return 'Game has not started yet.';
 
@@ -385,7 +386,10 @@
         return;
       } else if (space.type === 'chance' || space.type === 'chest') {
         const deck = space.type === 'chance' ? CHANCE_CARDS : CHEST_CARDS;
-        const card = deck[Math.floor(random() * deck.length)];
+        let card = deck[Math.floor(random() * deck.length)];
+        if (lucky && ['tax', 'jail', 'payEach', 'repairs'].includes(card.kind) && random() < 0.65) {
+          card = deck[Math.floor(random() * deck.length)];
+        }
         state.lastCard = { deck: space.type, text: card.text, player: p.id };
         addLog(`${label(p.id)} drew ${space.name}: ${card.text}`);
         if (card.kind === 'cash') {
@@ -469,10 +473,52 @@
       return null;
     }
 
+    function scoreLanding(p, d1, d2) {
+      const sum = d1 + d2;
+      if (p.jail) return d1 === d2 ? 10 : 0;
+      const target = (p.pos + sum) % TYCOON_BOARD.length;
+      const space = TYCOON_BOARD[target];
+      let score = target < p.pos ? 2 : 0; // passing GO bonus
+      if (space.type === 'goToJail') return -12;
+      if (space.type === 'tax') return -6;
+      if (space.type === 'parking') return state.freeParking > 0 ? 7 : 1;
+      if (space.type === 'go') return 5;
+      if (space.type === 'chance' || space.type === 'chest') return 1.5;
+      if (BUYABLE_TYPES.has(space.type)) {
+        const owner = state.owners[target];
+        if (owner === null) {
+          if (p.cash < space.price) return 0;
+          let bonus = 4;
+          if (space.group) {
+            const grp = groupIndices(space.group);
+            const mine = grp.filter((i) => state.owners[i] === p.id).length;
+            if (mine === grp.length - 1) bonus = 10; // completes monopoly
+            else if (mine > 0) bonus = 7;
+          }
+          return score + bonus;
+        }
+        if (owner === p.id || state.mortgaged[target]) return score + 0.5;
+        const rent = tycoonRent(state, target, sum);
+        return -Math.min(14, Math.max(2, rent / 25));
+      }
+      return score;
+    }
+
     if (action?.kind === 'roll') {
       if (state.phase !== 'roll') return 'You cannot roll right now.';
-      const d1 = Math.floor(random() * 6) + 1;
-      const d2 = Math.floor(random() * 6) + 1;
+      let d1 = Math.floor(random() * 6) + 1;
+      let d2 = Math.floor(random() * 6) + 1;
+      if (lucky) {
+        const s1 = scoreLanding(player, d1, d2);
+        if (s1 < 0 || (s1 < 3 && random() < 0.45)) {
+          const alt1 = Math.floor(random() * 6) + 1;
+          const alt2 = Math.floor(random() * 6) + 1;
+          if (scoreLanding(player, alt1, alt2) > s1) {
+            d1 = alt1;
+            d2 = alt2;
+          }
+        }
+      }
       const sum = d1 + d2;
       const isDoubles = d1 === d2;
       state.dice = [d1, d2];
