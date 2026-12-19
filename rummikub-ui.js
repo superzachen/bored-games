@@ -215,6 +215,10 @@
     return `${tile.color[0].toUpperCase()}${tile.color.slice(1)} ${tile.number}`;
   }
 
+  function isTouchOnly() {
+    return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+  }
+
   function tileHtml(tile, { selected = false, movable = false, fromRack = false, justDrawn = false, disabled = false, compact = false } = {}) {
     const colorClass = tile.joker ? `rummi-joker rummi-joker-${tile.color}` : `rummi-color-${tile.color}`;
     const label = tile.joker
@@ -237,7 +241,8 @@
     if (disabled) {
       return `<span class="${cls}" style="${tiltStyle}" aria-label="${escapeHtml(label)}${justDrawn ? ', just drawn' : ''}">${newBadge}${content}</span>`;
     }
-    return `<button type="button" class="${cls}" style="${tiltStyle}" data-rummi-tile="${tile.id}" draggable="${movable ? 'true' : 'false'}" aria-label="${escapeHtml(label)}${justDrawn ? ', just drawn' : ''}${selected ? ', selected' : ''}" aria-pressed="${selected}">${newBadge}${content}</button>`;
+    const canDrag = movable && !isTouchOnly();
+    return `<button type="button" class="${cls}" style="${tiltStyle}" data-rummi-tile="${tile.id}" draggable="${canDrag ? 'true' : 'false'}" aria-label="${escapeHtml(label)}${justDrawn ? ', just drawn' : ''}${selected ? ', selected' : ''}" aria-pressed="${selected}">${newBadge}${content}</button>`;
   }
 
   function opponentSeatHtml(state, seatIdx, seatDisplayName, sideClass) {
