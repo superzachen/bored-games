@@ -359,3 +359,63 @@ test('City Tycoon online room supports host start, token selection, and synced d
     await app.close();
   }
 });
+
+test('Rummikub online room hides opponent racks, validates commits, and syncs draws', async () => {
+  const app = await startTestServer();
+  try {
+    const p1 = await connectClient(app.wsUrl);
+    p1.send({ type: 'create', game: 'rummikub', maxPlayers: 2, playerName: 'Nora' });
+    const created = await p1.next((m) => m.type === 'joined');
+    assert.equal(created.room.game, 'rummikub');
+    assert.equal(created.room.state.racks[0].length, 14);
+    assert.equal(created.room.state.racks[1], null);
+    assert.equal(created.room.state.pool, undefined);
+    assert.equal(created.room.state.poolCount, 78);
+
+    const p2 = await connectClient(app.wsUrl);
+    p2.send({ type: 'join', code: created.code, playerName: 'Eli' });
+    const joined2 = await p2.next((m) => m.type === 'joined');
+    assert.equal(joined2.room.ready, true);
+    assert.equal(joined2.room.state.racks[0], null);
+    assert.equal(joined2.room.state.racks[1].length, 14);
+    await p1.next((m) => m.type === 'state' && m.room.ready);
+
+    // Out-of-turn draw is rejected
+    p2.send({ type: 'move', kind: 'draw' });
+    const turnErr = await p2.next((m) => m.type === 'error');
+    assert.match(turnErr.message, /not your turn/i);
+
+    // Player 1 draws a tile -> rackCount becomes 15, turn advances to Player 2
+    p1.send({ type: 'move', kind: 'draw' });
+    const [d1, d2] = await Promise.all([
+      p1.next((m) => m.type === 'state'),
+      p2.next((m) => m.type === 'state'),
+    ]);
+    assert.equal(d1.room.state.racks[0].length, 15);
+    assert.equal(d1.room.state.racks[1], null);
+    assert.equal(d2.room.state.racks[0], null);
+    assert.equal(d2.room.state.racks[1].length, 14);
+    assert.equal(d1.room.state.poolCount, 77);
+    assert.equal(d2.room.state.turn, 1);
+
+    // Inject a known 30-point meld into Player 2's rack and verify commit
+    const room = app.rooms.get(created.code);
+    room.state.racks[1].push(
+      { id: 201, color: 'red', number: 10, joker: false },
+      { id: 202, color: 'blue', number: 10, joker: false },
+      { id: 203, color: 'amber', number: 10, joker: false },
+    );
+    p2.send({ type: 'move', kind: 'commit', sets: [[201, 202, 203]] });
+    const [c1, c2] = await Promise.all([
+      p1.next((m) => m.type === 'state'),
+      p2.next((m) => m.type === 'state'),
+    ]);
+    assert.equal(c1.room.state.table.length, 1);
+    assert.equal(c1.room.state.melded[1], true);
+    assert.equal(c2.room.state.turn, 0);
+
+    await Promise.all([p1.close(), p2.close()]);
+  } finally {
+    await app.close();
+  }
+});

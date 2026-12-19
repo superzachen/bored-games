@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { WebSocketServer } = require('ws');
 const { newCheckers, moveChecker, newFour, dropFour, newWords, playWord } = require('./game-rules.js');
 const { newTycoon, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('./tycoon-rules.js');
+const { newRummikub, commitTurn: commitRummikubTurn, drawTile: drawRummikubTile, sanitizeRummikubState } = require('./rummikub-rules.js');
 require('./vendor/chess.js');
 require('./vendor/word-tiles-words.js');
 
@@ -21,6 +22,7 @@ const GAME_DEFAULTS = {
   four: { title: 'Four in a Row', minPlayers: 2, maxPlayers: 2 },
   words: { title: 'Word Tiles', minPlayers: 2, maxPlayers: 4 },
   tycoon: { title: 'City Tycoon', minPlayers: 2, maxPlayers: 4 },
+  rummikub: { title: 'Rummikub', minPlayers: 2, maxPlayers: 4 },
 };
 
 const STATIC_FILES = new Map([
@@ -30,8 +32,10 @@ const STATIC_FILES = new Map([
   ['/app.js', { file: 'app.js', type: 'application/javascript; charset=utf-8' }],
   ['/game-rules.js', { file: 'game-rules.js', type: 'application/javascript; charset=utf-8' }],
   ['/tycoon-rules.js', { file: 'tycoon-rules.js', type: 'application/javascript; charset=utf-8' }],
+  ['/rummikub-rules.js', { file: 'rummikub-rules.js', type: 'application/javascript; charset=utf-8' }],
   ['/sfx.js', { file: 'sfx.js', type: 'application/javascript; charset=utf-8' }],
   ['/tycoon-ui.js', { file: 'tycoon-ui.js', type: 'application/javascript; charset=utf-8' }],
+  ['/rummikub-ui.js', { file: 'rummikub-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/game-ui.js', { file: 'game-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],
   ['/vendor/chess.js', { file: 'vendor/chess.js', type: 'application/javascript; charset=utf-8' }],
@@ -63,16 +67,20 @@ function createInitialGame(game, maxPlayers) {
   if (game === 'checkers') return newCheckers();
   if (game === 'words') return newWords(maxPlayers);
   if (game === 'tycoon') return newTycoon(maxPlayers, { phase: 'lobby' });
+  if (game === 'rummikub') return newRummikub(maxPlayers);
   return newFour();
 }
 
-function serializeState(room) {
+function serializeState(room, viewerSeat = null) {
   if (room.game === 'chess') {
     return {
       fen: room.state.chess.fen(),
       last: room.state.last,
       threefold: room.state.chess.isThreefoldRepetition(),
     };
+  }
+  if (room.game === 'rummikub') {
+    return sanitizeRummikubState(room.state, viewerSeat ? viewerSeat - 1 : -1);
   }
   return room.state;
 }
@@ -106,7 +114,7 @@ function scheduleTokenTimer(room) {
   room.tokenTimer.unref();
 }
 
-function roomSnapshot(room) {
+function roomSnapshot(room, viewerSeat = null) {
   const seats = seatNumbers(room);
   return {
     code: room.code,
@@ -118,15 +126,17 @@ function roomSnapshot(room) {
       const entry = room.seats[seat];
       return entry ? { seat, name: entry.name, connected: Boolean(entry.ws && entry.ws.readyState === 1) } : null;
     }),
-    state: serializeState(room),
+    state: serializeState(room, viewerSeat),
   };
 }
 
 function broadcast(room, excludeWs = null) {
-  const payload = { type: 'state', room: roomSnapshot(room) };
+  const sharedPayload = room.game === 'rummikub' ? null : { type: 'state', room: roomSnapshot(room) };
   for (const seat of seatNumbers(room)) {
     const client = room.seats[seat]?.ws;
-    if (client && client !== excludeWs) send(client, payload);
+    if (client && client !== excludeWs) {
+      send(client, sharedPayload || { type: 'state', room: roomSnapshot(room, seat) });
+    }
   }
 }
 
@@ -188,6 +198,16 @@ function applyMove(room, seat, msg) {
     return tycoonAction(room.state, msg, Math.random, seat - 1);
   }
 
+  if (room.game === 'rummikub') {
+    if (msg.kind === 'draw') {
+      return drawRummikubTile(room.state, seat - 1);
+    }
+    if (msg.kind === 'commit') {
+      return commitRummikubTurn(room.state, seat - 1, msg.sets);
+    }
+    return 'Unknown Rummikub action.';
+  }
+
   return 'Unsupported game.';
 }
 
@@ -227,7 +247,7 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
     });
   });
 
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16384 });
 
   function detach(ws) {
     const membership = ws.membership;
@@ -285,7 +305,7 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
         };
         rooms.set(code, room);
         ws.membership = { code, seat: 1 };
-        send(ws, { type: 'joined', code, seat: 1, token, room: roomSnapshot(room) });
+        send(ws, { type: 'joined', code, seat: 1, token, room: roomSnapshot(room, 1) });
         return;
       }
 
@@ -324,7 +344,7 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
           if (msg.playerName) seatEntry.name = cleanText(msg.playerName, seatEntry.name, 24);
           room.updatedAt = Date.now();
           ws.membership = { code, seat };
-          send(ws, { type: 'joined', code, seat, token: seatEntry.token, room: roomSnapshot(room) });
+          send(ws, { type: 'joined', code, seat, token: seatEntry.token, room: roomSnapshot(room, seat) });
           broadcast(room, ws);
           return;
         }
@@ -344,7 +364,7 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
         room.seats[openSeat] = { token: newToken, name: cleanText(msg.playerName, `Player ${openSeat}`, 24), ws };
         room.updatedAt = Date.now();
         ws.membership = { code, seat: openSeat };
-        send(ws, { type: 'joined', code, seat: openSeat, token: newToken, room: roomSnapshot(room) });
+        send(ws, { type: 'joined', code, seat: openSeat, token: newToken, room: roomSnapshot(room, openSeat) });
         broadcast(room, ws);
         return;
       }

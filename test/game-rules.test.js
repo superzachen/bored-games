@@ -2,6 +2,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { newCheckers, checkerMoves, moveChecker, newFour, dropFour, newWords, playWord } = require('../game-rules.js');
 const { TYCOON_BOARD, newTycoon, tycoonRent, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('../tycoon-rules.js');
+const {
+  createTileDeck,
+  newRummikub,
+  validateSet,
+  commitTurn: commitRummikubTurn,
+  drawTile: drawRummikubTile,
+  sanitizeRummikubState,
+} = require('../rummikub-rules.js');
 require('../vendor/chess.js');
 require('../vendor/word-tiles-words.js');
 
@@ -191,4 +199,123 @@ test('City Tycoon gives strictly one roll per player even on doubles and cycles 
     assert.equal(tycoonAction(state, { kind: 'end' }), null);
   }
   assert.equal(state.turn, 0);
+});
+
+test('Rummikub deck has 106 tiles and deals 14 per player', () => {
+  const deck = createTileDeck();
+  assert.equal(deck.length, 106);
+  assert.equal(deck.filter((t) => t.joker).length, 2);
+  const state = newRummikub(3);
+  assert.equal(state.racks.length, 3);
+  for (const rack of state.racks) assert.equal(rack.length, 14);
+  assert.equal(state.pool.length, 106 - 42);
+});
+
+test('Rummikub validates groups, runs, and jokers accurately', () => {
+  const t = (id, color, number, joker = false) => ({ id, color, number, joker });
+
+  // Valid group of 3 and 4
+  const g3 = validateSet([t(1, 'red', 10), t(2, 'blue', 10), t(3, 'amber', 10)]);
+  assert.equal(g3.valid, true);
+  assert.equal(g3.kind, 'group');
+  assert.equal(g3.points, 30);
+
+  // Duplicate color in group is invalid
+  assert.equal(validateSet([t(1, 'red', 10), t(2, 'red', 10), t(3, 'amber', 10)]).valid, false);
+
+  // Valid run (unordered input is accepted & ordered)
+  const run = validateSet([t(1, 'blue', 8), t(2, 'blue', 6), t(3, 'blue', 7)]);
+  assert.equal(run.valid, true);
+  assert.equal(run.kind, 'run');
+  assert.equal(run.points, 21);
+  assert.deepEqual(run.orderedTiles.map((x) => x.number), [6, 7, 8]);
+
+  // Joker in run respects ordered placement (5, 6, J -> 18 pts; J, 5, 6 -> 15 pts)
+  const highJoker = validateSet([t(1, 'red', 5), t(2, 'red', 6), t(104, 'red', 0, true)]);
+  assert.equal(highJoker.valid, true);
+  assert.equal(highJoker.points, 18);
+  const lowJoker = validateSet([t(104, 'red', 0, true), t(1, 'red', 5), t(2, 'red', 6)]);
+  assert.equal(lowJoker.valid, true);
+  assert.equal(lowJoker.points, 15);
+
+  // Too short
+  assert.equal(validateSet([t(1, 'red', 5), t(2, 'red', 6)]).valid, false);
+});
+
+test('Rummikub enforces 30-point initial meld, table rearrangement, tile conservation, and win scoring', () => {
+  const t = (id, color, number, joker = false) => ({ id, color, number, joker });
+  const state = newRummikub(2);
+  state.table = [];
+  state.pool = [t(99, 'black', 1)];
+  state.racks = [
+    [
+      t(1, 'red', 10), t(2, 'blue', 10), t(3, 'amber', 10), // 30pt group
+      t(4, 'red', 5), t(5, 'red', 6), t(6, 'red', 7),      // 18pt run
+      t(7, 'black', 10),                                    // extends group
+    ],
+    [
+      t(10, 'blue', 1), t(11, 'blue', 2), t(12, 'blue', 3), // only 6 pts
+      t(13, 'amber', 12), t(14, 'black', 12), t(15, 'red', 12), // 36 pts
+    ],
+  ];
+
+  // Player 0 cannot open with < 30 points
+  assert.match(commitRummikubTurn(state, 0, [[4, 5, 6]]), /at least 30/i);
+
+  // Player 0 opens with 30-point group
+  assert.equal(commitRummikubTurn(state, 0, [[1, 2, 3]]), null);
+  assert.equal(state.melded[0], true);
+  assert.equal(state.turn, 1);
+
+  // Player 1 hasn't melded yet -> cannot touch Player 0's set even if total >= 30
+  assert.match(commitRummikubTurn(state, 1, [[1, 2, 3, 13], [10, 11, 12]]), /Set 1|distinct|initial meld/i);
+  // Player 1 opens with 36-point group while keeping [1, 2, 3] intact
+  assert.equal(commitRummikubTurn(state, 1, [[1, 2, 3], [13, 14, 15]]), null);
+  assert.equal(state.melded[1], true);
+  assert.equal(state.turn, 0);
+
+  // Player 0 cannot steal a table tile back to rack
+  assert.match(commitRummikubTurn(state, 0, [[1, 2, 7], [13, 14, 15]]), /stay on the table/i);
+
+  // Player 0 extends [1,2,3] with [7] and plays [4,5,6] to empty rack and win!
+  assert.equal(commitRummikubTurn(state, 0, [[1, 2, 3, 7], [4, 5, 6], [13, 14, 15]]), null);
+  assert.equal(state.over, true);
+  assert.equal(state.winner, 0);
+  // Player 1 has blue 1, 2, 3 left = 6 penalty
+  assert.deepEqual(state.scores, [6, -6]);
+});
+
+test('Rummikub handles drawing, blocked game when pool empties, and state sanitization', () => {
+  const t = (id, color, number, joker = false) => ({ id, color, number, joker });
+  const state = newRummikub(2);
+  state.pool = [t(50, 'red', 9)];
+  state.racks = [
+    [t(1, 'red', 2)],
+    [t(2, 'blue', 10), t(104, 'black', 0, true)], // penalty = 40
+  ];
+
+  // Sanitization hides opponent rack and pool order
+  const view0 = sanitizeRummikubState(state, 0);
+  assert.equal(view0.poolCount, 1);
+  assert.equal(view0.pool, undefined);
+  assert.equal(view0.racks[0].length, 1);
+  assert.equal(view0.racks[1], null);
+  assert.deepEqual(view0.rackCounts, [1, 2]);
+
+  // Draw empties pool
+  assert.equal(drawRummikubTile(state, 0), null);
+  assert.equal(state.pool.length, 0);
+  assert.equal(state.racks[0].length, 2); // penalty = 11
+
+  // Both pass on empty pool -> blocked game ends, Player 0 wins with lower penalty (11 vs 40)
+  assert.equal(drawRummikubTile(state, 1), null);
+  assert.equal(state.over, false);
+  assert.equal(drawRummikubTile(state, 0), null);
+  assert.equal(state.over, true);
+  assert.equal(state.winner, 0);
+
+  // Once over, sanitized state reveals all racks
+  const overView = sanitizeRummikubState(state, 1);
+  assert.equal(overView.racks[0].length, 2);
+  assert.equal(overView.racks[1].length, 2);
 });

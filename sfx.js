@@ -344,6 +344,40 @@
         { f: 1318.5, t: 0.52, d: 0.42, g: 0.22, type: 'triangle' },
       ], { type: 'triangle' });
     },
+
+    tileClick(c) {
+      noise(c, { start: 0, duration: 0.022, gain: 0.16, freq: 2400, q: 2.2 });
+      tone(c, { freq: 720, endFreq: 860, type: 'triangle', duration: 0.04, gain: 0.14 });
+    },
+
+    tilePlace(c) {
+      noise(c, { start: 0, duration: 0.03, gain: 0.22, freq: 1700, q: 1.8 });
+      tone(c, { freq: 520, endFreq: 380, type: 'triangle', duration: 0.055, gain: 0.20 });
+    },
+
+    tileDraw(c) {
+      noise(c, { start: 0, duration: 0.04, gain: 0.18, freq: 1500, q: 1.5 });
+      playNotes(c, [
+        { f: 420, t: 0.01, d: 0.06, g: 0.16 },
+        { f: 560, t: 0.06, d: 0.08, g: 0.18 },
+      ], { type: 'sine' });
+    },
+
+    meldSuccess(c) {
+      playNotes(c, [
+        { f: 523.25, t: 0.00, d: 0.08, g: 0.22 },
+        { f: 659.25, t: 0.07, d: 0.08, g: 0.24 },
+        { f: 783.99, t: 0.14, d: 0.10, g: 0.26 },
+        { f: 1046.5, t: 0.22, d: 0.18, g: 0.28, type: 'sine' },
+      ], { type: 'triangle' });
+    },
+
+    invalid(c) {
+      playNotes(c, [
+        { f: 240, t: 0.00, d: 0.09, g: 0.18, type: 'sawtooth' },
+        { f: 195, t: 0.08, d: 0.12, g: 0.18, type: 'sawtooth' },
+      ]);
+    },
   };
 
   function play(name, opts) {

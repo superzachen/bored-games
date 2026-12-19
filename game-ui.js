@@ -1,6 +1,7 @@
 (() => {
   const { newCheckers, checkerMoves, moveChecker, newFour, dropFour, newWords, playWord } = BoardGameRules;
   const { newTycoon } = TycoonRules;
+  const { newRummikub } = RummikubRules;
   const dialog = document.querySelector('#game-dialog');
   const title = document.querySelector('#play-title');
   const help = document.querySelector('#play-help');
@@ -12,14 +13,15 @@
   const fullscreenBtn = document.querySelector('#play-fullscreen');
   const soundBtn = document.querySelector('#play-sound');
   const dictionary = new Set(WORD_TILES_DICTIONARY);
-  const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon'];
-  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon'];
+  const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon', 'rummikub'];
+  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon', 'Rummikub'];
   const instructions = [
     'Select a piece, then a highlighted square. White moves first.',
     'Red moves first. Captures are mandatory. Keep jumping with the same piece when possible.',
     'Choose a column to drop a disc. Get four in a line horizontally, vertically, or diagonally.',
     'Take turns making one word from the shared rack. Each letter is worth one point. Highest score after four rounds wins.',
     'Roll dice, buy properties, complete color sets to build houses, and be the last player standing.',
+    'Form runs (same color, consecutive numbers) and groups (same number, distinct colors) of 3+ tiles. Open with 30+ points, then rearrange the table and clear your rack first.',
   ];
   const pieces = { p: ['Pawn', '♟'], r: ['Rook', '♜'], n: ['Knight', '♞'], b: ['Bishop', '♝'], q: ['Queen', '♛'], k: ['King', '♚'] };
   let game, state, selected, promotion, players = 2;
@@ -80,10 +82,18 @@
   function start() {
     leaveOnline();
     TycoonUI.resetUiState();
+    RummikubUI.resetUiState();
     selected = null;
     promotion = null;
     notice.textContent = '';
-    state = [() => new Chess(), newCheckers, newFour, () => newWords(players), () => newTycoon(players, { phase: 'lobby' })][game]();
+    state = [
+      () => new Chess(),
+      newCheckers,
+      newFour,
+      () => newWords(players),
+      () => newTycoon(players, { phase: 'lobby' }),
+      () => newRummikub(players),
+    ][game]();
     title.textContent = names[game];
     help.textContent = instructions[game];
     render();
@@ -109,6 +119,7 @@
     if (game === 2) return state.winner || state.draw ? null : state.turn;
     if (game === 3) return state.over ? null : state.turn + 1;
     if (game === 4) return state.winner !== null ? null : state.turn + 1;
+    if (game === 5) return state.over ? null : state.turn + 1;
     return null;
   }
 
@@ -121,7 +132,7 @@
 
   function seatDotClass(gameKey, seat) {
     if (gameKey === 'four') return `room-dot-${seat}`;
-    if (gameKey === 'tycoon') return `room-dot-words-${seat}`;
+    if (gameKey === 'tycoon' || gameKey === 'rummikub') return `room-dot-words-${seat}`;
     return `room-dot-${gameKey}-${seat}`;
   }
 
@@ -157,9 +168,9 @@
   }
 
   function render() {
-    dialog.classList.toggle('dialog-wide', game === 4);
+    dialog.classList.toggle('dialog-wide', game === 4 || game === 5);
     renderRoomBanner();
-    [renderChess, renderCheckers, renderFour, renderWords, renderTycoon][game]();
+    [renderChess, renderCheckers, renderFour, renderWords, renderTycoon, renderRummikub][game]();
   }
 
   function renderChess() {
@@ -406,6 +417,10 @@
     TycoonUI.render(tycoonCtx());
   }
 
+  function renderRummikub() {
+    RummikubUI.render(tycoonCtx());
+  }
+
   function connectRoom(initialPayload) {
     if (!isAvailable()) {
       return Promise.reject(new Error('Start the server with "npm start" and open http://localhost:3000 to play online rooms.'));
@@ -584,6 +599,7 @@
     dialog.classList.remove('is-fullscreen');
     syncFullscreenButton();
     TycoonUI.resetUiState();
+    RummikubUI.resetUiState();
     leaveOnline();
   });
 
@@ -607,6 +623,7 @@
     }
     if (game === 3) players = Number(area.querySelector('#word-players')?.value || players);
     if (game === 4) players = Number(area.querySelector('#tycoon-players')?.value || players);
+    if (game === 5) players = Number(area.querySelector('#rummi-players')?.value || players);
     start();
   });
 
@@ -645,7 +662,16 @@
       input?.focus();
     } else if (button.dataset.tycoon) {
       TycoonUI.handleClick(button, tycoonCtx());
+    } else if (button.dataset.rummiTile !== undefined || button.dataset.rummiAct) {
+      RummikubUI.handleClick(button, tycoonCtx());
     } else if (button.id === 'word-pass') submitWord(null);
+  });
+
+  area.addEventListener('change', (event) => {
+    if (event.target.id === 'rummi-players' && !online && game === 5) {
+      players = Number(event.target.value) || 2;
+      start();
+    }
   });
 
   area.addEventListener('submit', (event) => {

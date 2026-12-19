@@ -1,0 +1,452 @@
+(() => {
+  const COLORS = ['red', 'blue', 'amber', 'black'];
+  const COLOR_ORDER = { red: 0, blue: 1, amber: 2, black: 3 };
+  const INITIAL_MELD_MIN = 30;
+  const INITIAL_HAND_SIZE = 14;
+
+  function createTileDeck() {
+    const tiles = [];
+    let id = 0;
+    for (let copy = 0; copy < 2; copy++) {
+      for (const color of COLORS) {
+        for (let number = 1; number <= 13; number++) {
+          tiles.push({ id: id++, color, number, joker: false });
+        }
+      }
+    }
+    tiles.push({ id: id++, color: 'red', number: 0, joker: true });
+    tiles.push({ id: id++, color: 'black', number: 0, joker: true });
+    return tiles;
+  }
+
+  function shuffle(items, random = Math.random) {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function sortRackByNumber(rack) {
+    return [...rack].sort((a, b) => {
+      if (a.joker !== b.joker) return a.joker ? 1 : -1;
+      if (a.number !== b.number) return a.number - b.number;
+      if (COLOR_ORDER[a.color] !== COLOR_ORDER[b.color]) {
+        return COLOR_ORDER[a.color] - COLOR_ORDER[b.color];
+      }
+      return a.id - b.id;
+    });
+  }
+
+  function sortRackByColor(rack) {
+    return [...rack].sort((a, b) => {
+      if (a.joker !== b.joker) return a.joker ? 1 : -1;
+      if (COLOR_ORDER[a.color] !== COLOR_ORDER[b.color]) {
+        return COLOR_ORDER[a.color] - COLOR_ORDER[b.color];
+      }
+      if (a.number !== b.number) return a.number - b.number;
+      return a.id - b.id;
+    });
+  }
+
+  function newRummikub(playerCount = 2, random = Math.random) {
+    const count = Math.max(2, Math.min(4, Math.floor(Number(playerCount) || 2)));
+    const deck = shuffle(createTileDeck(), random);
+    const racks = [];
+    for (let p = 0; p < count; p++) {
+      racks.push(sortRackByNumber(deck.splice(0, INITIAL_HAND_SIZE)));
+    }
+    return {
+      playerCount: count,
+      pool: deck,
+      racks,
+      table: [],
+      melded: Array(count).fill(false),
+      turn: 0,
+      turnNumber: 1,
+      consecutivePasses: 0,
+      over: false,
+      winner: null,
+      winners: [],
+      scores: null,
+      lastAction: null,
+    };
+  }
+
+  function checkGroup(tiles) {
+    if (tiles.length < 3 || tiles.length > 4) return null;
+    const regulars = tiles.filter((t) => !t.joker);
+    if (regulars.length === 0) return null;
+    const num = regulars[0].number;
+    const seenColors = new Set();
+    for (const tile of regulars) {
+      if (tile.number !== num) return null;
+      if (seenColors.has(tile.color)) return null;
+      seenColors.add(tile.color);
+    }
+    const orderedTiles = [
+      ...regulars.sort((a, b) => COLOR_ORDER[a.color] - COLOR_ORDER[b.color]),
+      ...tiles.filter((t) => t.joker),
+    ];
+    return {
+      valid: true,
+      kind: 'group',
+      points: num * tiles.length,
+      orderedTiles,
+    };
+  }
+
+  function checkOrderedRun(tiles) {
+    const n = tiles.length;
+    if (n < 3 || n > 13) return null;
+    const regulars = tiles.filter((t) => !t.joker);
+    if (regulars.length === 0) return null;
+    const color = regulars[0].color;
+    let start = null;
+    for (let i = 0; i < n; i++) {
+      const tile = tiles[i];
+      if (tile.joker) continue;
+      if (tile.color !== color) return null;
+      const impliedStart = tile.number - i;
+      if (start === null) start = impliedStart;
+      else if (start !== impliedStart) return null;
+    }
+    if (start === null || start < 1 || start + n - 1 > 13) return null;
+    const points = ((2 * start + n - 1) * n) / 2;
+    return {
+      valid: true,
+      kind: 'run',
+      points,
+      orderedTiles: [...tiles],
+    };
+  }
+
+  function checkUnorderedRun(tiles) {
+    const n = tiles.length;
+    if (n < 3 || n > 13) return null;
+    const regulars = tiles.filter((t) => !t.joker);
+    if (regulars.length === 0) return null;
+    const color = regulars[0].color;
+    const byNumber = new Map();
+    let minNum = 14;
+    let maxNum = 0;
+    for (const tile of regulars) {
+      if (tile.color !== color) return null;
+      if (byNumber.has(tile.number)) return null;
+      byNumber.set(tile.number, tile);
+      if (tile.number < minNum) minNum = tile.number;
+      if (tile.number > maxNum) maxNum = tile.number;
+    }
+    if (maxNum - minNum + 1 > n) return null;
+    // Choose the highest legal starting value so jokers maximize meld value when ambiguous.
+    const start = Math.min(minNum, 13 - n + 1);
+    if (start < 1 || start + n - 1 < maxNum) return null;
+
+    const jokers = tiles.filter((t) => t.joker);
+    let jokerIdx = 0;
+    const orderedTiles = [];
+    for (let v = start; v < start + n; v++) {
+      if (byNumber.has(v)) {
+        orderedTiles.push(byNumber.get(v));
+      } else {
+        orderedTiles.push(jokers[jokerIdx++]);
+      }
+    }
+    const points = ((2 * start + n - 1) * n) / 2;
+    return {
+      valid: true,
+      kind: 'run',
+      points,
+      orderedTiles,
+    };
+  }
+
+  function validateSet(tiles) {
+    if (!Array.isArray(tiles) || tiles.length < 3) {
+      return { valid: false, reason: 'Needs at least 3 tiles' };
+    }
+    if (tiles.length > 13) {
+      return { valid: false, reason: 'Set cannot exceed 13 tiles' };
+    }
+    const regulars = tiles.filter((t) => !t.joker);
+    if (regulars.length === 0) {
+      return { valid: false, reason: 'Needs at least 1 numbered tile' };
+    }
+
+    const groupRes = checkGroup(tiles);
+    const orderedRun = checkOrderedRun(tiles);
+    const runRes = orderedRun || checkUnorderedRun(tiles);
+
+    if (groupRes && runRes) {
+      return runRes.points >= groupRes.points ? runRes : groupRes;
+    }
+    if (orderedRun) return orderedRun;
+    if (groupRes) return groupRes;
+    if (runRes) return runRes;
+
+    // Produce a helpful reason for UI feedback.
+    const sameNumber = regulars.every((t) => t.number === regulars[0].number);
+    const sameColor = regulars.every((t) => t.color === regulars[0].color);
+    if (sameNumber) {
+      if (tiles.length > 4) return { valid: false, reason: 'Groups can have at most 4 tiles' };
+      return { valid: false, reason: 'Group colors must be distinct' };
+    }
+    if (sameColor) {
+      const nums = regulars.map((t) => t.number);
+      if (new Set(nums).size !== nums.length) {
+        return { valid: false, reason: 'Run cannot have duplicate numbers' };
+      }
+      return { valid: false, reason: 'Run numbers must be consecutive' };
+    }
+    return { valid: false, reason: 'Must be same number (different colors) or same-color run' };
+  }
+
+  function rackPenalty(rack) {
+    let total = 0;
+    for (const tile of rack) {
+      total += tile.joker ? 30 : tile.number;
+    }
+    return total;
+  }
+
+  function setSignature(ids) {
+    return [...ids].sort((a, b) => a - b).join(',');
+  }
+
+  function normalizeSetIdInput(nextTableSets) {
+    if (!Array.isArray(nextTableSets)) return null;
+    const cleaned = [];
+    for (const set of nextTableSets) {
+      if (!Array.isArray(set)) return null;
+      if (set.length === 0) continue;
+      const ids = [];
+      for (const item of set) {
+        const id = typeof item === 'object' && item !== null ? item.id : item;
+        if (!Number.isInteger(id)) return null;
+        ids.push(id);
+      }
+      cleaned.push(ids);
+    }
+    return cleaned;
+  }
+
+  function validateTurn(state, playerIdx, nextTableSets) {
+    if (state.over) return { ok: false, error: 'This match is over.' };
+    if (playerIdx !== state.turn) return { ok: false, error: 'It is not your turn yet.' };
+    const setsOfIds = normalizeSetIdInput(nextTableSets);
+    if (!setsOfIds) return { ok: false, error: 'Invalid table arrangement.' };
+
+    const tileById = new Map();
+    const prevTableIds = new Set();
+    for (const set of state.table) {
+      for (const tile of set) {
+        tileById.set(tile.id, tile);
+        prevTableIds.add(tile.id);
+      }
+    }
+    const rackIds = new Set();
+    for (const tile of state.racks[playerIdx]) {
+      tileById.set(tile.id, tile);
+      rackIds.add(tile.id);
+    }
+
+    const seenIds = new Set();
+    const orderedSets = [];
+    const setResults = [];
+    for (let i = 0; i < setsOfIds.length; i++) {
+      const idList = setsOfIds[i];
+      const tiles = [];
+      for (const id of idList) {
+        if (seenIds.has(id)) {
+          return { ok: false, error: 'Duplicate tile detected on the table.' };
+        }
+        const tile = tileById.get(id);
+        if (!tile) {
+          return { ok: false, error: 'Unknown tile on the table.' };
+        }
+        seenIds.add(id);
+        tiles.push(tile);
+      }
+      const res = validateSet(tiles);
+      if (!res.valid) {
+        return { ok: false, error: `Set ${i + 1}: ${res.reason}.` };
+      }
+      orderedSets.push(res.orderedTiles);
+      setResults.push(res);
+    }
+
+    for (const id of prevTableIds) {
+      if (!seenIds.has(id)) {
+        return { ok: false, error: 'All tiles already on the table must stay on the table.' };
+      }
+    }
+
+    const playedIds = new Set();
+    for (const id of seenIds) {
+      if (rackIds.has(id)) playedIds.add(id);
+    }
+    if (playedIds.size === 0) {
+      return { ok: false, error: 'Play at least one tile from your rack, or draw a tile.' };
+    }
+
+    let meldPoints = 0;
+    if (!state.melded[playerIdx]) {
+      // Initial meld: existing table sets must remain completely untouched, and new sets use only rack tiles totaling >= 30 pts.
+      const prevSigs = state.table.map((set) => setSignature(set.map((t) => t.id)));
+      const remainingPrev = new Map();
+      for (const sig of prevSigs) {
+        remainingPrev.set(sig, (remainingPrev.get(sig) || 0) + 1);
+      }
+
+      for (let i = 0; i < setsOfIds.length; i++) {
+        const ids = setsOfIds[i];
+        const sig = setSignature(ids);
+        const count = remainingPrev.get(sig) || 0;
+        if (count > 0) {
+          remainingPrev.set(sig, count - 1);
+          continue;
+        }
+        // Must be a brand-new set made exclusively from rack tiles.
+        if (ids.some((id) => !rackIds.has(id))) {
+          return {
+            ok: false,
+            error: 'Before your 30-point initial meld, you cannot rearrange or add to existing table sets.',
+          };
+        }
+        meldPoints += setResults[i].points;
+      }
+
+      for (const left of remainingPrev.values()) {
+        if (left > 0) {
+          return {
+            ok: false,
+            error: 'Before your 30-point initial meld, existing table sets must stay intact.',
+          };
+        }
+      }
+
+      if (meldPoints < INITIAL_MELD_MIN) {
+        return {
+          ok: false,
+          error: `Initial meld must total at least ${INITIAL_MELD_MIN} points (currently ${meldPoints}).`,
+        };
+      }
+    }
+
+    return { ok: true, orderedSets, playedIds, meldPoints };
+  }
+
+  function finishWithWinner(state, winnerIdx) {
+    const penalties = state.racks.map((rack) => rackPenalty(rack));
+    const totalOpponentPenalty = penalties.reduce((sum, p, i) => (i === winnerIdx ? sum : sum + p), 0);
+    const scores = penalties.map((p, i) => (i === winnerIdx ? totalOpponentPenalty : -p));
+    state.over = true;
+    state.winner = winnerIdx;
+    state.winners = [winnerIdx];
+    state.scores = scores;
+  }
+
+  function finishBlocked(state) {
+    const penalties = state.racks.map((rack) => rackPenalty(rack));
+    const minPenalty = Math.min(...penalties);
+    const winners = penalties.flatMap((p, i) => (p === minPenalty ? [i] : []));
+    const scores = penalties.map((p) => -p);
+    if (winners.length === 1) {
+      const w = winners[0];
+      const othersSum = penalties.reduce((sum, p, i) => (i === w ? sum : sum + (p - minPenalty)), 0);
+      scores[w] = othersSum;
+    }
+    state.over = true;
+    state.winner = winners.length === 1 ? winners[0] : null;
+    state.winners = winners;
+    state.scores = scores;
+  }
+
+  function commitTurn(state, playerIdx, nextTableSets) {
+    const check = validateTurn(state, playerIdx, nextTableSets);
+    if (!check.ok) return check.error;
+
+    const wasFirstMeld = !state.melded[playerIdx];
+    state.table = check.orderedSets;
+    state.racks[playerIdx] = state.racks[playerIdx].filter((t) => !check.playedIds.has(t.id));
+    if (wasFirstMeld) state.melded[playerIdx] = true;
+    state.consecutivePasses = 0;
+    state.lastAction = {
+      type: 'play',
+      player: playerIdx,
+      count: check.playedIds.size,
+      initialMeld: wasFirstMeld ? check.meldPoints : null,
+    };
+
+    if (state.racks[playerIdx].length === 0) {
+      finishWithWinner(state, playerIdx);
+      return null;
+    }
+
+    state.turn = (state.turn + 1) % state.playerCount;
+    state.turnNumber += 1;
+    return null;
+  }
+
+  function drawTile(state, playerIdx) {
+    if (state.over) return 'This match is over.';
+    if (playerIdx !== state.turn) return 'It is not your turn yet.';
+
+    if (state.pool.length > 0) {
+      const drawn = state.pool.pop();
+      state.racks[playerIdx].push(drawn);
+      state.consecutivePasses = 0;
+      state.lastAction = { type: 'draw', player: playerIdx };
+    } else {
+      state.consecutivePasses += 1;
+      state.lastAction = { type: 'pass', player: playerIdx };
+      if (state.consecutivePasses >= state.playerCount) {
+        finishBlocked(state);
+        return null;
+      }
+    }
+
+    state.turn = (state.turn + 1) % state.playerCount;
+    state.turnNumber += 1;
+    return null;
+  }
+
+  function sanitizeRummikubState(state, viewerIdx) {
+    return {
+      playerCount: state.playerCount,
+      poolCount: state.pool.length,
+      racks: state.racks.map((rack, i) => (state.over || i === viewerIdx ? rack : null)),
+      rackCounts: state.racks.map((rack) => rack.length),
+      table: state.table,
+      melded: state.melded,
+      turn: state.turn,
+      turnNumber: state.turnNumber,
+      consecutivePasses: state.consecutivePasses,
+      over: state.over,
+      winner: state.winner,
+      winners: state.winners,
+      scores: state.scores,
+      lastAction: state.lastAction,
+    };
+  }
+
+  const api = {
+    COLORS,
+    INITIAL_MELD_MIN,
+    INITIAL_HAND_SIZE,
+    createTileDeck,
+    newRummikub,
+    validateSet,
+    validateTurn,
+    commitTurn,
+    drawTile,
+    rackPenalty,
+    sortRackByNumber,
+    sortRackByColor,
+    sanitizeRummikubState,
+  };
+
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else globalThis.RummikubRules = api;
+})();
