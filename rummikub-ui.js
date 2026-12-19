@@ -32,6 +32,11 @@
     globalThis.GameSfx?.play(name);
   }
 
+  function tileTilt(id) {
+    const hash = ((id * 2654435761) >>> 0) % 1000;
+    return (((hash / 1000) * 5.2) - 2.6).toFixed(2);
+  }
+
   function resetUiState() {
     draftKey = null;
     draftTable = [];
@@ -111,7 +116,6 @@
     const loc = findTileLocation(tileId);
     if (!loc) return false;
 
-    // Prevent modifying untouched existing sets before initial meld.
     if (!state.melded[viewerIdx] && targetSetIdx >= 0 && targetSetIdx < draftTable.length) {
       const targetSet = draftTable[targetSetIdx];
       if (targetSet.some((t) => !rackTileIdsAtTurnStart.has(t.id))) {
@@ -166,7 +170,7 @@
     draftRack.push(tile);
     draftRack = sortRack(draftRack);
     selectedTileId = null;
-    playSfx('tileClick');
+    playSfx('tileRack');
     return true;
   }
 
@@ -189,7 +193,7 @@
       ? `${tile.color} joker`
       : `${tile.color} ${tile.number}`;
     const content = tile.joker
-      ? '<span class="rummi-joker-face" aria-hidden="true">★</span><span class="rummi-joker-tag" aria-hidden="true">J</span>'
+      ? '<span class="rummi-joker-face" aria-hidden="true">☺</span><span class="rummi-joker-tag" aria-hidden="true">JOKER</span>'
       : `<span class="rummi-num">${tile.number}</span><span class="rummi-pip" aria-hidden="true"></span>`;
     const cls = [
       'rummi-tile',
@@ -198,21 +202,47 @@
       fromRack ? 'from-rack' : '',
       compact ? 'compact' : '',
     ].filter(Boolean).join(' ');
+    const tiltStyle = `--tilt:${tileTilt(tile.id)}deg`;
 
     if (disabled) {
-      return `<span class="${cls}" aria-label="${escapeHtml(label)}">${content}</span>`;
+      return `<span class="${cls}" style="${tiltStyle}" aria-label="${escapeHtml(label)}">${content}</span>`;
     }
-    return `<button type="button" class="${cls}" data-rummi-tile="${tile.id}" draggable="${movable ? 'true' : 'false'}" aria-label="${escapeHtml(label)}${selected ? ', selected' : ''}" aria-pressed="${selected}">${content}</button>`;
+    return `<button type="button" class="${cls}" style="${tiltStyle}" data-rummi-tile="${tile.id}" draggable="${movable ? 'true' : 'false'}" aria-label="${escapeHtml(label)}${selected ? ', selected' : ''}" aria-pressed="${selected}">${content}</button>`;
+  }
+
+  function opponentSeatHtml(state, seatIdx, seatDisplayName, sideClass) {
+    const active = !state.over && state.turn === seatIdx;
+    const isWinner = state.over && state.winners.includes(seatIdx);
+    const count = getRackCount(state, seatIdx);
+    const visibleBacks = Math.min(count, sideClass === 'side' ? 10 : 14);
+    const backs = Array.from({ length: visibleBacks }, (_, k) => {
+      const tilt = tileTilt(seatIdx * 31 + k * 7);
+      return `<span class="rummi-opp-back" style="--tilt:${tilt}deg" aria-hidden="true"></span>`;
+    }).join('');
+    const meldedTag = state.melded[seatIdx] ? '✓ Melded' : '30pt';
+    return `
+      <div class="rummi-opp rummi-opp-${sideClass}${active ? ' active' : ''}${isWinner ? ' winner' : ''}">
+        <div class="rummi-opp-meta">
+          <span class="room-dot room-dot-words-${seatIdx + 1}" aria-hidden="true"></span>
+          <strong>${escapeHtml(seatDisplayName(seatIdx + 1))}</strong>
+          <span class="rummi-opp-count">${count}</span>
+          <span class="rummi-opp-meld${state.melded[seatIdx] ? ' done' : ''}">${meldedTag}</span>
+          ${active ? '<span class="rummi-turn-dot" aria-label="Active turn"></span>' : ''}
+        </div>
+        <div class="rummi-opp-rack" aria-label="${count} hidden tiles">
+          ${backs || '<span class="rummi-opp-empty">Empty!</span>'}
+        </div>
+      </div>`;
   }
 
   function formatLastAction(state, seatDisplayName) {
     const act = state.lastAction;
-    if (!act) return 'Game started — first player to 30+ points opens the table.';
+    if (!act) return 'Open with 30+ points in runs or groups.';
     const name = seatDisplayName(act.player + 1);
     if (act.type === 'draw') return `${name} drew a tile.`;
-    if (act.type === 'pass') return `${name} passed (pool empty).`;
+    if (act.type === 'pass') return `${name} passed.`;
     if (act.type === 'play') {
-      const meldNote = act.initialMeld ? ` (initial meld: ${act.initialMeld} pts)` : '';
+      const meldNote = act.initialMeld ? ` · ${act.initialMeld}pt meld` : '';
       return `${name} played ${act.count} ${act.count === 1 ? 'tile' : 'tiles'}${meldNote}.`;
     }
     return '';
@@ -297,43 +327,45 @@
       ? Boolean(online.room.ready && !state.over && state.turn === viewerIdx)
       : (!state.over && !needsReveal);
 
+    let turnBanner = '';
     if (online) {
       const { room } = online;
       const missing = room.players.filter((p) => !p).length;
       restart.textContent = state.over ? 'Rematch' : 'Restart';
       if (!room.ready) {
-        status.textContent = `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'}… Share code ${room.code} or copy the invite link.`;
+        turnBanner = `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'}…`;
       } else if (state.over) {
         if (state.winner !== null) {
-          status.textContent = state.winner === viewerIdx
+          turnBanner = state.winner === viewerIdx
             ? 'You win Rummikub!'
-            : `${seatDisplayName(state.winner + 1)} wins Rummikub!`;
+            : `${seatDisplayName(state.winner + 1)} wins!`;
         } else {
           const namesList = state.winners.map((w) => seatDisplayName(w + 1)).join(' & ');
-          status.textContent = `Blocked game — tie between ${namesList}!`;
+          turnBanner = `Blocked tie: ${namesList}`;
         }
       } else if (isMyTurn) {
-        status.textContent = state.melded[viewerIdx]
-          ? 'Your turn — play tiles or rearrange the table, then commit.'
-          : `Your turn — make a ${INITIAL_MELD_MIN}+ point initial meld, or draw a tile.`;
+        turnBanner = state.melded[viewerIdx]
+          ? 'Your turn — play or rearrange'
+          : `Your turn — open with ${INITIAL_MELD_MIN}+ pts or draw`;
       } else {
-        status.textContent = `Waiting for ${seatDisplayName(state.turn + 1)}…`;
+        turnBanner = `Waiting for ${seatDisplayName(state.turn + 1)}…`;
       }
     } else {
       restart.textContent = 'Restart';
       if (state.over) {
         if (state.winner !== null) {
-          status.textContent = `${seatDisplayName(state.winner + 1)} wins Rummikub!`;
+          turnBanner = `${seatDisplayName(state.winner + 1)} wins!`;
         } else {
           const namesList = state.winners.map((w) => seatDisplayName(w + 1)).join(' & ');
-          status.textContent = `Blocked game — tie between ${namesList}!`;
+          turnBanner = `Blocked tie: ${namesList}`;
         }
       } else if (needsReveal) {
-        status.textContent = `Pass device to ${seatDisplayName(state.turn + 1)}.`;
+        turnBanner = `Pass to ${seatDisplayName(state.turn + 1)}`;
       } else {
-        status.textContent = `${seatDisplayName(state.turn + 1)}’s turn${state.melded[viewerIdx] ? '' : ` · Needs ${INITIAL_MELD_MIN}+ pt initial meld`}`;
+        turnBanner = `${seatDisplayName(state.turn + 1)}’s turn`;
       }
     }
+    status.textContent = turnBanner;
 
     const turnCheck = isMyTurn
       ? validateTurn(state, viewerIdx, draftTable.map((s) => s.map((t) => t.id)))
@@ -341,26 +373,29 @@
     const draftMeldPts = isMyTurn ? computeDraftMeldPoints(state, viewerIdx) : null;
     const hasDraftChanges = undoStack.length > 0;
 
-    // Top bar: local player selector + player strip + pool counter
+    // Seat opponents around the table relative to viewerIdx
+    const opponents = [];
+    for (let offset = 1; offset < state.playerCount; offset++) {
+      opponents.push((viewerIdx + offset) % state.playerCount);
+    }
+
+    let topSeatsHtml = '';
+    let leftSeatHtml = '';
+    let rightSeatHtml = '';
+    if (state.playerCount === 2) {
+      topSeatsHtml = `<div class="rummi-seats-top seats-2">${opponentSeatHtml(state, opponents[0], seatDisplayName, 'top')}</div>`;
+    } else if (state.playerCount === 3) {
+      topSeatsHtml = `<div class="rummi-seats-top seats-3">${opponentSeatHtml(state, opponents[0], seatDisplayName, 'top')}${opponentSeatHtml(state, opponents[1], seatDisplayName, 'top')}</div>`;
+    } else {
+      leftSeatHtml = `<div class="rummi-seat-left">${opponentSeatHtml(state, opponents[0], seatDisplayName, 'side')}</div>`;
+      topSeatsHtml = `<div class="rummi-seats-top seats-4">${opponentSeatHtml(state, opponents[1], seatDisplayName, 'top')}</div>`;
+      rightSeatHtml = `<div class="rummi-seat-right">${opponentSeatHtml(state, opponents[2], seatDisplayName, 'side')}</div>`;
+    }
+
     const localOptions = online ? '' : `
-      <label class="player-option" for="rummi-players">Players
+      <label class="rummi-players-pick" for="rummi-players">Players
         <select id="rummi-players">${[2, 3, 4].map((c) => `<option value="${c}"${c === players ? ' selected' : ''}>${c}</option>`).join('')}</select>
       </label>`;
-
-    const playerStrip = Array.from({ length: state.playerCount }, (_, i) => {
-      const active = !state.over && state.turn === i;
-      const isWinner = state.over && state.winners.includes(i);
-      const count = (i === viewerIdx && isMyTurn) ? draftRack.length : getRackCount(state, i);
-      const meldedTag = state.melded[i] ? '✓ Melded' : '30pt needed';
-      const youTag = online && i === viewerIdx ? ' (you)' : '';
-      return `
-        <div class="rummi-player${active ? ' active' : ''}${isWinner ? ' winner' : ''}">
-          <span class="room-dot room-dot-words-${i + 1}" aria-hidden="true"></span>
-          <strong>${escapeHtml(seatDisplayName(i + 1))}${youTag}</strong>
-          <span class="rummi-player-count">${count} ${count === 1 ? 'tile' : 'tiles'}</span>
-          <span class="rummi-player-meld${state.melded[i] ? ' done' : ''}">${meldedTag}</span>
-        </div>`;
-    }).join('');
 
     const displayTable = isMyTurn ? draftTable : state.table;
     const tableSetsHtml = displayTable.map((set, idx) => {
@@ -401,15 +436,17 @@
       </button>` : '';
 
     const tableEmptyHtml = displayTable.length === 0 && !isMyTurn
-      ? '<p class="rummi-table-empty">No sets on the table yet. First meld needs 30+ points.</p>'
+      ? '<p class="rummi-table-empty">Table is clear — open with 30+ points.</p>'
       : '';
 
     const meldPill = (isMyTurn && draftMeldPts !== null)
-      ? `<span class="rummi-meld-pill${draftMeldPts >= INITIAL_MELD_MIN ? ' met' : ''}">Initial meld: <strong>${draftMeldPts}</strong> / ${INITIAL_MELD_MIN} pts</span>`
+      ? `<span class="rummi-meld-pill${draftMeldPts >= INITIAL_MELD_MIN ? ' met' : ''}">Meld: <strong>${draftMeldPts}</strong>/${INITIAL_MELD_MIN}</span>`
       : '';
 
     const selectedOnTableFromRack = isMyTurn && selectedTileId !== null && rackTileIdsAtTurnStart.has(selectedTileId)
       && findTileLocation(selectedTileId)?.where === 'table';
+
+    const restartLabel = online && state.over ? 'Rematch' : 'Restart';
 
     let bottomSectionHtml = '';
     if (state.over) {
@@ -431,12 +468,22 @@
             <div class="rummi-score-tiles">${tilesMarkup}</div>
           </div>`;
       }).join('');
-      bottomSectionHtml = `<section class="rummi-scoreboard" aria-label="Final scores"><h3>Final Scores</h3>${rows}</section>`;
+      bottomSectionHtml = `
+        <section class="rummi-scoreboard" aria-label="Final scores">
+          <div class="rummi-score-top">
+            <h3>Final Scores</h3>
+            <button type="button" class="button button-primary rummi-mini-btn" data-rummi-act="restart">${restartLabel}</button>
+          </div>
+          ${rows}
+        </section>`;
     } else if (needsReveal) {
       bottomSectionHtml = `
         <section class="rummi-privacy" aria-label="Pass device">
-          <p>Pass the device to <strong>${escapeHtml(seatDisplayName(state.turn + 1))}</strong> so nobody peeks at their rack.</p>
-          <button type="button" class="button button-primary" data-rummi-act="reveal">Reveal ${escapeHtml(seatDisplayName(state.turn + 1))}’s rack</button>
+          <p>Pass the device to <strong>${escapeHtml(seatDisplayName(state.turn + 1))}</strong> so nobody peeks.</p>
+          <div class="rummi-privacy-actions">
+            <button type="button" class="button button-primary" data-rummi-act="reveal">Reveal ${escapeHtml(seatDisplayName(state.turn + 1))}’s rack</button>
+            <button type="button" class="button button-outline" data-rummi-act="restart">${restartLabel}</button>
+          </div>
         </section>`;
     } else {
       const rackTiles = isMyTurn ? draftRack : sortRack(state.racks[viewerIdx] || []);
@@ -448,55 +495,71 @@
         })).join('')
         : '<span class="rummi-cleared">All tiles placed! Click Commit turn to win!</span>';
 
-      const drawLabel = poolCount > 0 ? `Draw tile (${poolCount})` : 'Pass turn';
+      const drawLabel = poolCount > 0 ? `Draw (${poolCount})` : 'Pass';
+      const myCount = rackTiles.length;
+      const myActive = !state.over && state.turn === viewerIdx;
+      const myMelded = state.melded[viewerIdx];
+
       bottomSectionHtml = `
-        <section class="rummi-rack-panel" data-rummi-drop-rack="1" aria-label="Your rack">
-          <div class="rummi-rack-head">
-            <div class="rummi-rack-title">
-              <strong>${online ? 'Your rack' : `${escapeHtml(seatDisplayName(viewerIdx + 1))}’s rack`}</strong>
-              <span>(${rackTiles.length} ${rackTiles.length === 1 ? 'tile' : 'tiles'})</span>
+        <section class="rummi-wood-rack${myActive ? ' is-active' : ''}" data-rummi-drop-rack="1" aria-label="Your tile rack">
+          <div class="rummi-rack-shelf">
+            <div class="rummi-rack-tiles">${rackHtml}</div>
+          </div>
+          <div class="rummi-rack-rail">
+            <div class="rummi-me-plate">
+              <span class="room-dot room-dot-words-${viewerIdx + 1}" aria-hidden="true"></span>
+              <strong>${escapeHtml(seatDisplayName(viewerIdx + 1))}${online ? ' (you)' : ''}</strong>
+              <span class="rummi-me-count">${myCount} ${myCount === 1 ? 'tile' : 'tiles'}</span>
+              <span class="rummi-opp-meld${myMelded ? ' done' : ''}">${myMelded ? '✓ Melded' : '30pt needed'}</span>
               ${meldPill}
             </div>
             <div class="rummi-rack-tools">
               <button type="button" class="button button-outline rummi-mini-btn${sortMode === 'number' ? ' active' : ''}" data-rummi-act="sort-number">Sort 123</button>
               <button type="button" class="button button-outline rummi-mini-btn${sortMode === 'color' ? ' active' : ''}" data-rummi-act="sort-color">Sort Color</button>
-              ${selectedOnTableFromRack ? '<button type="button" class="button button-outline rummi-mini-btn" data-rummi-act="return-selected">↩ Return tile</button>' : ''}
+              ${selectedOnTableFromRack ? '<button type="button" class="button button-outline rummi-mini-btn" data-rummi-act="return-selected">↩ Return</button>' : ''}
             </div>
           </div>
-          <div class="rummi-rack-tiles">${rackHtml}</div>
-          <div class="rummi-actions">
-            <button type="button" class="button button-primary" data-rummi-act="commit" ${isMyTurn && turnCheck.ok ? '' : 'disabled'}>Commit turn</button>
-            <button type="button" class="button button-outline" data-rummi-act="draw" ${isMyTurn ? '' : 'disabled'}>${drawLabel}</button>
-            <button type="button" class="button button-outline" data-rummi-act="undo" ${isMyTurn && hasDraftChanges ? '' : 'disabled'}>Undo</button>
-            <button type="button" class="button button-outline" data-rummi-act="reset" ${isMyTurn && hasDraftChanges ? '' : 'disabled'}>Reset turn</button>
+          <div class="rummi-footer-bar">
+            <div class="rummi-actions">
+              <button type="button" class="button button-primary" data-rummi-act="commit" ${isMyTurn && turnCheck.ok ? '' : 'disabled'}>Commit turn</button>
+              <button type="button" class="button button-outline" data-rummi-act="draw" ${isMyTurn ? '' : 'disabled'}>${drawLabel}</button>
+              <button type="button" class="button button-outline" data-rummi-act="undo" ${isMyTurn && hasDraftChanges ? '' : 'disabled'}>Undo</button>
+              <button type="button" class="button button-outline" data-rummi-act="reset" ${isMyTurn && hasDraftChanges ? '' : 'disabled'}>Reset</button>
+            </div>
+            <div class="rummi-footer-right">
+              ${localOptions}
+              <button type="button" class="button button-outline rummi-restart-btn" data-rummi-act="restart">${restartLabel}</button>
+            </div>
           </div>
         </section>`;
     }
 
     area.innerHTML = `
-      <div class="rummi-wrap">
-        <div class="rummi-topbar">
-          <div class="rummi-players">${playerStrip}</div>
-          <div class="rummi-meta-right">
-            <span class="rummi-pool-pill" title="Remaining tiles in draw pool">Pool: <strong>${poolCount}</strong></span>
-            ${localOptions}
-          </div>
+      <div class="rummi-arena rummi-p${state.playerCount}">
+        ${topSeatsHtml}
+        <div class="rummi-mid-row">
+          ${leftSeatHtml}
+          <section class="rummi-table" aria-label="Shared table">
+            <div class="rummi-table-hud">
+              <span class="rummi-turn-pill${isMyTurn ? ' mine' : ''}">${escapeHtml(turnBanner)}</span>
+              <span class="rummi-log-pill">${escapeHtml(formatLastAction(state, seatDisplayName))}</span>
+              <span class="rummi-pool-pill" title="Remaining tiles in draw pool">Pool <strong>${poolCount}</strong></span>
+            </div>
+            <div class="rummi-table-grid">
+              ${tableSetsHtml}
+              ${newSetZone}
+            </div>
+            ${tableEmptyHtml}
+          </section>
+          ${rightSeatHtml}
         </div>
-        <p class="rummi-log">${escapeHtml(formatLastAction(state, seatDisplayName))}</p>
-        <section class="rummi-table" aria-label="Shared table">
-          <div class="rummi-table-grid">
-            ${tableSetsHtml}
-            ${newSetZone}
-          </div>
-          ${tableEmptyHtml}
-        </section>
         ${bottomSectionHtml}
       </div>`;
   }
 
   function handleClick(button, ctx) {
     latestCtx = ctx;
-    const { state, online, notice, sendOnline, rerender } = ctx;
+    const { state, online, notice, sendOnline, rerender, restartGame } = ctx;
     const viewerIdx = getViewerIndex(state, online);
     const turnKey = `${state.turnNumber}:${state.turn}`;
     const needsReveal = !online && !state.over && revealedTurnKey !== turnKey;
@@ -510,6 +573,7 @@
       notice.textContent = '';
       if (selectedTileId === tileId) {
         selectedTileId = null;
+        playSfx('tileClick');
       } else {
         selectedTileId = tileId;
         playSfx('tileClick');
@@ -522,9 +586,15 @@
     if (!act) return;
     notice.textContent = '';
 
+    if (act === 'restart') {
+      playSfx('tileSwish');
+      restartGame?.();
+      return;
+    }
+
     if (act === 'reveal') {
       revealedTurnKey = turnKey;
-      playSfx('uiTap');
+      playSfx('tileSwish');
       rerender();
       return;
     }
@@ -532,7 +602,7 @@
     if (act === 'sort-number' || act === 'sort-color') {
       sortMode = act === 'sort-number' ? 'number' : 'color';
       draftRack = sortRack(draftRack);
-      playSfx('uiTap');
+      playSfx('rackSort');
       rerender();
       return;
     }
@@ -567,7 +637,7 @@
         draftTable = prev.table;
         draftRack = prev.rack;
         selectedTileId = null;
-        playSfx('tileClick');
+        playSfx('tileSwish');
         rerender();
       }
       return;
@@ -578,7 +648,7 @@
       draftRack = sortRack(state.racks[viewerIdx] || []);
       undoStack = [];
       selectedTileId = null;
-      playSfx('tileClick');
+      playSfx('tileSwish');
       rerender();
       return;
     }
@@ -611,14 +681,14 @@
       const wasFirstMeld = !state.melded[viewerIdx];
       if (online) {
         sendOnline({ type: 'move', kind: 'commit', sets });
-        playSfx(wasFirstMeld ? 'meldSuccess' : 'tilePlace');
+        playSfx(wasFirstMeld ? 'meldSuccess' : 'turnCommit');
       } else {
         const err = commitTurn(state, viewerIdx, sets);
         if (err) {
           notice.textContent = err;
           playSfx('invalid');
         } else {
-          playSfx(state.over ? 'win' : (wasFirstMeld ? 'meldSuccess' : 'tilePlace'));
+          playSfx(state.over ? 'win' : (wasFirstMeld ? 'meldSuccess' : 'turnCommit'));
           rerender();
         }
       }

@@ -169,6 +169,7 @@
 
   function render() {
     dialog.classList.toggle('dialog-wide', game === 4 || game === 5);
+    dialog.classList.toggle('rummi-immersive', game === 5);
     renderRoomBanner();
     [renderChess, renderCheckers, renderFour, renderWords, renderTycoon, renderRummikub][game]();
   }
@@ -397,6 +398,17 @@
     (area.querySelector('#word-input') || restart).focus();
   }
 
+  function triggerRestart() {
+    if (online) {
+      sendOnline({ type: 'restart' });
+      return;
+    }
+    if (game === 3) players = Number(area.querySelector('#word-players')?.value || players);
+    if (game === 4) players = Number(area.querySelector('#tycoon-players')?.value || players);
+    if (game === 5) players = Number(area.querySelector('#rummi-players')?.value || players);
+    start();
+  }
+
   function tycoonCtx() {
     return {
       state,
@@ -409,6 +421,7 @@
       seatDisplayName,
       sendOnline,
       rerender: render,
+      restartGame: triggerRestart,
       setPlayers: (n) => { players = n; },
     };
   }
@@ -616,16 +629,7 @@
     }
   });
 
-  restart.addEventListener('click', () => {
-    if (online) {
-      sendOnline({ type: 'restart' });
-      return;
-    }
-    if (game === 3) players = Number(area.querySelector('#word-players')?.value || players);
-    if (game === 4) players = Number(area.querySelector('#tycoon-players')?.value || players);
-    if (game === 5) players = Number(area.querySelector('#rummi-players')?.value || players);
-    start();
-  });
+  restart.addEventListener('click', triggerRestart);
 
   area.addEventListener('click', (event) => {
     const button = event.target.closest('button');

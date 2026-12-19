@@ -346,29 +346,66 @@
     },
 
     tileClick(c) {
-      noise(c, { start: 0, duration: 0.022, gain: 0.16, freq: 2400, q: 2.2 });
-      tone(c, { freq: 720, endFreq: 860, type: 'triangle', duration: 0.04, gain: 0.14 });
+      noise(c, { start: 0, duration: 0.025, gain: 0.16, freq: 1800, endFreq: 3200, q: 2.0 });
+      tone(c, { freq: 880, endFreq: 1040, type: 'triangle', duration: 0.038, gain: 0.14 });
     },
 
     tilePlace(c) {
-      noise(c, { start: 0, duration: 0.03, gain: 0.22, freq: 1700, q: 1.8 });
-      tone(c, { freq: 520, endFreq: 380, type: 'triangle', duration: 0.055, gain: 0.20 });
+      // Soft swish into a crisp Bakelite + felt clack
+      noise(c, { start: 0, duration: 0.065, gain: 0.17, freq: 850, endFreq: 2500, q: 1.4 });
+      noise(c, { start: 0.045, duration: 0.028, gain: 0.28, freq: 2100, endFreq: 1200, q: 2.4 });
+      tone(c, { freq: 340, endFreq: 165, type: 'triangle', start: 0.045, duration: 0.06, gain: 0.22 });
+    },
+
+    tileRack(c) {
+      // Warm woody knock when returning a tile to the wooden rack
+      noise(c, { start: 0, duration: 0.055, gain: 0.15, freq: 1900, endFreq: 900, q: 1.5 });
+      tone(c, { freq: 280, endFreq: 140, type: 'triangle', start: 0.035, duration: 0.07, gain: 0.24 });
+      noise(c, { start: 0.035, duration: 0.022, gain: 0.20, freq: 1500, q: 2.6 });
+    },
+
+    tileSwish(c) {
+      // Silky sweep for undo / reset / sliding tiles
+      noise(c, { start: 0, duration: 0.11, gain: 0.22, freq: 2600, endFreq: 750, q: 1.3 });
+      tone(c, { freq: 500, endFreq: 320, type: 'sine', start: 0.02, duration: 0.08, gain: 0.10 });
+    },
+
+    rackSort(c) {
+      // Rapid 4-tile cascading clack + swish across the wooden rack
+      noise(c, { start: 0, duration: 0.16, gain: 0.18, freq: 900, endFreq: 2900, q: 1.3 });
+      const hits = [0.02, 0.06, 0.10, 0.14];
+      hits.forEach((t, i) => {
+        noise(c, { start: t, duration: 0.02, gain: 0.18, freq: 1700 + i * 240, q: 2.4 });
+        tone(c, { freq: 380 + i * 65, endFreq: 260 + i * 50, type: 'triangle', start: t, duration: 0.04, gain: 0.13 });
+      });
     },
 
     tileDraw(c) {
-      noise(c, { start: 0, duration: 0.04, gain: 0.18, freq: 1500, q: 1.5 });
+      // Draw from pool: silky swish + woody clack onto rack + subtle lift note
+      noise(c, { start: 0, duration: 0.095, gain: 0.21, freq: 700, endFreq: 2300, q: 1.2 });
+      noise(c, { start: 0.085, duration: 0.025, gain: 0.24, freq: 1850, q: 2.2 });
+      tone(c, { freq: 290, endFreq: 160, type: 'triangle', start: 0.085, duration: 0.065, gain: 0.20 });
       playNotes(c, [
-        { f: 420, t: 0.01, d: 0.06, g: 0.16 },
-        { f: 560, t: 0.06, d: 0.08, g: 0.18 },
+        { f: 440, t: 0.09, d: 0.06, g: 0.14 },
+        { f: 587.33, t: 0.14, d: 0.09, g: 0.16 },
       ], { type: 'sine' });
     },
 
-    meldSuccess(c) {
+    turnCommit(c) {
+      noise(c, { start: 0, duration: 0.07, gain: 0.18, freq: 1100, endFreq: 2600, q: 1.5 });
       playNotes(c, [
-        { f: 523.25, t: 0.00, d: 0.08, g: 0.22 },
-        { f: 659.25, t: 0.07, d: 0.08, g: 0.24 },
-        { f: 783.99, t: 0.14, d: 0.10, g: 0.26 },
-        { f: 1046.5, t: 0.22, d: 0.18, g: 0.28, type: 'sine' },
+        { f: 493.88, t: 0.03, d: 0.07, g: 0.18 },
+        { f: 659.25, t: 0.09, d: 0.12, g: 0.22 },
+      ], { type: 'triangle' });
+    },
+
+    meldSuccess(c) {
+      noise(c, { start: 0, duration: 0.09, gain: 0.20, freq: 950, endFreq: 2800, q: 1.3 });
+      playNotes(c, [
+        { f: 523.25, t: 0.02, d: 0.09, g: 0.22 },
+        { f: 659.25, t: 0.09, d: 0.09, g: 0.24 },
+        { f: 783.99, t: 0.16, d: 0.11, g: 0.26 },
+        { f: 1046.5, t: 0.24, d: 0.22, g: 0.28, type: 'sine' },
       ], { type: 'triangle' });
     },
 
