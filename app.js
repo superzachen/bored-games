@@ -227,3 +227,9 @@ roomForm.addEventListener('submit', async (event) => {
     submitButton.disabled = false;
   }
 });
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Offline play unavailable', error));
+  });
+}

@@ -75,6 +75,21 @@ test('HTTP server serves static app files, health endpoint, and blocks server so
     assert.equal(home.status, 200);
     assert.match(await home.text(), /Bored Games/);
 
+    const manifest = await fetch(app.baseUrl + '/manifest.webmanifest');
+    assert.match(manifest.headers.get('content-type'), /manifest\+json/);
+    const { icons, display } = await manifest.json();
+    assert.equal(display, 'standalone');
+    for (const icon of [...icons, { src: '/icons/apple-touch-icon.png', sizes: '180x180' }]) {
+      const file = await fetch(app.baseUrl + icon.src);
+      assert.ok(file.ok);
+      if (icon.sizes !== 'any') {
+        const png = Buffer.from(await file.arrayBuffer());
+        assert.equal(png.readUInt32BE(16) + 'x' + png.readUInt32BE(20), icon.sizes);
+      }
+    }
+    const worker = await fetch(app.baseUrl + '/sw.js');
+    assert.match(worker.headers.get('content-type'), /javascript/);
+
     const health = await fetch(`${app.baseUrl}/health`);
     assert.equal(health.status, 200);
     assert.deepEqual(await health.json(), { ok: true, rooms: 0 });

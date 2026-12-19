@@ -38,6 +38,11 @@ const STATIC_FILES = new Map([
   ['/rummikub-ui.js', { file: 'rummikub-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/game-ui.js', { file: 'game-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],
+  ['/manifest.webmanifest', { file: 'manifest.webmanifest', type: 'application/manifest+json; charset=utf-8' }],
+  ['/sw.js', { file: 'sw.js', type: 'application/javascript; charset=utf-8' }],
+  ['/icons/icon-192.png', { file: 'icons/icon-192.png', type: 'image/png' }],
+  ['/icons/icon-512.png', { file: 'icons/icon-512.png', type: 'image/png' }],
+  ['/icons/apple-touch-icon.png', { file: 'icons/apple-touch-icon.png', type: 'image/png' }],
   ['/vendor/chess.js', { file: 'vendor/chess.js', type: 'application/javascript; charset=utf-8' }],
   ['/vendor/word-tiles-words.js', { file: 'vendor/word-tiles-words.js', type: 'application/javascript; charset=utf-8' }],
 ]);
