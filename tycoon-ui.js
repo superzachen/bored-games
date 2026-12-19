@@ -197,7 +197,7 @@
       sfx('bailOut');
       return;
     }
-    if (prev.phase === 'manage' && state.phase === 'roll' && prev.turn !== state.turn) {
+    if ((prev.phase === 'manage' || prev.phase === 'buy') && state.phase === 'roll' && prev.turn !== state.turn) {
       sfx('turnEnd');
     }
   }
@@ -365,7 +365,7 @@
   }
 
   function renderLobby({ online, area, status, restart, players }) {
-    restart.textContent = 'Restart';
+    if (restart) restart.textContent = 'Restart';
     if (online) {
       const { seat, room } = online;
       const joinedPlayers = room.players.filter(Boolean);
@@ -395,7 +395,7 @@
   }
 
   function renderTokenSelect({ state, online, area, status, restart, seatDisplayName }) {
-    restart.textContent = 'Restart';
+    if (restart) restart.textContent = 'Restart';
     const remainingMs = Math.max(0, (state.tokenDeadline || Date.now()) - Date.now());
     const secs = Math.ceil(remainingMs / 1000);
     const activePicker = online ? online.seat - 1 : Math.min(localPicker, state.players.length - 1);
@@ -446,7 +446,7 @@
     const canPlay = online ? Boolean(online.room.ready && !isOver && state.turn === myIndex && !isAnimating) : Boolean(!isOver && !isAnimating);
 
     if (online) {
-      restart.textContent = isOver ? 'Rematch' : 'Restart';
+      if (restart) restart.textContent = isOver ? 'Rematch' : 'Restart';
       if (isOver) {
         status.textContent = state.winner === myIndex ? '🏆 You win City Tycoon!' : `${seatDisplayName(state.winner + 1)} wins City Tycoon!`;
       } else if (state.turn === myIndex) {
@@ -459,7 +459,7 @@
         status.textContent = `Waiting for ${seatDisplayName(state.turn + 1)}…`;
       }
     } else {
-      restart.textContent = 'Restart';
+      if (restart) restart.textContent = 'Restart';
       status.textContent = isOver
         ? `🏆 ${seatDisplayName(state.winner + 1)} wins City Tycoon!`
         : `${seatDisplayName(state.turn + 1)}’s turn · ${state.phase === 'buy' ? 'Buy or skip' : state.phase === 'manage' ? 'Manage or end turn' : 'Roll dice'}`;

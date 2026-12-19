@@ -321,7 +321,10 @@
     },
 
     turnEnd(c) {
-      tone(c, { freq: 440, endFreq: 560, type: 'sine', duration: 0.065, gain: 0.14 });
+      playNotes(c, [
+        { f: 493.88, t: 0.00, d: 0.07, g: 0.18 },
+        { f: 659.25, t: 0.06, d: 0.11, g: 0.20 },
+      ], { type: 'sine' });
     },
 
     bankrupt(c) {
@@ -428,6 +431,12 @@
     } catch {
       /* ignore audio errors */
     }
+  }
+
+  if (typeof window !== 'undefined') {
+    const autoUnlock = () => { unlock(); };
+    window.addEventListener('pointerdown', autoUnlock, { once: true, passive: true });
+    window.addEventListener('keydown', autoUnlock, { once: true, passive: true });
   }
 
   globalThis.GameSfx = { play, unlock, isMuted, setMuted, toggleMute };

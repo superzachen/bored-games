@@ -75,7 +75,7 @@
     session.ws.close();
     banner.hidden = true;
     banner.innerHTML = '';
-    restart.textContent = 'Restart';
+    if (restart) restart.textContent = 'Restart';
     if (clearUrl) setRoomParam(null);
   }
 
@@ -190,7 +190,7 @@
       const myColor = seat === 1 ? 'w' : 'b';
       const opponent = room.players[seat === 1 ? 1 : 0];
       canPlay = Boolean(room.ready && !result && state.turn() === myColor);
-      restart.textContent = result ? 'Rematch' : 'Restart';
+      if (restart) restart.textContent = result ? 'Rematch' : 'Restart';
       if (!room.ready) {
         status.textContent = `Waiting for a second player… Share code ${room.code} or copy the invite link.`;
       } else if (result) {
@@ -207,7 +207,7 @@
         status.textContent = `Waiting for ${opponent?.name || side} (${side})…${state.isCheck() ? ' · Check!' : ''}`;
       }
     } else {
-      restart.textContent = 'Restart';
+      if (restart) restart.textContent = 'Restart';
       status.textContent = result || (promotion ? `${side}: choose a promotion piece.` : `${side} to move${state.isCheck() ? ' · Check!' : ''}`);
     }
 
@@ -265,7 +265,7 @@
     if (online) {
       const { seat, room } = online;
       const opponent = room.players[seat === 1 ? 1 : 0];
-      restart.textContent = isOver ? 'Rematch' : 'Restart';
+      if (restart) restart.textContent = isOver ? 'Rematch' : 'Restart';
       if (!room.ready) {
         status.textContent = `Waiting for a second player… Share code ${room.code} or copy the invite link.`;
       } else if (state.winner) {
@@ -282,7 +282,7 @@
         status.textContent = `Waiting for ${opponent?.name || side} (${side})…`;
       }
     } else {
-      restart.textContent = 'Restart';
+      if (restart) restart.textContent = 'Restart';
       status.textContent = state.winner ? `${checkerSide(state.winner)} wins.` : state.draw ? 'Draw after 80 moves without a capture or a man moving.'
         : state.forced !== null ? `${side} must continue the jump.` : `${side} to move${mustCapture ? ' · Capture required' : ''}`;
     }
@@ -321,7 +321,7 @@
       const { seat, room } = online;
       const opponent = room.players[seat === 1 ? 1 : 0];
       canPlay = Boolean(room.ready && !state.winner && !state.draw && state.turn === seat);
-      restart.textContent = state.winner || state.draw ? 'Rematch' : 'Restart';
+      if (restart) restart.textContent = state.winner || state.draw ? 'Rematch' : 'Restart';
       if (!room.ready) {
         status.textContent = `Waiting for a second player… Share code ${room.code} or copy the invite link.`;
       } else if (state.winner) {
@@ -336,7 +336,7 @@
         status.textContent = `Waiting for ${opponent?.name || discSide(state.turn)} (${discSide(state.turn)})…`;
       }
     } else {
-      restart.textContent = 'Restart';
+      if (restart) restart.textContent = 'Restart';
       status.textContent = state.winner ? `${discSide(state.winner)} wins!` : state.draw ? 'Draw — the board is full.' : `${discSide(state.turn)} to move`;
     }
 
@@ -363,7 +363,7 @@
       const missing = room.players.filter((p) => !p).length;
       const activePlayer = room.players[state.turn];
       canPlay = Boolean(room.ready && !state.over && state.turn + 1 === seat);
-      restart.textContent = state.over ? 'Rematch' : 'Restart';
+      if (restart) restart.textContent = state.over ? 'Rematch' : 'Restart';
       if (!room.ready) {
         status.textContent = `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'}… Share code ${room.code} or copy the invite link.`;
       } else if (state.over) {
@@ -374,7 +374,7 @@
         status.textContent = `Round ${state.round + 1} of ${state.racks.length} · Waiting for ${activePlayer?.name || `Player ${state.turn + 1}`}…`;
       }
     } else {
-      restart.textContent = 'Restart';
+      if (restart) restart.textContent = 'Restart';
       status.textContent = state.over ? (winners.length === 1 ? `${winners[0]} wins with ${high} points!` : `Tie at ${high} points: ${winners.join(', ')}.`) : `Round ${state.round + 1} of ${state.racks.length} · Player ${state.turn + 1}’s turn`;
     }
 
@@ -395,7 +395,7 @@
     const error = playWord(state, word, dictionary);
     notice.textContent = error || '';
     if (!error) render();
-    (area.querySelector('#word-input') || restart).focus();
+    (area.querySelector('#word-input') || restart)?.focus();
   }
 
   function triggerRestart() {
@@ -574,6 +574,7 @@
     const isNowActive = Boolean(document.fullscreenElement) || dialog.classList.contains('is-fullscreen');
     fullscreenBtn.textContent = isNowActive ? '✕ Exit fullscreen' : '⛶ Fullscreen';
     fullscreenBtn.setAttribute('aria-pressed', String(isNowActive));
+    document.documentElement.classList.toggle('bg-fs-lock', isNowActive);
   }
 
   fullscreenBtn?.addEventListener('click', async () => {
@@ -629,7 +630,7 @@
     }
   });
 
-  restart.addEventListener('click', triggerRestart);
+  restart?.addEventListener('click', triggerRestart);
 
   area.addEventListener('click', (event) => {
     const button = event.target.closest('button');
@@ -647,7 +648,7 @@
       promotion = null;
       selected = null;
       render();
-      (area.querySelector(`[data-cell="${to}"]:not(:disabled)`) || restart).focus();
+      (area.querySelector(`[data-cell="${to}"]:not(:disabled)`) || restart)?.focus();
     } else if (button.dataset.cell !== undefined) {
       const { cell } = button.dataset;
       if (online && game === 2) {
@@ -658,7 +659,7 @@
       if (game === 1) checkersClick(cell);
       if (game === 2) dropFour(state, Number(cell));
       render();
-      (area.querySelector('[data-promote]') || area.querySelector(`[data-cell="${cell}"]:not(:disabled)`) || area.querySelector('[data-cell]:not(:disabled)') || restart).focus();
+      (area.querySelector('[data-promote]') || area.querySelector(`[data-cell="${cell}"]:not(:disabled)`) || area.querySelector('[data-cell]:not(:disabled)') || restart)?.focus();
     } else if (button.dataset.letter) {
       const input = area.querySelector('#word-input');
       if (input && !input.disabled && input.value.length < input.maxLength) input.value += button.dataset.letter;
@@ -692,17 +693,30 @@
   if (isAvailable()) {
     const roomParam = new URLSearchParams(location.search).get('room');
     if (roomParam && /^[A-Za-z0-9]{6}$/.test(roomParam.trim())) {
-      joinRoom({ code: roomParam.trim().toUpperCase() }).catch((error) => {
-        setRoomParam(null);
+      const code = roomParam.trim().toUpperCase();
+      const openJoinPrompt = (feedbackMessage = '') => {
         const roomDialog = document.querySelector('#room-dialog');
         const joinTrigger = document.querySelector('[data-room="join"]');
         if (joinTrigger && roomDialog) {
           joinTrigger.click();
           const codeInput = document.querySelector('#room-code');
-          if (codeInput) codeInput.value = roomParam.trim().toUpperCase();
-          document.querySelector('#room-feedback').textContent = error.message || 'Could not join that room.';
+          const nameInput = document.querySelector('#player-name');
+          const desc = document.querySelector('#room-description');
+          if (codeInput) codeInput.value = code;
+          if (desc) desc.textContent = `You’re invited to room ${code}. Enter your name to join the table.`;
+          if (feedbackMessage) document.querySelector('#room-feedback').textContent = feedbackMessage;
+          nameInput?.focus();
         }
-      });
+      };
+
+      if (storageGet(`bored-games:room:${code}`)) {
+        joinRoom({ code }).catch((error) => {
+          setRoomParam(null);
+          openJoinPrompt(error.message || 'Could not reconnect to that room.');
+        });
+      } else {
+        openJoinPrompt();
+      }
     }
   }
 })();

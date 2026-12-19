@@ -475,7 +475,7 @@
       }
       state.racks[playerIdx].push(drawn);
       state.consecutivePasses = 0;
-      state.lastAction = { type: 'draw', player: playerIdx };
+      state.lastAction = { type: 'draw', player: playerIdx, tile: drawn };
     } else {
       state.consecutivePasses += 1;
       state.lastAction = { type: 'pass', player: playerIdx };
@@ -491,6 +491,11 @@
   }
 
   function sanitizeRummikubState(state, viewerIdx) {
+    const lastAction = state.lastAction
+      ? (state.lastAction.type === 'draw' && !state.over && state.lastAction.player !== viewerIdx
+        ? { type: 'draw', player: state.lastAction.player }
+        : state.lastAction)
+      : null;
     return {
       playerCount: state.playerCount,
       poolCount: state.pool.length,
@@ -505,7 +510,7 @@
       winner: state.winner,
       winners: state.winners,
       scores: state.scores,
-      lastAction: state.lastAction,
+      lastAction,
     };
   }
 
