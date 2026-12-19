@@ -336,14 +336,14 @@ dialog p{color:var(--muted);font-size:14px}
 .rummi-log-pill{color:#a8bfa9;font-size:12px;margin-right:auto}
 .rummi-pool-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;background:#0e1911c4;border:1px solid #466146;font-size:12px;color:#b8ccb7}
 .rummi-pool-pill strong{color:var(--lime)}
-.rummi-table-grid{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:14px}
+.rummi-table-grid{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:18px 22px;padding:8px 6px}
 .rummi-table-empty{margin:22px 0;text-align:center;color:#9eb8a0;font-size:13.5px}
-.rummi-set{display:inline-grid;gap:6px;max-width:100%;padding:9px 11px 8px;border-radius:12px;background:#0c170fa8;border:1.5px solid #476849;box-shadow:0 4px 14px #0004;transition:border-color .15s,box-shadow .15s}
-.rummi-set.is-valid{border-color:#5d8c4d}
-.rummi-set.is-invalid{border-color:#df6555;background:#2f1715c9}
-.rummi-set.is-locked{opacity:.84}
-.rummi-set.drop-hover{border-color:var(--lime);box-shadow:0 0 0 2px #cdf77d66}
-.rummi-set-tiles{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;max-width:100%;overflow-x:auto;padding:4px 2px 6px;-webkit-overflow-scrolling:touch}
+.rummi-set{display:inline-grid;gap:5px;max-width:100%;padding:4px 5px;border-radius:12px;background:transparent;border:1.5px solid transparent;transform:translate(var(--set-x,0px),var(--set-y,0px)) rotate(var(--set-tilt,0deg));transition:border-color .15s,box-shadow .15s,background .15s}
+.rummi-set.is-valid{border-color:transparent;background:transparent;box-shadow:none}
+.rummi-set.is-invalid{border-color:#df6555aa;background:#3a191688;padding:7px 9px}
+.rummi-set.is-locked{opacity:.9}
+.rummi-set.drop-hover{border-color:var(--lime);background:#233a1e66;box-shadow:0 0 0 2px #cdf77d55}
+.rummi-set-tiles{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;max-width:100%;overflow-x:auto;padding:6px 4px 10px;-webkit-overflow-scrolling:touch}
 .rummi-set-meta{display:flex;justify-content:center}
 .rummi-set-badge{font-size:10.5px;font-weight:750;padding:1px 8px;border-radius:99px}
 .rummi-set-badge.valid{background:#1d331a;color:#c3ef8f}
@@ -355,7 +355,7 @@ dialog p{color:var(--muted);font-size:14px}
 .rummi-new-set-plus{font-size:20px;line-height:1}
 
 /* Immersive 3D Bakelite Tiles with Subtle Organic Tilt & Drop Shadows */
-.rummi-tile{position:relative;display:inline-flex;flex:none;flex-direction:column;align-items:center;justify-content:center;width:44px;height:62px;padding:0;border:1.5px solid #d2c3a4;border-radius:9px;background:linear-gradient(165deg,#fffefb 0%,#f7efe0 55%,#eae0c8 100%);box-shadow:inset 0 1.5px 0 #ffffff,inset 0 -2px 4px #b8a37f55,0 4px 0 #b8a686,0 5px 0 #948264,0 9px 16px #00000080;font-weight:900;line-height:1;user-select:none;touch-action:manipulation;transform:rotate(var(--tilt,0deg));transition:transform .16s cubic-bezier(.22,1.25,.36,1),box-shadow .16s,border-color .16s}
+.rummi-tile{position:relative;display:inline-flex;flex:none;flex-direction:column;align-items:center;justify-content:center;width:44px;height:62px;padding:0;border:1.5px solid #d2c3a4;border-radius:9px;background:linear-gradient(165deg,#fffefb 0%,#f7efe0 55%,#eae0c8 100%);box-shadow:inset 0 1.5px 0 #ffffff,inset 0 -2px 4px #b8a37f55,0 4px 0 #b8a686,0 5px 0 #948264,0 9px 16px #00000080;font-weight:900;line-height:1;user-select:none;touch-action:manipulation;transform:translateY(var(--ty,0px)) rotate(var(--tilt,0deg));transition:transform .16s cubic-bezier(.22,1.25,.36,1),box-shadow .16s,border-color .16s}
 .rummi-tile::before{content:"";position:absolute;inset:3px;border-radius:6px;background:radial-gradient(ellipse at 50% 35%,#ffffff99 0%,transparent 70%);pointer-events:none}
 .rummi-tile.compact{width:34px;height:46px;border-radius:7px;box-shadow:inset 0 1px 0 #fff,0 3px 0 #b8a686,0 5px 10px #0006}
 .rummi-tile.compact .rummi-num{font-size:16px}

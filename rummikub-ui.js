@@ -34,7 +34,23 @@
 
   function tileTilt(id) {
     const hash = ((id * 2654435761) >>> 0) % 1000;
-    return (((hash / 1000) * 5.2) - 2.6).toFixed(2);
+    return (((hash / 1000) * 6.0) - 3.0).toFixed(2);
+  }
+
+  function tileOffsetY(id) {
+    const hash = (((id + 17) * 1597334677) >>> 0) % 1000;
+    return (((hash / 1000) * 5.0) - 2.5).toFixed(1);
+  }
+
+  function setJitterStyle(set, idx) {
+    const seed = (set[0]?.id ?? idx) + 101;
+    const h1 = ((seed * 2654435761) >>> 0) % 1000;
+    const h2 = ((seed * 2246822519) >>> 0) % 1000;
+    const h3 = ((seed * 3266489917) >>> 0) % 1000;
+    const tilt = (((h1 / 1000) * 4.8) - 2.4).toFixed(2);
+    const sx = (((h2 / 1000) * 8.0) - 4.0).toFixed(1);
+    const sy = (((h3 / 1000) * 10.0) - 4.0).toFixed(1);
+    return `--set-tilt:${tilt}deg;--set-x:${sx}px;--set-y:${sy}px`;
   }
 
   function resetUiState() {
@@ -202,7 +218,7 @@
       fromRack ? 'from-rack' : '',
       compact ? 'compact' : '',
     ].filter(Boolean).join(' ');
-    const tiltStyle = `--tilt:${tileTilt(tile.id)}deg`;
+    const tiltStyle = `--tilt:${tileTilt(tile.id)}deg;--ty:${tileOffsetY(tile.id)}px`;
 
     if (disabled) {
       return `<span class="${cls}" style="${tiltStyle}" aria-label="${escapeHtml(label)}">${content}</span>`;
@@ -414,18 +430,18 @@
 
       const canDropHere = isMyTurn && !lockedForPreMeld;
       const showInsertSlots = canDropHere && selectedTileId !== null;
-      const statusBadge = res.valid
-        ? `<span class="rummi-set-badge valid">${res.kind === 'run' ? 'Run' : 'Group'} · ${res.points}pt</span>`
-        : `<span class="rummi-set-badge invalid">${escapeHtml(res.reason)}</span>`;
+      const invalidMeta = res.valid
+        ? ''
+        : `<div class="rummi-set-meta"><span class="rummi-set-badge invalid">${escapeHtml(res.reason)}</span></div>`;
 
       return `
-        <div class="rummi-set${res.valid ? ' is-valid' : ' is-invalid'}${lockedForPreMeld ? ' is-locked' : ''}" ${canDropHere ? `data-rummi-drop-set="${idx}"` : ''}>
+        <div class="rummi-set${res.valid ? ' is-valid' : ' is-invalid'}${lockedForPreMeld ? ' is-locked' : ''}" style="${setJitterStyle(set, idx)}" ${canDropHere ? `data-rummi-drop-set="${idx}"` : ''}>
           <div class="rummi-set-tiles">
             ${showInsertSlots ? `<button type="button" class="rummi-slot-btn" data-rummi-act="place-set" data-set="${idx}" data-side="start" aria-label="Insert at start of set ${idx + 1}">+</button>` : ''}
             ${tilesHtml}
             ${showInsertSlots ? `<button type="button" class="rummi-slot-btn" data-rummi-act="place-set" data-set="${idx}" data-side="end" aria-label="Insert at end of set ${idx + 1}">+</button>` : ''}
           </div>
-          <div class="rummi-set-meta">${statusBadge}</div>
+          ${invalidMeta}
         </div>`;
     }).join('');
 
