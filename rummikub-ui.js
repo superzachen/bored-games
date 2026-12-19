@@ -397,7 +397,7 @@
     const newSetZone = isMyTurn ? `
       <button type="button" class="rummi-new-set${selectedTileId !== null ? ' ready' : ''}" data-rummi-act="new-set" data-rummi-drop-new="1">
         <span class="rummi-new-set-plus" aria-hidden="true">+</span>
-        <span>${selectedTileId !== null ? 'Place in new set' : 'New set (click tile or drag here)'}</span>
+        <span>${selectedTileId !== null ? 'Place in new set' : 'New set'}</span>
       </button>` : '';
 
     const tableEmptyHtml = displayTable.length === 0 && !isMyTurn
