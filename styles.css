@@ -362,7 +362,7 @@ dialog p{color:var(--muted);font-size:13.5px}
 .rummi-opp-meld{font-size:10.5px;color:#8e9ab2}
 .rummi-opp-meld.done{color:#8ab4ff;font-weight:750}
 .rummi-turn-dot{width:7px;height:7px;border-radius:50%;background:#8ab4ff;margin-left:auto;box-shadow:0 0 8px #8ab4ff;animation:waitPulse 1.5s infinite ease-in-out}
-.rummi-opp-rack{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;padding:5px 7px 6px;border-radius:7px;background:linear-gradient(180deg,#1a1009,#2a1b10);border-bottom:3px solid #6b4b31;box-shadow:inset 0 2px 5px #0009}
+.rummi-opp-rack{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;padding:5px 7px 6px;border-radius:7px;background:linear-gradient(180deg,#0c1018,#181f2e);border-bottom:3px solid #4d5b75;box-shadow:inset 0 2px 5px #0009}
 .rummi-opp-back{display:inline-block;width:14px;height:21px;border-radius:3px;background:linear-gradient(180deg,#e9dec6,#cfc0a0);border:1px solid #a89675;box-shadow:0 2px 0 #8d7b5d,0 3px 5px #0007;transform:rotate(var(--tilt,0deg))}
 .rummi-opp-empty{font-size:11px;color:#8ab4ff;font-weight:750}
 
@@ -412,38 +412,38 @@ button.rummi-tile:hover{transform:translateY(-5px) rotate(0deg) scale(1.04);box-
 .rummi-joker-face{position:relative;font-size:23px;line-height:1}
 .rummi-joker-tag{position:relative;font-size:7.5px;font-weight:900;letter-spacing:.09em;margin-top:3px;opacity:.78}
 
-/* Carved Wooden Player Rack */
-.rummi-wood-rack{display:grid;gap:0;border-radius:14px;overflow:hidden;border:1.5px solid #5f4027;background:linear-gradient(180deg,#5a3c24 0%,#3c2616 55%,#2b1a0e 100%);box-shadow:0 14px 32px #0009,inset 0 1px 0 #a1755077;transition:border-color .2s,box-shadow .2s}
-.rummi-wood-rack.is-active{border-color:#8ab4ff;box-shadow:0 0 22px #8ab4ff28,0 14px 32px #0009,inset 0 1px 0 #8ab4ff44}
-.rummi-wood-rack.drop-hover{border-color:#8ab4ff;box-shadow:0 0 0 2.5px #8ab4ff66,0 14px 32px #0009}
-.rummi-rack-shelf{position:relative;padding:12px 14px 15px;background:repeating-linear-gradient(90deg,transparent 0 42px,#0000000c 42px 44px),linear-gradient(180deg,#2a190d 0%,#3f2716 42%,#57371f 88%,#754d2d 94%,#3a2312 100%);box-shadow:inset 0 6px 14px #0008,inset 0 -7px 0 #6b4628,inset 0 -9px 10px #0007}
+/* Brushed Steel Player Rack */
+.rummi-wood-rack{display:grid;gap:0;border-radius:14px;overflow:hidden;border:1.5px solid #4b5870;background:linear-gradient(180deg,#2c3445 0%,#1a202e 55%,#121621 100%);box-shadow:0 16px 36px #000a,inset 0 1px 0 #ffffff2a;transition:border-color .2s,box-shadow .2s}
+.rummi-wood-rack.is-active{border-color:#93baff;box-shadow:0 0 24px #8ab4ff30,0 16px 36px #000a,inset 0 1px 0 #ffffff38}
+.rummi-wood-rack.drop-hover{border-color:#8ab4ff;box-shadow:0 0 0 2.5px #8ab4ff66,0 16px 36px #000a}
+.rummi-rack-shelf{position:relative;padding:12px 14px 15px;background:repeating-linear-gradient(90deg,transparent 0 44px,#ffffff05 44px 45px),linear-gradient(180deg,#121722 0%,#1e2536 42%,#2d374c 88%,#52617d 94%,#202736 100%);box-shadow:inset 0 6px 14px #0008,inset 0 -7px 0 #485670,inset 0 -9px 10px #0007}
 .rummi-rack-tiles{display:flex;flex-wrap:wrap;gap:7px 6px;min-height:68px;align-items:flex-end;justify-content:center}
-.rummi-rack-rail{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:linear-gradient(180deg,#4d331f,#352113);border-top:1px solid #7d583a88;border-bottom:1px solid #1e1209}
-.rummi-me-plate{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:#f5e9d4}
-.rummi-me-count{padding:2px 8px;border-radius:99px;background:#1e130b;color:#f4e6ce;font-size:11.5px;font-weight:750;border:1px solid #63442c}
-.rummi-meld-pill{padding:2px 9px;border-radius:99px;background:#362511;border:1px solid #8c6930;color:#ffd98e;font-size:11.5px}
-.rummi-meld-pill.met{background:#213819;border-color:#63944e;color:var(--lime)}
+.rummi-rack-rail{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:linear-gradient(180deg,#2a3345,#1b2230);border-top:1px solid #63739166;border-bottom:1px solid #0b0e15}
+.rummi-me-plate{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:#edf2fc}
+.rummi-me-count{padding:2px 8px;border-radius:99px;background:#0e121c;color:#e6edf8;font-size:11.5px;font-weight:750;border:1px solid #3c4861}
+.rummi-meld-pill{padding:2px 9px;border-radius:99px;background:#262014;border:1px solid #7d6230;color:#ffd98e;font-size:11.5px}
+.rummi-meld-pill.met{background:#182740;border-color:#537cc2;color:#a9c8ff}
 .rummi-rack-tools{display:flex;flex-wrap:wrap;gap:6px}
-.rummi-mini-btn{min-height:30px;padding:3px 10px;font-size:12px;background:#24160d;border-color:#694930;color:#f2e5ce}
-.rummi-mini-btn:hover{background:#382315;border-color:#9e7450}
-.rummi-mini-btn.active{border-color:var(--lime);background:#25351c;color:var(--lime)}
-.rummi-footer-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px 10px;background:#1e140d}
+.rummi-mini-btn{min-height:30px;padding:3px 10px;font-size:12px;background:#141a26;border-color:#3a4660;color:#e2e9f6}
+.rummi-mini-btn:hover{background:#1f283b;border-color:#64779e}
+.rummi-mini-btn.active{border-color:#8ab4ff;background:#1d2b47;color:#c2d9ff}
+.rummi-footer-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px 10px;background:#10141e}
 .rummi-actions{display:flex;flex-wrap:wrap;gap:7px}
 .rummi-actions .button{min-height:38px;padding:6px 14px}
 .rummi-actions .button:disabled{opacity:.4;cursor:not-allowed}
 .rummi-footer-right{display:flex;align-items:center;gap:8px;margin-left:auto}
-.rummi-players-pick{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#cbb79c}
-.rummi-players-pick select{border:1px solid #5c3f28;border-radius:7px;padding:4px 6px;background:#140d08;color:#f4e6ce;font-size:12px}
-.rummi-restart-btn{min-height:36px;padding:5px 12px;font-size:12.5px;background:#261a11;border-color:#5c402a;color:#e8d6bd}
-.rummi-restart-btn:hover{background:#3b2719;border-color:#986f4d}
+.rummi-players-pick{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#99a6bf}
+.rummi-players-pick select{border:1px solid #354059;border-radius:7px;padding:4px 6px;background:#0a0d14;color:#e6edf8;font-size:12px}
+.rummi-restart-btn{min-height:36px;padding:5px 12px;font-size:12.5px;background:#161c2a;border-color:#35415a;color:#dce5f5}
+.rummi-restart-btn:hover{background:#212a3e;border-color:#5a6d94}
 
-.rummi-privacy{display:grid;justify-items:center;gap:12px;padding:24px 16px;border-radius:13px;border:1.5px solid #5c4028;background:radial-gradient(ellipse at 50% 0%,#3a2617,#1e140d);text-align:center}
-.rummi-privacy p{margin:0;font-size:14.5px;color:#f4e8d3}
+.rummi-privacy{display:grid;justify-items:center;gap:12px;padding:24px 16px;border-radius:13px;border:1.5px solid #35415a;background:radial-gradient(ellipse at 50% 0%,#1d2538,#10141e);text-align:center}
+.rummi-privacy p{margin:0;font-size:14.5px;color:#edf2fc}
 .rummi-privacy-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.rummi-scoreboard{display:grid;gap:8px;padding:14px;border-radius:13px;border:1.5px solid #5c4028;background:#1a1510}
+.rummi-scoreboard{display:grid;gap:8px;padding:14px;border-radius:13px;border:1.5px solid #35415a;background:#111622}
 .rummi-score-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.rummi-scoreboard h3{margin:0;font-size:16px;color:var(--lime)}
-.rummi-score-row{display:grid;gap:6px;padding:9px 11px;border-radius:9px;background:#120f0b;border:1px solid #3c2f22}
+.rummi-scoreboard h3{margin:0;font-size:16px;color:#ffffff}
+.rummi-score-row{display:grid;gap:6px;padding:9px 11px;border-radius:9px;background:#0b0f18;border:1px solid #252f45}
 .rummi-score-row.winner{border-color:#ffd378;background:#292112}
 .rummi-score-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13.5px}
 .rummi-score-pts{color:var(--lime);font-weight:800}
