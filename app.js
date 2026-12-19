@@ -1,10 +1,58 @@
 const games = [
-  { name: 'Chess', categories: ['Strategy', 'Classics'], players: '2', time: '15–60 min', bg: '#303d2b', ink: '#d2f992', art: `<g transform="translate(110 63) rotate(-18)"><rect x="-47" y="-43" width="93" height="85" rx="8" fill="#1f2b20" stroke="currentColor" stroke-opacity=".45"/><path d="M-39-35h20v20h-20zm40 0h20v20H1zm-20 20H1V5h-20zm40 0h20V5H21zM-39 5h20v20h-20zM1 5h20v20H1zm-20 20H1v10h-20zm40 0h20v10H21z" fill="currentColor" opacity=".2"/></g><path d="M134 102h52l4-8-8-6c-1-16-4-43-27-48l-13-10 2 13-18 25 8 7 19-8-5 13-11 10z" fill="currentColor" stroke="#253521" stroke-width="3" stroke-linejoin="round"/><circle cx="149" cy="53" r="3" fill="#253521"/><path d="M139 90h43" stroke="#253521" stroke-width="3"/>` },
-  { name: 'Checkers', categories: ['Classics', 'Strategy'], players: '2', time: '10–25 min', bg: '#492d32', ink: '#ffab9b', art: `<g transform="translate(133 64) rotate(-14)"><rect x="-51" y="-37" width="102" height="74" rx="6" fill="#2e2125" stroke="currentColor" stroke-opacity=".65"/><path d="M-42-29h21v19h-21zm42 0h21v19H0zm-21 19H0V9h-21zm42 0h21V9H21zM-42 9h21v20h-21zM0 9h21v20H0z" fill="currentColor" opacity=".32"/></g><g stroke="#55272d" stroke-width="2"><ellipse cx="105" cy="72" rx="25" ry="14" fill="#bf605a"/><ellipse cx="105" cy="66" rx="25" ry="14" fill="currentColor"/><ellipse cx="105" cy="66" rx="16" ry="8" fill="none"/><ellipse cx="164" cy="87" rx="26" ry="14" fill="#bc5b56"/><ellipse cx="164" cy="80" rx="26" ry="14" fill="currentColor"/><ellipse cx="164" cy="80" rx="17" ry="8" fill="none"/></g>` },
-  { name: 'Four in a Row', categories: ['Strategy'], players: '2', time: '5–10 min', bg: '#293653', ink: '#9ebeff', art: `<g transform="translate(130 65) rotate(9)"><rect x="-53" y="-40" width="106" height="80" rx="9" fill="currentColor" stroke="#222f4b" stroke-width="3"/><g fill="#334876"><circle cx="-35" cy="-24" r="8"/><circle cx="-12" cy="-24" r="8"/><circle cx="12" cy="-24" r="8"/><circle cx="35" cy="-24" r="8"/><circle cx="-35" cy="0" r="8"/><circle cx="-12" cy="0" r="8"/><circle cx="12" cy="0" r="8"/><circle cx="35" cy="0" r="8"/><circle cx="-35" cy="24" r="8"/><circle cx="-12" cy="24" r="8"/><circle cx="12" cy="24" r="8"/><circle cx="35" cy="24" r="8"/></g><g fill="#fbd57e"><circle cx="-35" cy="24" r="6.5"/><circle cx="-12" cy="0" r="6.5"/><circle cx="12" cy="-24" r="6.5"/></g><g fill="#ffa396"><circle cx="12" cy="24" r="6.5"/><circle cx="35" cy="24" r="6.5"/><circle cx="12" cy="0" r="6.5"/></g></g>` },
-  { name: 'Word Tiles', categories: ['Party'], players: '2–4', time: '20–45 min', bg: '#413050', ink: '#ddbbfc', art: `<g stroke="#342840" stroke-width="2.5" font-family="system-ui,sans-serif" font-weight="850" font-size="26" text-anchor="middle"><g transform="translate(93 64) rotate(-18)"><rect x="-22" y="-22" width="44" height="50" rx="6" fill="#8063a7"/><rect x="-22" y="-22" width="44" height="44" rx="6" fill="currentColor"/><text y="9" fill="#392849" stroke="none">P</text></g><g transform="translate(135 52) rotate(8)"><rect x="-22" y="-22" width="44" height="50" rx="6" fill="#8063a7"/><rect x="-22" y="-22" width="44" height="44" rx="6" fill="currentColor"/><text y="9" fill="#392849" stroke="none">L</text></g><g transform="translate(172 77) rotate(19)"><rect x="-22" y="-22" width="44" height="50" rx="6" fill="#8063a7"/><rect x="-22" y="-22" width="44" height="44" rx="6" fill="currentColor"/><text y="9" fill="#392849" stroke="none">A</text></g></g>` },
-  { name: 'City Tycoon', categories: ['Strategy', 'Party', 'Classics'], players: '2–4', time: '15–30 min', bg: '#223b37', ink: '#8ef0c4', art: `<g transform="translate(112 66) rotate(-12)" stroke="#162825" stroke-width="2.5"><rect x="-34" y="-42" width="68" height="84" rx="7" fill="#f1f7ed"/><rect x="-28" y="-36" width="56" height="18" rx="3" fill="currentColor"/><path d="M-24-4h48M-24 10h34M-24 24h42" stroke="#2d4741" stroke-width="3" stroke-linecap="round"/></g><g transform="translate(168 74) rotate(10)" stroke="#162825" stroke-width="2.5" stroke-linejoin="round"><path d="M-24 4 0-18 24 4v26h-48z" fill="#ffd378"/><rect x="-7" y="12" width="14" height="18" fill="#2d4741"/></g>` },
-  { name: 'Rummikub', categories: ['Strategy', 'Classics', 'Party'], players: '2–4', time: '20–40 min', bg: '#3e2e23', ink: '#ffd98e', art: `<g stroke="#291d15" stroke-width="2.5" font-family="system-ui,sans-serif" font-weight="900" font-size="25" text-anchor="middle"><g transform="translate(76 68) rotate(-14)"><rect x="-21" y="-30" width="42" height="60" rx="7" fill="#d7cbb6"/><rect x="-21" y="-30" width="42" height="54" rx="7" fill="#f8f3e8"/><text y="4" fill="#d93829" stroke="none">10</text><circle cy="15" r="2.5" fill="#d93829" stroke="none"/></g><g transform="translate(128 58) rotate(2)"><rect x="-21" y="-30" width="42" height="60" rx="7" fill="#d7cbb6"/><rect x="-21" y="-30" width="42" height="54" rx="7" fill="#f8f3e8"/><text y="4" fill="#1d68c4" stroke="none">11</text><circle cy="15" r="2.5" fill="#1d68c4" stroke="none"/></g><g transform="translate(180 71) rotate(14)"><rect x="-21" y="-30" width="42" height="60" rx="7" fill="#d7cbb6"/><rect x="-21" y="-30" width="42" height="54" rx="7" fill="#f8f3e8"/><text y="4" fill="#d4820a" stroke="none">12</text><circle cy="15" r="2.5" fill="#d4820a" stroke="none"/></g></g>` },
+  {
+    name: 'Chess',
+    tagline: 'Full ruleset with castling, en passant & promotion.',
+    categories: ['Strategy', 'Classics'],
+    players: '2',
+    time: '15–60m',
+    accent: '#94a3b8',
+    emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 42h28M13 38h22l-2-6c-1-7-3-16-11-18l-4-4 1 6-6 9 4 3 6-3-2 6-6 4z"/><circle cx="20" cy="18" r="1.4" fill="currentColor" stroke="none"/></g>`,
+  },
+  {
+    name: 'Checkers',
+    tagline: 'Mandatory captures, multi-jumps & crowned kings.',
+    categories: ['Classics', 'Strategy'],
+    players: '2',
+    time: '10–25m',
+    accent: '#f87171',
+    emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="20" cy="28" rx="11" ry="6.5"/><ellipse cx="20" cy="24" rx="11" ry="6.5" fill="#10131c"/><ellipse cx="20" cy="24" rx="6.5" ry="3.5"/><ellipse cx="30" cy="34" rx="10" ry="6" fill="#10131c"/><ellipse cx="30" cy="30" rx="10" ry="6" fill="#10131c"/></g>`,
+  },
+  {
+    name: 'Four in a Row',
+    tagline: 'Drop discs and line up four in any direction.',
+    categories: ['Strategy'],
+    players: '2',
+    time: '5–10m',
+    accent: '#60a5fa',
+    emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="10" width="34" height="28" rx="4"/><circle cx="15" cy="19" r="3"/><circle cx="24" cy="19" r="3"/><circle cx="33" cy="19" r="3" fill="currentColor"/><circle cx="15" cy="29" r="3" fill="currentColor"/><circle cx="24" cy="29" r="3" fill="currentColor"/><circle cx="33" cy="29" r="3"/></g>`,
+  },
+  {
+    name: 'Word Tiles',
+    tagline: 'Build words from a shared rack over four rounds.',
+    categories: ['Party'],
+    players: '2–4',
+    time: '20–45m',
+    accent: '#c084fc',
+    emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6" font-family="system-ui,sans-serif" font-weight="800" font-size="13" text-anchor="middle"><rect x="7" y="13" width="18" height="22" rx="3.5"/><text x="16" y="29" fill="currentColor" stroke="none">W</text><rect x="23" y="17" width="18" height="22" rx="3.5" fill="#10131c"/><text x="32" y="33" fill="currentColor" stroke="none">T</text></g>`,
+  },
+  {
+    name: 'City Tycoon',
+    tagline: 'Roll dice, build color monopolies & trade properties.',
+    categories: ['Strategy', 'Party', 'Classics'],
+    players: '2–4',
+    time: '15–30m',
+    accent: '#34d399',
+    emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M9 36V20l10-9 10 9v16z"/><rect x="16" y="26" width="6" height="10"/><rect x="29" y="16" width="12" height="20" rx="2" fill="#10131c"/><path d="M33 21h4M33 26h4M33 31h4"/></g>`,
+  },
+  {
+    name: 'Rummikub',
+    tagline: '106 tiles, 30-pt meld, runs, groups & wooden rack.',
+    categories: ['Strategy', 'Classics', 'Party'],
+    players: '2–4',
+    time: '20–40m',
+    accent: '#fbbf24',
+    emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6" font-family="system-ui,sans-serif" font-weight="800" font-size="12" text-anchor="middle"><rect x="6" y="12" width="16" height="24" rx="3" transform="rotate(-7 14 24)"/><text x="14" y="28" fill="currentColor" stroke="none" transform="rotate(-7 14 24)">10</text><rect x="22" y="11" width="17" height="25" rx="3" fill="#10131c" transform="rotate(6 30 23)"/><text x="30" y="28" fill="currentColor" stroke="none" transform="rotate(6 30 23)">11</text></g>`,
+  },
 ];
 
 const icon = (name) => `<svg aria-hidden="true"><use href="#icon-${name}"/></svg>`;
@@ -19,21 +67,36 @@ function showGames() {
   const query = search.value.trim().toLowerCase();
   const matches = games.filter((game) => (
     (category === 'All games' || game.categories.includes(category)) &&
-    `${game.name} ${game.categories.join(' ')}`.toLowerCase().includes(query)
+    `${game.name} ${game.tagline} ${game.categories.join(' ')}`.toLowerCase().includes(query)
   ));
   // Card markup comes only from the static game catalog, never the search input.
-  gameGrid.innerHTML = matches.map((game) => `
-    <article class="game-card">
-      <div class="game-art" style="--art-bg:${game.bg};--art-ink:${game.ink}">
-        <svg viewBox="0 0 260 130" aria-hidden="true">${game.art}</svg>
-        <span class="badge">Online &amp; local</span>
-      </div>
-      <div class="game-info">
-        <h3>${game.name}</h3><p class="game-category">${game.categories[0]}</p>
-        <div class="game-meta"><span>${icon('people')}${game.players} players</span><span>${icon('clock')}${game.time}</span></div>
-        <button type="button" class="button button-primary game-launch" data-game="${games.indexOf(game)}" aria-label="Play ${game.name}">Play now <span aria-hidden="true">→</span></button>
-      </div>
-    </article>`).join('');
+  gameGrid.innerHTML = matches.map((game) => {
+    const idx = games.indexOf(game);
+    const num = String(idx + 1).padStart(2, '0');
+    return `
+      <article class="game-card" style="--card-accent:${game.accent}">
+        <div class="game-card-top">
+          <div class="game-emblem">
+            <svg viewBox="0 0 48 48" aria-hidden="true">${game.emblem}</svg>
+          </div>
+          <span class="game-index">${num}</span>
+        </div>
+        <div class="game-info">
+          <div class="game-head">
+            <h3>${game.name}</h3>
+            <span class="game-category">${game.categories[0]}</span>
+          </div>
+          <p class="game-tagline">${game.tagline}</p>
+          <div class="game-card-foot">
+            <div class="game-meta">
+              <span>${icon('people')}${game.players}</span>
+              <span>${icon('clock')}${game.time}</span>
+            </div>
+            <button type="button" class="button button-outline game-launch" data-game="${idx}" aria-label="Play ${game.name}">Play <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </article>`;
+  }).join('');
   empty.hidden = matches.length > 0;
   status.textContent = `${matches.length} matching ${matches.length === 1 ? 'game' : 'games'}`;
 }
@@ -47,6 +110,49 @@ for (const filter of filters) {
   });
 }
 showGames();
+
+// Featured Rummikub button in Bento Hero triggers the Rummikub card launcher
+document.querySelector('#hero-play-featured')?.addEventListener('click', () => {
+  const rummikubBtn = gameGrid.querySelector('[data-game="5"]');
+  if (rummikubBtn) {
+    rummikubBtn.click();
+  } else {
+    category = 'All games';
+    search.value = '';
+    for (const button of filters) button.setAttribute('aria-pressed', String(button.dataset.filter === 'All games'));
+    showGames();
+    gameGrid.querySelector('[data-game="5"]')?.click();
+  }
+});
+
+// Inline Room Code Join form in Bento Hero
+const inlineJoinForm = document.querySelector('#inline-join-form');
+const inlineFeedback = document.querySelector('#inline-join-feedback');
+inlineJoinForm?.addEventListener('input', () => {
+  if (inlineFeedback) inlineFeedback.textContent = '';
+});
+inlineJoinForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const multiplayer = globalThis.BoardGameMultiplayer;
+  if (!multiplayer?.isAvailable()) {
+    inlineFeedback.textContent = 'Start the server with "npm start" to join online rooms.';
+    return;
+  }
+  const submitBtn = document.querySelector('#inline-join-submit');
+  const data = new FormData(inlineJoinForm);
+  const code = String(data.get('code') || '').trim().toUpperCase();
+  const playerName = String(data.get('playerName') || '').trim();
+  submitBtn.disabled = true;
+  inlineFeedback.textContent = 'Joining room…';
+  try {
+    await multiplayer.joinRoom({ code, playerName });
+    inlineFeedback.textContent = '';
+  } catch (error) {
+    inlineFeedback.textContent = error.message || 'Could not join that room.';
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
 
 const navLinks = document.querySelectorAll('.nav-link');
 function updateNav() {
@@ -76,13 +182,15 @@ for (const button of document.querySelectorAll('[data-room]')) {
     document.querySelector('#room-submit').textContent = joining ? 'Join room' : 'Create room';
     fields.innerHTML = joining
       ? `<label for="room-code">Room code</label><input id="room-code" name="code" type="text" required pattern="[A-Za-z0-9]{6}" title="Enter 6 letters or numbers" placeholder="ABC123" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 2">`
-      : `<label for="room-game">Game</label><select id="room-game" name="game" autofocus><option value="four">Four in a Row (2 players)</option><option value="chess">Chess (2 players)</option><option value="checkers">Checkers (2 players)</option><option value="words">Word Tiles (2–4 players)</option><option value="tycoon">City Tycoon (2–4 players)</option><option value="rummikub">Rummikub (2–4 players)</option></select><div id="room-players-wrap" hidden><label for="room-players">Players</label><select id="room-players" name="maxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></div><label for="room-name">Room name (optional)</label><input id="room-name" name="name" type="text" maxlength="40" placeholder="Friday game night"><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 1">`;
+      : `<label for="room-game">Game</label><select id="room-game" name="game" autofocus><option value="rummikub">Rummikub (2–4 players)</option><option value="tycoon">City Tycoon (2–4 players)</option><option value="four">Four in a Row (2 players)</option><option value="chess">Chess (2 players)</option><option value="checkers">Checkers (2 players)</option><option value="words">Word Tiles (2–4 players)</option></select><div id="room-players-wrap"><label for="room-players">Players</label><select id="room-players" name="maxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></div><label for="room-name">Room name (optional)</label><input id="room-name" name="name" type="text" maxlength="40" placeholder="Friday game night"><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 1">`;
     if (!joining) {
       const gameSelect = fields.querySelector('#room-game');
       const playersWrap = fields.querySelector('#room-players-wrap');
-      gameSelect.addEventListener('change', () => {
+      const syncPlayers = () => {
         playersWrap.hidden = !['words', 'tycoon', 'rummikub'].includes(gameSelect.value);
-      });
+      };
+      gameSelect.addEventListener('change', syncPlayers);
+      syncPlayers();
     }
     feedback.textContent = '';
     dialog.showModal();
@@ -107,7 +215,7 @@ roomForm.addEventListener('submit', async (event) => {
       const code = String(data.get('code') || '').trim().toUpperCase();
       await multiplayer.joinRoom({ code, playerName });
     } else {
-      const game = String(data.get('game') || 'four');
+      const game = String(data.get('game') || 'rummikub');
       const maxPlayers = ['words', 'tycoon', 'rummikub'].includes(game) ? Number(data.get('maxPlayers') || 2) : 2;
       const name = String(data.get('name') || '').trim();
       await multiplayer.createRoom({ game, maxPlayers, name, playerName });
