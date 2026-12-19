@@ -18,7 +18,8 @@
   let selectedTileId = null;
   let sortMode = 'number'; // 'number' | 'color'
   let revealedTurnKey = null;
-  let dragTileId = null;
+  let activeDrag = null;
+  let suppressClickUntil = 0;
   let dndBoundArea = null;
   let latestCtx = null;
   let prevTurnNumber = null;
@@ -64,7 +65,7 @@
     undoStack = [];
     selectedTileId = null;
     revealedTurnKey = null;
-    dragTileId = null;
+    cleanupDrag();
     prevTurnNumber = null;
     prevOver = false;
     lastDrawn = null;
@@ -215,10 +216,6 @@
     return `${tile.color[0].toUpperCase()}${tile.color.slice(1)} ${tile.number}`;
   }
 
-  function isTouchOnly() {
-    return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-  }
-
   function tileHtml(tile, { selected = false, movable = false, fromRack = false, justDrawn = false, disabled = false, compact = false } = {}) {
     const colorClass = tile.joker ? `rummi-joker rummi-joker-${tile.color}` : `rummi-color-${tile.color}`;
     const label = tile.joker
@@ -241,8 +238,7 @@
     if (disabled) {
       return `<span class="${cls}" style="${tiltStyle}" aria-label="${escapeHtml(label)}${justDrawn ? ', just drawn' : ''}">${newBadge}${content}</span>`;
     }
-    const canDrag = movable && !isTouchOnly();
-    return `<button type="button" class="${cls}" style="${tiltStyle}" data-rummi-tile="${tile.id}" draggable="${canDrag ? 'true' : 'false'}" aria-label="${escapeHtml(label)}${justDrawn ? ', just drawn' : ''}${selected ? ', selected' : ''}" aria-pressed="${selected}">${newBadge}${content}</button>`;
+    return `<button type="button" class="${cls}" style="${tiltStyle}" data-rummi-tile="${tile.id}" ${movable ? 'data-rummi-movable="1"' : ''} draggable="false" aria-label="${escapeHtml(label)}${justDrawn ? ', just drawn' : ''}${selected ? ', selected' : ''}" aria-pressed="${selected}">${newBadge}${content}</button>`;
   }
 
   function opponentSeatHtml(state, seatIdx, seatDisplayName, sideClass) {
@@ -288,68 +284,151 @@
     return '';
   }
 
+  function cleanupDrag() {
+    if (!activeDrag) return;
+    if (activeDrag.holdTimer) clearTimeout(activeDrag.holdTimer);
+    if (activeDrag.ghost) activeDrag.ghost.remove();
+    if (activeDrag.sourceBtn) activeDrag.sourceBtn.classList.remove('dragging');
+    if (dndBoundArea) {
+      dndBoundArea.classList.remove('rummi-is-dragging');
+      for (const el of dndBoundArea.querySelectorAll('.drop-hover, .drop-left, .drop-right')) {
+        el.classList.remove('drop-hover', 'drop-left', 'drop-right');
+      }
+    }
+    activeDrag = null;
+  }
+
+  function resolveDropTarget(area, clientX, clientY) {
+    const el = document.elementFromPoint(clientX, clientY);
+    if (!el || !area.contains(el)) return null;
+    const setEl = el.closest('[data-rummi-drop-set]');
+    if (setEl) {
+      const rect = setEl.getBoundingClientRect();
+      const side = clientX < rect.left + rect.width / 2 ? 'start' : 'end';
+      return { kind: 'set', el: setEl, setIdx: Number(setEl.dataset.rummiDropSet), side };
+    }
+    const newEl = el.closest('[data-rummi-drop-new]');
+    if (newEl) return { kind: 'new', el: newEl };
+    const rackEl = el.closest('[data-rummi-drop-rack]');
+    if (rackEl) return { kind: 'rack', el: rackEl };
+    const tableEl = el.closest('.rummi-table');
+    if (tableEl) return { kind: 'new', el: tableEl };
+    return null;
+  }
+
   function bindDnd(area) {
     if (dndBoundArea === area) return;
     dndBoundArea = area;
 
-    area.addEventListener('dragstart', (event) => {
-      const btn = event.target.closest('[data-rummi-tile]');
-      if (!btn || btn.getAttribute('draggable') !== 'true') return;
-      dragTileId = Number(btn.dataset.rummiTile);
-      event.dataTransfer?.setData('text/plain', String(dragTileId));
-      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-      btn.classList.add('dragging');
-    });
+    function updateGhostPos(drag, x, y) {
+      if (!drag.ghost) return;
+      const yOffset = drag.pointerType === 'touch' ? -36 : -6;
+      drag.ghost.style.left = `${x}px`;
+      drag.ghost.style.top = `${y + yOffset}px`;
+    }
 
-    area.addEventListener('dragend', () => {
-      dragTileId = null;
-      for (const el of area.querySelectorAll('.dragging, .drop-hover')) {
-        el.classList.remove('dragging', 'drop-hover');
+    function updateHover(drag, x, y) {
+      for (const el of area.querySelectorAll('.drop-hover, .drop-left, .drop-right')) {
+        el.classList.remove('drop-hover', 'drop-left', 'drop-right');
       }
-    });
-
-    area.addEventListener('dragover', (event) => {
-      if (dragTileId === null) return;
-      const target = event.target.closest('[data-rummi-drop-set], [data-rummi-drop-new], [data-rummi-drop-rack]');
+      const target = resolveDropTarget(area, x, y);
+      drag.target = target;
       if (!target) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      for (const el of area.querySelectorAll('.drop-hover')) {
-        if (el !== target) el.classList.remove('drop-hover');
+      target.el.classList.add('drop-hover');
+      if (target.kind === 'set') {
+        target.el.classList.add(target.side === 'start' ? 'drop-left' : 'drop-right');
       }
-      target.classList.add('drop-hover');
+    }
+
+    function beginDrag(drag) {
+      if (!activeDrag || activeDrag !== drag || drag.dragging) return;
+      drag.dragging = true;
+      playSfx('tileClick');
+      const ghost = document.createElement('div');
+      ghost.className = `${drag.sourceBtn.className.replace(/\bselected\b|\bjust-drawn\b/g, '')} rummi-drag-ghost`;
+      ghost.innerHTML = drag.sourceBtn.innerHTML;
+      document.body.appendChild(ghost);
+      drag.ghost = ghost;
+      drag.sourceBtn.classList.add('dragging');
+      area.classList.add('rummi-is-dragging');
+      updateGhostPos(drag, drag.lastX, drag.lastY);
+      updateHover(drag, drag.lastX, drag.lastY);
+    }
+
+    area.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      const btn = event.target.closest('[data-rummi-tile][data-rummi-movable="1"]');
+      if (!btn) return;
+      cleanupDrag();
+      const drag = {
+        tileId: Number(btn.dataset.rummiTile),
+        pointerId: event.pointerId,
+        pointerType: event.pointerType,
+        startX: event.clientX,
+        startY: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        sourceBtn: btn,
+        dragging: false,
+        ghost: null,
+        target: null,
+        holdTimer: null,
+      };
+      activeDrag = drag;
+      if (event.pointerType === 'touch') {
+        drag.holdTimer = setTimeout(() => beginDrag(drag), 130);
+      }
     });
 
-    area.addEventListener('dragleave', (event) => {
-      const target = event.target.closest('[data-rummi-drop-set], [data-rummi-drop-new], [data-rummi-drop-rack]');
-      if (target && !target.contains(event.relatedTarget)) {
-        target.classList.remove('drop-hover');
+    window.addEventListener('pointermove', (event) => {
+      if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+      activeDrag.lastX = event.clientX;
+      activeDrag.lastY = event.clientY;
+      const dist = Math.hypot(event.clientX - activeDrag.startX, event.clientY - activeDrag.startY);
+
+      if (!activeDrag.dragging) {
+        if (activeDrag.pointerType === 'touch') {
+          if (dist > 10) cleanupDrag(); // User is scrolling — don't hijack!
+        } else if (dist > 5) {
+          beginDrag(activeDrag);
+        }
+        return;
       }
+
+      updateGhostPos(activeDrag, event.clientX, event.clientY);
+      updateHover(activeDrag, event.clientX, event.clientY);
     });
 
-    area.addEventListener('drop', (event) => {
-      if (dragTileId === null || !latestCtx) return;
-      const target = event.target.closest('[data-rummi-drop-set], [data-rummi-drop-new], [data-rummi-drop-rack]');
-      if (!target) return;
-      event.preventDefault();
-      const tileId = dragTileId;
-      dragTileId = null;
-      for (const el of area.querySelectorAll('.dragging, .drop-hover')) {
-        el.classList.remove('dragging', 'drop-hover');
-      }
+    window.addEventListener('touchmove', (event) => {
+      if (activeDrag?.dragging) event.preventDefault();
+    }, { passive: false });
+
+    function finishDrag(event) {
+      if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+      const drag = activeDrag;
+      const wasDragging = drag.dragging;
+      const target = wasDragging ? resolveDropTarget(area, event.clientX, event.clientY) : null;
+      const tileId = drag.tileId;
+      cleanupDrag();
+
+      if (!wasDragging) return;
+      suppressClickUntil = Date.now() + 260;
+      if (!target || !latestCtx) return;
+
       const { state, online, notice, rerender } = latestCtx;
       const viewerIdx = getViewerIndex(state, online);
       notice.textContent = '';
-      if (target.dataset.rummiDropNew !== undefined) {
+      if (target.kind === 'new') {
         if (moveTileToSet(state, viewerIdx, tileId, -1)) rerender();
-      } else if (target.dataset.rummiDropSet !== undefined) {
-        const setIdx = Number(target.dataset.rummiDropSet);
-        const side = target.dataset.rummiDropSide || 'end';
-        if (moveTileToSet(state, viewerIdx, tileId, setIdx, side)) rerender();
-      } else if (target.dataset.rummiDropRack !== undefined) {
+      } else if (target.kind === 'set') {
+        if (moveTileToSet(state, viewerIdx, tileId, target.setIdx, target.side)) rerender();
+      } else if (target.kind === 'rack') {
         if (moveTileToRack(tileId)) rerender();
       }
-    });
+    }
+
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', () => cleanupDrag());
   }
 
   function render(ctx) {
@@ -641,6 +720,7 @@
       : (!state.over && !needsReveal);
 
     if (button.dataset.rummiTile !== undefined) {
+      if (Date.now() < suppressClickUntil) return;
       if (!isMyTurn) return;
       const tileId = Number(button.dataset.rummiTile);
       notice.textContent = '';

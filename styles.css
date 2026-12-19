@@ -406,6 +406,11 @@ dialog p{color:var(--muted);font-size:13.5px}
 .rummi-set.is-invalid{border-color:#df6555aa;background:#3a191688;padding:7px 9px}
 .rummi-set.is-locked{opacity:.9}
 .rummi-set.drop-hover{border-color:#8ab4ff;background:#19253f66;box-shadow:0 0 0 2px #8ab4ff55}
+.rummi-set.drop-left{box-shadow:-4px 0 0 0 #8ab4ff,0 0 14px #8ab4ff55}
+.rummi-set.drop-right{box-shadow:4px 0 0 0 #8ab4ff,0 0 14px #8ab4ff55}
+.rummi-table.drop-hover{border-color:#8ab4ff;box-shadow:inset 0 0 0 2px #8ab4ff55,inset 0 0 42px #000a,0 14px 34px #0008}
+.rummi-is-dragging .rummi-new-set{border-color:#8ab4ff88;color:#dce9ff}
+.rummi-drag-ghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%) scale(1.14) rotate(-3deg)!important;box-shadow:0 22px 36px #000000bb,0 0 0 2.5px #8ab4ff,inset 0 1.5px 0 #ffffff!important;transition:none!important;opacity:.96}
 .rummi-set-tiles{display:flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%;overflow:visible;padding:12px 6px 14px}
 .rummi-set-meta{display:flex;justify-content:center}
 .rummi-set-badge{font-size:10.5px;font-weight:750;padding:1px 8px;border-radius:99px}
