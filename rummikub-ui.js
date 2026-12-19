@@ -347,7 +347,8 @@
       const ghost = document.createElement('div');
       ghost.className = `${drag.sourceBtn.className.replace(/\bselected\b|\bjust-drawn\b/g, '')} rummi-drag-ghost`;
       ghost.innerHTML = drag.sourceBtn.innerHTML;
-      document.body.appendChild(ghost);
+      const host = area.closest('dialog') || document.body;
+      host.appendChild(ghost);
       drag.ghost = ghost;
       drag.sourceBtn.classList.add('dragging');
       area.classList.add('rummi-is-dragging');
