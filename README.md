@@ -22,6 +22,20 @@ Then open <http://localhost:3000>. To test online multiplayer by yourself, open 
 
 You can still open `index.html` directly for local pass-and-play, though live rooms require running `npm start`.
 
+## Install and play offline
+
+Visit the site over HTTPS (or localhost). On iPhone, open it in Safari and use
+**Share → Add to Home Screen**. On supported desktop and Android browsers, use
+the browser's Install option. Once the service worker has finished caching the
+game files, local play works offline. Live rooms and invites require a connection.
+
+Rummikub uses one full-window Canvas for the table and all game controls. Tap
+a tile and then a set, or drag to a set's left/right edge. Drop on empty felt
+to make a new set. On touchscreens, swipe to scroll crowded tables or racks;
+hold a tile briefly before dragging. Pinch the table to resize tiles. Keyboard:
+Tab or arrow keys cycle actions, Enter activates, Escape exits. In local play,
+tap the player count before placing tiles to deal for 2–4 players.
+
 ## Deploy online (free on Render)
 
 This repo includes a `render.yaml` blueprint for [Render](https://render.com) (free tier, supports WebSockets):

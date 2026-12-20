@@ -21,6 +21,7 @@
   <script src="rummikub-rules.js" defer></script>
   <script src="sfx.js" defer></script>
   <script src="tycoon-ui.js" defer></script>
+  <script src="rummikub-canvas.js" defer></script>
   <script src="rummikub-ui.js" defer></script>
   <script src="app.js" defer></script>
   <script src="game-ui.js" defer></script>
@@ -127,6 +128,11 @@
     <div class="dialog-heading"><h2 id="room-title"></h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close dialog">×</button></form></div>
     <p id="room-description"></p>
     <form id="room-form"><div id="room-fields"></div><button type="submit" class="button button-primary" id="room-submit"></button><p id="room-feedback" role="status"></p></form>
+  </dialog>
+
+  <dialog id="canvas-stage" class="canvas-stage" aria-label="Rummikub">
+    <canvas id="game-canvas" aria-label="Rummikub table"></canvas>
+    <div class="sr-only" role="status"></div>
   </dialog>
 
   <dialog id="game-dialog" aria-labelledby="play-title" aria-describedby="play-help">

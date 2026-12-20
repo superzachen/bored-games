@@ -12,6 +12,8 @@
   const restart = document.querySelector('#play-restart');
   const fullscreenBtn = document.querySelector('#play-fullscreen');
   const soundBtn = document.querySelector('#play-sound');
+  const canvasStage = document.querySelector('#canvas-stage');
+  const gameCanvas = document.querySelector('#game-canvas');
   const dictionary = new Set(WORD_TILES_DICTIONARY);
   const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon', 'rummikub'];
   const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon', 'Rummikub'];
@@ -168,10 +170,20 @@
   }
 
   function render() {
-    dialog.classList.toggle('dialog-wide', game === 4 || game === 5);
-    dialog.classList.toggle('rummi-immersive', game === 5);
+    if (game === 5) {
+      if (!canvasStage.open) canvasStage.showModal();
+      document.documentElement.classList.add('bg-fs-lock');
+      RummikubUI.render({
+        ...gameContext(), canvas: gameCanvas,
+        exitGame: () => canvasStage.close(),
+        toggleFullscreen: toggleCanvasFullscreen,
+        changePlayers: (n) => { players = n; start(); },
+      });
+      return;
+    }
+    dialog.classList.toggle('dialog-wide', game === 4);
     renderRoomBanner();
-    [renderChess, renderCheckers, renderFour, renderWords, renderTycoon, renderRummikub][game]();
+    [renderChess, renderCheckers, renderFour, renderWords, renderTycoon][game]();
   }
 
   function renderChess() {
@@ -405,11 +417,30 @@
     }
     if (game === 3) players = Number(area.querySelector('#word-players')?.value || players);
     if (game === 4) players = Number(area.querySelector('#tycoon-players')?.value || players);
-    if (game === 5) players = Number(area.querySelector('#rummi-players')?.value || players);
     start();
   }
 
-  function tycoonCtx() {
+  canvasStage.addEventListener('close', () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    document.documentElement.classList.remove('bg-fs-lock');
+    RummikubUI.resetUiState();
+    leaveOnline();
+    syncSoundButton();
+  });
+
+  function openGameSurface() {
+    if (game !== 5 && !dialog.open) dialog.showModal();
+  }
+
+  async function toggleCanvasFullscreen() {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+    } else if (typeof document.documentElement.requestFullscreen === 'function') {
+      await document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+
+  function gameContext() {
     return {
       state,
       online,
@@ -427,18 +458,19 @@
   }
 
   function renderTycoon() {
-    TycoonUI.render(tycoonCtx());
+    TycoonUI.render(gameContext());
   }
 
-  function renderRummikub() {
-    RummikubUI.render(tycoonCtx());
+  function roomNotice(message) {
+    notice.textContent = message;
+    if (canvasStage.open) RummikubUI.repaint();
   }
 
-  function connectRoom(initialPayload) {
+  function connectRoom(initialPayload, reconnect = null) {
     if (!isAvailable()) {
       return Promise.reject(new Error('Start the server with "npm start" and open http://localhost:3000 to play online rooms.'));
     }
-    leaveOnline({ clearUrl: false });
+    if (!reconnect) leaveOnline({ clearUrl: false });
 
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -460,6 +492,10 @@
         try { msg = JSON.parse(event.data); } catch { return; }
 
         if (msg.type === 'joined') {
+          if (settled || (reconnect && online !== reconnect)) {
+            ws.close();
+            return;
+          }
           clearTimeout(timeout);
           storageSet(`bored-games:room:${msg.code}`, msg.token);
           setRoomParam(msg.code);
@@ -472,7 +508,7 @@
             : defaultName;
           help.textContent = instructions[game];
           render();
-          if (!dialog.open) dialog.showModal();
+          openGameSurface();
           if (!settled) {
             settled = true;
             resolve(msg);
@@ -495,7 +531,7 @@
             ws.close();
             reject(new Error(msg.message || 'Could not join room.'));
           } else if (online && online.ws === ws) {
-            notice.textContent = msg.message || 'Something went wrong.';
+            roomNotice(msg.message || 'Something went wrong.');
           }
         }
       });
@@ -515,13 +551,13 @@
           reject(new Error('Connection closed before joining the room.'));
           return;
         }
-        if (online && online.ws === ws && !online.manualClose && dialog.open) {
+        if (online && online.ws === ws && !online.manualClose && (dialog.open || canvasStage.open)) {
           const { code, token } = online;
-          notice.textContent = 'Connection lost — reconnecting…';
+          roomNotice('Connection lost — reconnecting…');
           online.reconnectTimer = setTimeout(() => {
-            if (!dialog.open || !online || online.manualClose) return;
-            connectRoom({ type: 'join', code, token }).catch(() => {
-              if (dialog.open) notice.textContent = 'Could not reconnect to the room.';
+            if (!online || online.ws !== ws || online.manualClose) return;
+            connectRoom({ type: 'join', code, token }, online).catch(() => {
+              if (online?.ws === ws) roomNotice('Could not reconnect to the room.');
             });
           }, 1500);
         }
@@ -547,7 +583,7 @@
     game = Number(launch.dataset.game);
     players = 2;
     start();
-    dialog.showModal();
+    openGameSurface();
   });
 
   function syncSoundButton() {
@@ -574,7 +610,7 @@
     const isNowActive = Boolean(document.fullscreenElement) || dialog.classList.contains('is-fullscreen');
     fullscreenBtn.textContent = isNowActive ? '✕ Exit fullscreen' : '⛶ Fullscreen';
     fullscreenBtn.setAttribute('aria-pressed', String(isNowActive));
-    document.documentElement.classList.toggle('bg-fs-lock', isNowActive);
+    document.documentElement.classList.toggle('bg-fs-lock', isNowActive || canvasStage.open);
   }
 
   fullscreenBtn?.addEventListener('click', async () => {
@@ -666,23 +702,14 @@
       notice.textContent = '';
       input?.focus();
     } else if (button.dataset.tycoon) {
-      TycoonUI.handleClick(button, tycoonCtx());
-    } else if (button.dataset.rummiTile !== undefined || button.dataset.rummiAct) {
-      RummikubUI.handleClick(button, tycoonCtx());
+      TycoonUI.handleClick(button, gameContext());
     } else if (button.id === 'word-pass') submitWord(null);
-  });
-
-  area.addEventListener('change', (event) => {
-    if (event.target.id === 'rummi-players' && !online && game === 5) {
-      players = Number(event.target.value) || 2;
-      start();
-    }
   });
 
   area.addEventListener('submit', (event) => {
     if (event.target.id === 'tycoon-trade-form') {
       event.preventDefault();
-      TycoonUI.handleTradeSubmit(event.target, tycoonCtx());
+      TycoonUI.handleTradeSubmit(event.target, gameContext());
       return;
     }
     if (event.target.id !== 'word-form') return;

@@ -112,6 +112,17 @@ dialog::backdrop{background:#05070bcc;backdrop-filter:blur(6px)}
 .dialog-heading{display:flex;align-items:start;justify-content:space-between;gap:12px}
 .dialog-controls{display:flex;align-items:center;gap:8px;flex:none}
 .fullscreen-button{min-height:32px;padding:4px 10px;font-size:12px}
+.canvas-stage {
+  position:fixed; inset:0; width:100%; height:100vh; height:100dvh;
+  max-width:none; max-height:none; padding:0; margin:0; border:0;
+  border-radius:0; background:#090b10; overflow:hidden; box-shadow:none;
+}
+.canvas-stage canvas {
+  display:block; width:100%; height:100%; touch-action:none;
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  --top:env(safe-area-inset-top,0px); --bottom:env(safe-area-inset-bottom,0px);
+  --left:env(safe-area-inset-left,0px); --right:env(safe-area-inset-right,0px);
+}
 html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;height:100%}
 #game-dialog.is-fullscreen{position:fixed;inset:0;width:100%!important;max-width:100%!important;height:100vh!important;height:100dvh!important;max-height:100vh!important;max-height:100dvh!important;margin:0;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));border:0;border-radius:0;background:radial-gradient(ellipse at 50% 0%,#1a2235 0%,#090b10 55%,#05070a 100%);display:flex;flex-direction:column;gap:4px;overflow:hidden;box-sizing:border-box}
 #game-dialog.is-fullscreen .dialog-heading{align-items:center;gap:10px;min-height:30px}
@@ -367,138 +378,7 @@ dialog p{color:var(--muted);font-size:13.5px}
 .die-pip.on{background:#0e1320;box-shadow:inset 0 2px 2px #0005}
 .cine-dice-caption{margin:0;font-size:22px;font-weight:900;letter-spacing:-.02em;color:#ffffff;text-shadow:0 2px 10px #000}
 
-/* Rummikub — Immersive Table & Wooden Rack */
-#game-dialog.rummi-immersive #play-help,#game-dialog.rummi-immersive .play-toolbar{display:none}
-#game-dialog.rummi-immersive .room-banner{margin-bottom:8px;padding:6px 10px}
-#game-dialog.rummi-immersive .room-players{display:none}
-.rummi-arena{display:grid;gap:10px;width:100%}
-.rummi-seats-top{display:flex;align-items:flex-end;gap:12px}
-.rummi-seats-top.seats-2,.rummi-seats-top.seats-4{justify-content:center}
-.rummi-seats-top.seats-3{justify-content:space-around}
-.rummi-mid-row{display:grid;grid-template-columns:1fr;gap:10px;align-items:center}
-.rummi-p4 .rummi-mid-row{grid-template-columns:148px minmax(0,1fr) 148px}
-.rummi-seat-left,.rummi-seat-right{display:flex;justify-content:center}
-.rummi-opp{display:grid;gap:5px;padding:7px 11px 8px;border-radius:11px;background:linear-gradient(180deg,#181e2d,#10141f);border:1.5px solid #2a344c;box-shadow:0 8px 18px #0007,inset 0 1px 0 #ffffff0d;min-width:155px;max-width:290px;transition:border-color .2s,box-shadow .2s}
-.rummi-opp.active{border-color:#8ab4ff;box-shadow:0 0 18px #8ab4ff33,0 8px 18px #0008}
-.rummi-opp.winner{border-color:#ffd378;box-shadow:0 0 18px #ffd37838}
-.rummi-opp-side{min-width:0;width:100%}
-.rummi-opp-meta{display:flex;align-items:center;gap:6px;font-size:12px;color:#e5ebf7;flex-wrap:wrap}
-.rummi-opp-meta strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
-.rummi-opp-count{padding:1px 6px;border-radius:99px;background:#090c13;color:#f4f6fb;font-size:10.5px;font-weight:800;border:1px solid #2c3650}
-.rummi-opp-meld{font-size:10.5px;color:#8e9ab2}
-.rummi-opp-meld.done{color:#8ab4ff;font-weight:750}
-.rummi-turn-dot{width:7px;height:7px;border-radius:50%;background:#8ab4ff;margin-left:auto;box-shadow:0 0 8px #8ab4ff;animation:waitPulse 1.5s infinite ease-in-out}
-.rummi-opp-rack{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;padding:5px 7px 6px;border-radius:7px;background:linear-gradient(180deg,#0c1018,#181f2e);border-bottom:3px solid #4d5b75;box-shadow:inset 0 2px 5px #0009}
-.rummi-opp-back{display:inline-block;width:14px;height:21px;border-radius:3px;background:linear-gradient(180deg,#e9dec6,#cfc0a0);border:1px solid #a89675;box-shadow:0 2px 0 #8d7b5d,0 3px 5px #0007;transform:rotate(var(--tilt,0deg))}
-.rummi-opp-empty{font-size:11px;color:#8ab4ff;font-weight:750}
+@media(max-width:900px){.bento-hero{grid-template-columns:1fr}.bento-spotlight{grid-row:auto}.game-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-.rummi-table{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:210px;max-height:44vh;overflow-x:hidden;overflow-y:auto;padding:12px 14px 16px;border-radius:16px;border:1.5px solid #2a344c;background:radial-gradient(ellipse at 50% 24%,#1a2236 0%,#0f131f 58%,#090c14 100%);box-shadow:inset 0 0 42px #000a,inset 0 1px 0 #ffffff12,0 14px 34px #0008}
-.rummi-table-hud{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid #ffffff12}
-.rummi-turn-pill{padding:3px 10px;border-radius:99px;background:#0a0d16cc;border:1px solid #2a344c;color:#cad4e8;font-size:12px;font-weight:750}
-.rummi-turn-pill.mine{border-color:#8ab4ff;background:#16223bcc;color:#c2d9ff}
-.rummi-log-pill{color:#8c98b0;font-size:12px;margin-right:auto}
-.rummi-pool-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;background:#0a0d16cc;border:1px solid #2a344c;font-size:12px;color:#a5b2cc}
-.rummi-pool-pill strong{color:#ffffff}
-.rummi-table-grid{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:18px 22px;padding:8px 6px}
-.rummi-table-empty{margin:22px 0;text-align:center;color:#7f8ca6;font-size:13.5px}
-.rummi-set{display:inline-grid;gap:5px;max-width:100%;padding:4px 5px;border-radius:12px;background:transparent;border:1.5px solid transparent;transform:translate(var(--set-x,0px),var(--set-y,0px)) rotate(var(--set-tilt,0deg));transition:border-color .15s,box-shadow .15s,background .15s}
-.rummi-set.is-valid{border-color:transparent;background:transparent;box-shadow:none}
-.rummi-set.is-invalid{border-color:#df6555aa;background:#3a191688;padding:7px 9px}
-.rummi-set.is-locked{opacity:.9}
-.rummi-set.drop-hover{border-color:#8ab4ff;background:#19253f88;box-shadow:0 0 0 2px #8ab4ff66}
-.rummi-set.drop-left{box-shadow:-6px 0 0 0 #8ab4ff,0 0 18px #8ab4ff66}
-.rummi-set.drop-right{box-shadow:6px 0 0 0 #8ab4ff,0 0 18px #8ab4ff66}
-.rummi-table.drop-hover{border-color:#8ab4ff;background:radial-gradient(ellipse at 50% 24%,#1f2b46 0%,#121829 58%,#0a0e18 100%);box-shadow:inset 0 0 0 2px #8ab4ff88,inset 0 0 42px #000a,0 14px 34px #0008}
-.rummi-is-dragging{cursor:grabbing;user-select:none}
-.rummi-is-dragging .rummi-new-set{border-color:#8ab4ff;background:#17233daa;color:#ffffff}
-.rummi-drag-ghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%) scale(1.18) rotate(-4deg)!important;box-shadow:0 26px 42px #000000cc,0 0 0 3px #8ab4ff,0 0 22px #8ab4ff88,inset 0 1.5px 0 #ffffff!important;transition:none!important;opacity:.98;animation:rummiLift .14s cubic-bezier(.22,1.4,.36,1)}
-@keyframes rummiLift{from{transform:translate(-50%,-50%) scale(1) rotate(0deg)}to{transform:translate(-50%,-50%) scale(1.18) rotate(-4deg)}}
-.rummi-set-tiles{display:flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%;overflow:visible;padding:12px 6px 14px}
-.rummi-set-meta{display:flex;justify-content:center}
-.rummi-set-badge{font-size:10.5px;font-weight:750;padding:1px 8px;border-radius:99px}
-.rummi-set-badge.valid{background:#18243d;color:#a9c8ff}
-.rummi-set-badge.invalid{background:#461e19;color:#ffb4a8}
-.rummi-slot-btn{display:grid;place-items:center;flex:none;width:28px;height:50px;border-radius:8px;border:1.5px dashed #8ab4ff;background:#17223acc;color:#a9c8ff;font-size:18px;font-weight:800;padding:0;touch-action:manipulation}
-.rummi-slot-btn:hover{background:#233357}
-.rummi-new-set{display:inline-flex;align-items:center;gap:7px;min-height:68px;padding:10px 15px;border-radius:12px;border:1.5px dashed #34415e;background:#10152488;color:#93a2bf;font-size:12.5px;font-weight:750;touch-action:manipulation;transition:border-color .15s,background .15s,color .15s}
-.rummi-new-set:hover,.rummi-new-set.ready,.rummi-new-set.drop-hover{border-color:#8ab4ff;background:#17233d;color:#dce9ff}
-.rummi-new-set-plus{font-size:20px;line-height:1}
-
-/* Immersive 3D Bakelite Tiles with Subtle Organic Tilt & Drop Shadows */
-.rummi-tile{position:relative;display:inline-flex;flex:none;flex-direction:column;align-items:center;justify-content:center;width:44px;height:62px;padding:0;border:1.5px solid #d2c3a4;border-radius:9px;background:linear-gradient(165deg,#fffefb 0%,#f7efe0 55%,#eae0c8 100%);box-shadow:inset 0 1.5px 0 #ffffff,inset 0 -2px 4px #b8a37f55,0 4px 0 #b8a686,0 5px 0 #948264,0 9px 16px #00000080;font-weight:900;line-height:1;user-select:none;touch-action:manipulation;transform:translateY(var(--ty,0px)) rotate(var(--tilt,0deg));transition:transform .16s cubic-bezier(.22,1.25,.36,1),box-shadow .16s,border-color .16s}
-.rummi-tile::before{content:"";position:absolute;inset:3px;border-radius:6px;background:radial-gradient(ellipse at 50% 35%,#ffffff99 0%,transparent 70%);pointer-events:none}
-.rummi-tile.compact{width:34px;height:46px;border-radius:7px;box-shadow:inset 0 1px 0 #fff,0 3px 0 #b8a686,0 5px 10px #0006}
-.rummi-tile.compact .rummi-num{font-size:16px}
-.rummi-tile.compact .rummi-pip{width:4px;height:4px;margin-top:3px}
-button.rummi-tile:hover{transform:translateY(-5px) rotate(0deg) scale(1.04);box-shadow:inset 0 1.5px 0 #ffffff,0 7px 0 #b8a686,0 8px 0 #948264,0 15px 22px #00000099;z-index:2}
-.rummi-tile.selected{transform:translateY(-9px) rotate(0deg) scale(1.07);border-color:#8ab4ff;box-shadow:0 0 0 2.5px #8ab4ff,inset 0 1.5px 0 #ffffff,0 8px 0 #6e92d4,0 18px 26px #000000aa;z-index:3}
-.rummi-tile.from-rack::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:#3b82f6;box-shadow:0 0 5px #8ab4ff}
-.rummi-tile.dragging{opacity:.22;transform:scale(.92)!important;box-shadow:none!important}
-.rummi-num{position:relative;font-size:22px;letter-spacing:-.04em;text-shadow:0 1px 0 #ffffffc4,0 -0.5px 0 #00000028}
-.rummi-pip{position:relative;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.48;margin-top:5px;box-shadow:0 1px 0 #fff9}
-.rummi-color-red{color:#d32f22}
-.rummi-color-blue{color:#1860bd}
-.rummi-color-amber{color:#c97205}
-.rummi-color-black{color:#1c2126}
-.rummi-joker-red{color:#d32f22}
-.rummi-joker-black{color:#1c2126}
-.rummi-joker-face{position:relative;font-size:23px;line-height:1}
-.rummi-joker-tag{position:relative;font-size:7.5px;font-weight:900;letter-spacing:.09em;margin-top:3px;opacity:.78}
-
-/* Brushed Steel Player Rack */
-.rummi-wood-rack{display:grid;gap:0;border-radius:14px;overflow:hidden;border:1.5px solid #4b5870;background:linear-gradient(180deg,#2c3445 0%,#1a202e 55%,#121621 100%);box-shadow:0 16px 36px #000a,inset 0 1px 0 #ffffff2a;transition:border-color .2s,box-shadow .2s}
-.rummi-wood-rack.is-active{border-color:#93baff;box-shadow:0 0 24px #8ab4ff30,0 16px 36px #000a,inset 0 1px 0 #ffffff38}
-.rummi-wood-rack.drop-hover{border-color:#8ab4ff;box-shadow:0 0 0 2.5px #8ab4ff66,0 16px 36px #000a}
-.rummi-rack-shelf{position:relative;padding:12px 14px 15px;background:repeating-linear-gradient(90deg,transparent 0 44px,#ffffff05 44px 45px),linear-gradient(180deg,#121722 0%,#1e2536 42%,#2d374c 88%,#52617d 94%,#202736 100%);box-shadow:inset 0 6px 14px #0008,inset 0 -7px 0 #485670,inset 0 -9px 10px #0007}
-.rummi-rack-tiles{display:flex;flex-wrap:wrap;gap:7px 6px;min-height:68px;align-items:flex-end;justify-content:center}
-.rummi-rack-rail{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:linear-gradient(180deg,#2a3345,#1b2230);border-top:1px solid #63739166;border-bottom:1px solid #0b0e15}
-.rummi-me-plate{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:#edf2fc}
-.rummi-me-count{padding:2px 8px;border-radius:99px;background:#0e121c;color:#e6edf8;font-size:11.5px;font-weight:750;border:1px solid #3c4861}
-.rummi-meld-pill{padding:2px 9px;border-radius:99px;background:#262014;border:1px solid #7d6230;color:#ffd98e;font-size:11.5px}
-.rummi-meld-pill.met{background:#182740;border-color:#537cc2;color:#a9c8ff}
-.rummi-rack-tools{display:flex;flex-wrap:wrap;gap:6px}
-.rummi-mini-btn{min-height:30px;padding:3px 10px;font-size:12px;background:#141a26;border-color:#3a4660;color:#e2e9f6}
-.rummi-mini-btn:hover{background:#1f283b;border-color:#64779e}
-.rummi-mini-btn.active{border-color:#8ab4ff;background:#1d2b47;color:#c2d9ff}
-.rummi-footer-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px 10px;background:#10141e}
-.rummi-actions{display:flex;flex-wrap:wrap;gap:7px}
-.rummi-actions .button{min-height:38px;padding:6px 14px}
-.rummi-actions .button:disabled{opacity:.4;cursor:not-allowed}
-.rummi-footer-right{display:flex;align-items:center;gap:8px;margin-left:auto}
-.rummi-players-pick{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#99a6bf}
-.rummi-players-pick select{border:1px solid #354059;border-radius:7px;padding:4px 6px;background:#0a0d14;color:#e6edf8;font-size:12px}
-.rummi-restart-btn{min-height:36px;padding:5px 12px;font-size:12.5px;background:#161c2a;border-color:#35415a;color:#dce5f5}
-.rummi-restart-btn:hover{background:#212a3e;border-color:#5a6d94}
-
-.rummi-privacy{display:grid;justify-items:center;gap:12px;padding:24px 16px;border-radius:13px;border:1.5px solid #35415a;background:radial-gradient(ellipse at 50% 0%,#1d2538,#10141e);text-align:center}
-.rummi-privacy p{margin:0;font-size:14.5px;color:#edf2fc}
-.rummi-privacy-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.rummi-scoreboard{display:grid;gap:8px;padding:14px;border-radius:13px;border:1.5px solid #35415a;background:#111622}
-.rummi-score-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.rummi-scoreboard h3{margin:0;font-size:16px;color:#ffffff}
-.rummi-score-row{display:grid;gap:6px;padding:9px 11px;border-radius:9px;background:#0b0f18;border:1px solid #252f45}
-.rummi-score-row.winner{border-color:#ffd378;background:#292112}
-.rummi-score-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13.5px}
-.rummi-score-pts{color:var(--lime);font-weight:800}
-.rummi-score-pen{color:var(--muted);font-size:12px}
-.rummi-score-tiles{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-.rummi-cleared{color:var(--lime);font-size:13px;font-weight:750}
-.rummi-tile.just-drawn{border-color:#ffd378;box-shadow:0 0 0 2px #ffd378,inset 0 1.5px 0 #ffffff,0 5px 0 #b89448,0 12px 20px #0009;animation:rummiDrawPop .45s cubic-bezier(.22,1.4,.36,1)}
-@keyframes rummiDrawPop{0%{transform:translateY(-14px) scale(1.14)}100%{transform:translateY(var(--ty,0px)) rotate(var(--tilt,0deg)) scale(1)}}
-.rummi-new-tag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);padding:1px 4px;border-radius:4px;background:#ffd378;color:#141824;font-size:7px;font-weight:900;letter-spacing:.06em;line-height:1.1;box-shadow:0 2px 4px #0007;pointer-events:none}
-.rummi-drew-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;background:#262014;border:1px solid #ffd378;color:#ffe6aa;font-size:11.5px;font-weight:700}
-.rummi-drew-pill strong{color:#ffffff}
-.rummi-drew-red{border-color:#ff7a70;background:#321719}
-.rummi-drew-blue{border-color:#74b0ff;background:#16233a}
-.rummi-drew-amber{border-color:#f6b44b;background:#302312}
-.rummi-drew-black{border-color:#9aa6bf;background:#1a1f2b}
-#game-dialog.is-fullscreen .rummi-arena{height:100%;grid-template-rows:auto minmax(0,1fr) auto;max-width:1380px}
-#game-dialog.is-fullscreen .rummi-mid-row{min-height:0;height:100%}
-#game-dialog.is-fullscreen .rummi-table{max-height:none;min-height:0;height:100%;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
-#game-dialog.is-fullscreen .rummi-rack-shelf{padding:14px 16px 16px}
-#game-dialog.is-fullscreen .rummi-rack-tiles{max-height:none;overflow:visible;padding-top:6px}
-
-@media(max-width:900px){.bento-hero{grid-template-columns:1fr}.bento-spotlight{grid-row:auto}.game-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rummi-p4 .rummi-mid-row{grid-template-columns:120px minmax(0,1fr) 120px}.rummi-table{max-height:38vh;padding:10px}.rummi-tile{width:38px;height:54px}.rummi-num{font-size:19px}.rummi-slot-btn{width:32px;height:52px}}
-@media(max-width:720px){.rummi-p4 .rummi-mid-row{grid-template-columns:1fr}.rummi-seat-left,.rummi-seat-right{display:inline-flex}}
-@media(max-width:640px){.shell{width:calc(100% - 28px)}.topbar-inner{min-height:60px;gap:10px}.brand{font-size:16.5px}.nav-link{padding:6px 8px;font-size:13px}.top-join{display:none}.bento-hero{margin-top:16px}.bento-spotlight{padding:22px}.bento-card{padding:18px}.section{margin-top:34px}.section-heading{align-items:start}.shelf-controls{width:100%}.search{width:100%}.room-grid,.game-grid{grid-template-columns:1fr}.token-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tycoon-bottom-grid{grid-template-columns:1fr}.tycoon-brand-center{display:none}.cine-die{width:58px;height:58px;padding:8px}.die-pip{width:9px;height:9px}#game-dialog.dialog-wide{width:calc(100vw - 8px);max-height:calc(100dvh - 8px);padding:10px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#game-dialog.dialog-wide .dialog-heading{flex-wrap:wrap;gap:6px}#game-dialog.dialog-wide h2{font-size:20px}#game-dialog.dialog-wide #play-help{display:none}.rummi-arena{gap:7px}.rummi-opp{min-width:130px;padding:5px 8px}.rummi-opp-back{width:11px;height:16px}.rummi-table{min-height:130px;max-height:36dvh;padding:8px 9px;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.rummi-table-grid{gap:8px}.rummi-log-pill{display:none}.rummi-set{padding:4px}.rummi-tile{width:35px;height:48px;border-radius:7px;touch-action:pan-y}.rummi-num{font-size:17px}.rummi-pip{width:4px;height:4px;margin-top:3px}.rummi-joker-face{font-size:17px}.rummi-slot-btn{width:32px;height:46px;touch-action:pan-y}.rummi-new-set{min-height:48px;padding:8px 11px;font-size:12px;touch-action:pan-y}.rummi-rack-shelf{padding:8px 8px 11px}.rummi-rack-tiles{gap:5px;min-height:56px;max-height:none;overflow:visible}.rummi-rack-rail{padding:6px 10px}.rummi-footer-bar{padding:8px 10px;gap:6px}.rummi-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}.rummi-actions .button{width:100%;min-height:38px;padding:6px 8px;font-size:12.5px}.rummi-footer-right{width:100%;justify-content:flex-end}#game-dialog.is-fullscreen{padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:3px}#game-dialog.is-fullscreen .dialog-heading{min-height:26px;gap:6px}#game-dialog.is-fullscreen h2{font-size:15px}#game-dialog.is-fullscreen .fullscreen-button{min-height:26px;padding:2px 7px;font-size:11px}#game-dialog.is-fullscreen #room-banner{padding:3px 7px;font-size:11px;gap:4px}#game-dialog.is-fullscreen #play-area{justify-content:flex-start;min-height:0;overflow:hidden}#game-dialog.is-fullscreen .rummi-arena{gap:5px;height:100%;min-height:0}#game-dialog.is-fullscreen .rummi-seats-top{gap:6px}#game-dialog.is-fullscreen .rummi-opp{min-width:0;flex:1;padding:4px 8px;gap:2px}#game-dialog.is-fullscreen .rummi-opp-rack{display:none}#game-dialog.is-fullscreen .rummi-table{min-height:0;height:100%;padding:7px 8px;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#game-dialog.is-fullscreen .rummi-tile{width:32px;height:45px}#game-dialog.is-fullscreen .rummi-num{font-size:16px}#game-dialog.is-fullscreen .rummi-rack-shelf{padding:7px 6px 9px}#game-dialog.is-fullscreen .rummi-rack-tiles{max-height:26dvh;overflow-y:auto;gap:4px;padding-top:8px;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#game-dialog.is-fullscreen .rummi-rack-rail{padding:5px 8px;gap:4px}#game-dialog.is-fullscreen .rummi-footer-bar{padding:6px 8px;gap:5px}#game-dialog.is-fullscreen .rummi-actions .button{min-height:34px;font-size:12px}#game-dialog.is-fullscreen .tycoon-board-wrap{overflow:auto;place-items:start;touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#game-dialog.is-fullscreen .tycoon-board-40{width:720px;height:720px}}
+@media(max-width:640px){.shell{width:calc(100% - 28px)}.topbar-inner{min-height:60px;gap:10px}.brand{font-size:16.5px}.nav-link{padding:6px 8px;font-size:13px}.top-join{display:none}.bento-hero{margin-top:16px}.bento-spotlight{padding:22px}.bento-card{padding:18px}.section{margin-top:34px}.section-heading{align-items:start}.shelf-controls{width:100%}.search{width:100%}.room-grid,.game-grid{grid-template-columns:1fr}.token-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tycoon-bottom-grid{grid-template-columns:1fr}.tycoon-brand-center{display:none}.cine-die{width:58px;height:58px;padding:8px}.die-pip{width:9px;height:9px}#game-dialog.dialog-wide{width:calc(100vw - 8px);max-height:calc(100dvh - 8px);padding:10px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#game-dialog.dialog-wide .dialog-heading{flex-wrap:wrap;gap:6px}#game-dialog.dialog-wide h2{font-size:20px}#game-dialog.dialog-wide #play-help{display:none}#game-dialog.is-fullscreen{padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:3px}#game-dialog.is-fullscreen .dialog-heading{min-height:26px;gap:6px}#game-dialog.is-fullscreen h2{font-size:15px}#game-dialog.is-fullscreen .fullscreen-button{min-height:26px;padding:2px 7px;font-size:11px}#game-dialog.is-fullscreen #room-banner{padding:3px 7px;font-size:11px;gap:4px}#game-dialog.is-fullscreen #play-area{justify-content:flex-start;min-height:0;overflow:hidden}#game-dialog.is-fullscreen .tycoon-board-wrap{overflow:auto;place-items:start;touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#game-dialog.is-fullscreen .tycoon-board-40{width:720px;height:720px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button{transition:none}}

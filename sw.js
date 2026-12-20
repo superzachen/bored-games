@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bored-games-v2';
+const CACHE_NAME = 'bored-games-v3';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -9,6 +9,7 @@ const PRECACHE_URLS = [
   '/tycoon-rules.js',
   '/rummikub-rules.js',
   '/tycoon-ui.js',
+  '/rummikub-canvas.js',
   '/rummikub-ui.js',
   '/game-ui.js',
   '/vendor/chess.js',
