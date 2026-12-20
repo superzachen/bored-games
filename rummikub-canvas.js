@@ -28,7 +28,8 @@
       pointers.clear();
     }
     function update(next) {
-      if (model?.turnKey !== next.turnKey || next.over !== model?.over) {
+      if (model?.turnKey !== next.turnKey || next.over !== model?.over ||
+          model?.connection !== next.connection || model?.privateDraw !== next.privateDraw || model?.curtain !== next.curtain) {
         cancel();
         focus = -1;
         shelf.scroll = 0;
@@ -158,7 +159,7 @@
       let x = right;
       function tool(title, w, fn) {
         x -= w;
-        button(rect(x, top, w, h), title, fn);
+        button(rect(x, top, w, h), title, fn, false, Boolean(fn));
         x -= 6;
       }
       tool('Exit', 46, model.exit);
@@ -166,7 +167,9 @@
       if (document.fullscreenEnabled) tool(tight ? '⛶' : document.fullscreenElement ? 'Restore' : 'Full', tight ? 35 : 60, model.fullscreen);
       tool(tight ? (GameSfx.isMuted() ? '🔇' : '🔊') : GameSfx.isMuted() ? 'Unmute' : 'Sound',
         tight ? 37 : 62, () => { GameSfx.toggleMute(); request(); });
-      if (model.code) tool('⧉ ' + model.code, 94, invite);
+      if (model.connection === 'offline') tool('Retry', 72, () => model.act('retry'));
+      else if (model.connection) tool('Offline', 72, null);
+      else if (model.code) tool('⧉ ' + model.code, 94, invite);
       else if (model.canChoose) tool(model.seats.length + ' players', 78, () => model.act('players', model.seats.length === 4 ? 2 : model.seats.length + 1));
       label(x - left < 86 ? 'R' : 'Rummikub', left, top + h / 2, small ? 15 : 22, ink, 'left', x - left, 800);
       return top + h + 6;
@@ -226,11 +229,11 @@
       const detail = model.fresh ? 'Drew ' + model.tileName(model.fresh) : model.meld;
       label(me.name + ' · ' + model.rack.length + ' tiles', left + 5, cy - 7, 12, ink, 'left', w - (hasReturn ? 170 : 98));
       label(detail, left + 5, cy + 7, 11, model.fresh ? gold : muted, 'left', w - 170);
-      button(rect(sortX, y + h + 3, 85, rail - 6), model.sortMode === 'number' ? 'Sort color' : 'Sort 123', () => model.act('sort'));
-      if (hasReturn) button(rect(sortX - 75, y + h + 3, 69, rail - 6), 'Return', () => model.act('return', model.selected));
+      button(rect(sortX, y + h + 3, 85, rail - 6), model.sortMode === 'number' ? 'Sort color' : 'Sort 123', () => model.act('sort'), false, !model.connection);
+      if (hasReturn && model.mine) button(rect(sortX - 75, y + h + 3, 69, rail - 6), 'Return', () => model.act('return', model.selected));
       const bw = (w - 18) / 4;
       const actions = [['Commit', 'commit', model.mine], [model.pool ? 'Draw ' + model.pool : 'Pass', 'draw', model.mine], ['Undo', 'undo', model.changed], ['Reset', 'reset', model.changed]];
-      actions.forEach(([title, key, enabled], i) => button(rect(left + i * (bw + 6), bottom - footer, bw, footer), title, () => model.act(key), key === 'commit' && model.valid, enabled));
+      actions.forEach(([title, key, enabled], i) => button(rect(left + i * (bw + 6), bottom - footer, bw, footer), title, () => model.act(key), key === 'commit' && model.valid, enabled && model.mine));
       return y - 7;
     }
 
@@ -293,7 +296,7 @@
     function scores(y) {
       const w = right - left;
       label('Final scores', left, y + 20, 20);
-      button(rect(right - 110, y, 110, 38), 'Rematch', () => model.act('rematch'), true);
+      button(rect(right - 110, y, 110, 38), 'Rematch', () => model.act('rematch'), true, !model.connection);
       const cols = Math.max(1, Math.floor((w - 24) / 33));
       const heights = model.seats.map(s => 51 + 47 * Math.ceil(s.tiles.length / cols));
       beginPane(board, rect(left, y + 48, w, bottom - y - 48), heights.reduce((a, b) => a + b, 0));
@@ -312,7 +315,8 @@
       const drawn = model.privateDraw;
       if (drawn) tile(drawn, rect(x - 25, mid - 103, 50, 70));
       label(drawn ? 'You drew ' + model.tileName(drawn) : 'Pass to ' + model.seats[model.viewer].name, x, mid, 19, ink, 'center');
-      button(rect(x - 100, mid + 24, 200, 44), drawn ? 'Hide & pass' : 'Reveal rack', () => model.act(drawn ? 'pass-device' : 'reveal'), true);
+      // Separate the handoff controls so a double-tap cannot reveal the next rack.
+      button(rect(x - 100, drawn ? mid + 24 : mid - 72, 200, 44), drawn ? 'Hide & pass' : 'Reveal rack', () => model.act(drawn ? 'pass-device' : 'reveal'), true);
     }
 
     function paint() {
@@ -454,7 +458,7 @@
       const g = gesture;
       if (!g.drag && !g.pan && distance(p, g.start) > 6) {
         clearTimeout(g.timer);
-        if (g.hit?.tile && (!g.offset || (g.pane === shelf && !shelf.max))) lift();
+        if (g.hit?.tile && (!g.offset || !g.pane.max)) lift();
         else g.pan = true;
       }
       if (g.pan && g.pane) scroll(g.pane, g.point.y - p.y);
@@ -499,8 +503,9 @@
         const r = controls[focus];
         if (r.pane) scroll(r.pane, r.y + r.h / 2 - r.pane.box.y - r.pane.box.h / 2);
         request();
-      } else if (e.key === 'Enter' || e.key === ' ') controls[focus]?.action();
-      else return;
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if (!e.repeat) controls[focus]?.action();
+      } else return;
       e.preventDefault();
     });
     const observer = new ResizeObserver(request);

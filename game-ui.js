@@ -59,9 +59,11 @@
   }
 
   function sendOnline(payload) {
-    if (online && online.ws.readyState === 1) {
-      online.ws.send(JSON.stringify(payload));
+    if (!online || online.ws.readyState !== WebSocket.OPEN) {
+      roomNotice('Not connected. Your move was not sent.');
+      return;
     }
+    online.ws.send(JSON.stringify(payload));
   }
 
   function leaveOnline({ clearUrl = true } = {}) {
@@ -171,11 +173,10 @@
 
   function render() {
     if (game === 5) {
-      if (!canvasStage.open) canvasStage.showModal();
-      document.documentElement.classList.add('bg-fs-lock');
       RummikubUI.render({
         ...gameContext(), canvas: gameCanvas,
         exitGame: () => canvasStage.close(),
+        retry: () => reconnectRoom(online),
         toggleFullscreen: toggleCanvasFullscreen,
         changePlayers: (n) => { players = n; start(); },
       });
@@ -429,7 +430,10 @@
   });
 
   function openGameSurface() {
-    if (game !== 5 && !dialog.open) dialog.showModal();
+    if (game === 5) {
+      if (!canvasStage.open) canvasStage.showModal();
+      document.documentElement.classList.add('bg-fs-lock');
+    } else if (!dialog.open) dialog.showModal();
   }
 
   async function toggleCanvasFullscreen() {
@@ -464,6 +468,24 @@
   function roomNotice(message) {
     notice.textContent = message;
     if (canvasStage.open) RummikubUI.repaint();
+  }
+
+  async function reconnectRoom(session) {
+    if (!session || session !== online || session.manualClose || session.connecting) return;
+    clearTimeout(session.reconnectTimer);
+    session.connecting = true;
+    session.connection = 'reconnecting';
+    roomNotice('Connection lost — reconnecting…');
+    if (canvasStage.open) render();
+    try {
+      await connectRoom({ type: 'join', code: session.code, token: session.token }, session);
+    } catch {
+      if (session !== online) return;
+      session.connecting = false;
+      session.connection = 'offline';
+      roomNotice('Could not reconnect to the room.');
+      if (canvasStage.open) render();
+    }
   }
 
   function connectRoom(initialPayload, reconnect = null) {
@@ -552,14 +574,11 @@
           return;
         }
         if (online && online.ws === ws && !online.manualClose && (dialog.open || canvasStage.open)) {
-          const { code, token } = online;
+          const session = online;
+          session.connection = 'reconnecting';
           roomNotice('Connection lost — reconnecting…');
-          online.reconnectTimer = setTimeout(() => {
-            if (!online || online.ws !== ws || online.manualClose) return;
-            connectRoom({ type: 'join', code, token }, online).catch(() => {
-              if (online?.ws === ws) roomNotice('Could not reconnect to the room.');
-            });
-          }, 1500);
+          if (canvasStage.open) render();
+          session.reconnectTimer = setTimeout(() => reconnectRoom(session), 1500);
         }
       });
     });

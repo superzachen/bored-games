@@ -28,6 +28,9 @@ Visit the site over HTTPS (or localhost). On iPhone, open it in Safari and use
 **Share → Add to Home Screen**. On supported desktop and Android browsers, use
 the browser's Install option. Once the service worker has finished caching the
 game files, local play works offline. Live rooms and invites require a connection.
+Updates install in the background and take effect after all old tabs and app
+windows close. Restart the Node server after changing assets so it generates
+a new offline manifest and integrity checks.
 
 Rummikub uses one full-window Canvas for the table and all game controls. Tap
 a tile and then a set, or drag to a set's left/right edge. Drop on empty felt

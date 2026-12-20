@@ -1,4 +1,5 @@
 const { test } = require('node:test');
+const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { WebSocket } = require('ws');
 const { createAppServer } = require('../server.js');
@@ -67,6 +68,49 @@ function connectClient(wsUrl) {
     ws.once('error', reject);
   });
 }
+
+test('the PWA installs a complete shell and serves offline invites without caching private URLs', async () => {
+  const app = await startTestServer();
+  try {
+    const source = await (await fetch(app.baseUrl + '/sw.js')).text();
+    const listeners = {};
+    const assets = new Map();
+    const sandbox = {
+      URL, Request,
+      self: { location: new URL(app.baseUrl), addEventListener: (key, fn) => { listeners[key] = fn; } },
+      caches: {
+        open: async () => ({
+          async addAll(requests) {
+            for (const request of requests) {
+              assert.match(request.integrity, /^sha256-/);
+              const response = await fetch(request);
+              assert.ok(response.ok);
+              assets.set(new URL(request.url).pathname, await response.text());
+            }
+          },
+        }),
+        match: async path => assets.get(path),
+      },
+    };
+    vm.runInNewContext(source, sandbox);
+    let install;
+    listeners.install({ waitUntil: promise => { install = promise; } });
+    await install;
+    const offline = path => {
+      let result;
+      listeners.fetch({ request: new Request(app.baseUrl + path), respondWith: promise => { result = promise; } });
+      return result;
+    };
+    const home = await offline('/?room=ABC123');
+    assert.match(home, /game-canvas/);
+    for (const [, script] of home.matchAll(/<script src="([^"]+)"/g)) assert.ok(await offline('/' + script));
+    assert.equal(offline('/health'), undefined);
+    assert.equal(offline('/ws'), undefined);
+    assert.ok(!assets.has('/?room=ABC123'));
+  } finally {
+    await app.close();
+  }
+});
 
 test('HTTP server serves static app files, health endpoint, and blocks server source', async () => {
   const app = await startTestServer();

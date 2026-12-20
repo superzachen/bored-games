@@ -48,6 +48,21 @@ const STATIC_FILES = new Map([
   ['/vendor/word-tiles-words.js', { file: 'vendor/word-tiles-words.js', type: 'application/javascript; charset=utf-8' }],
 ]);
 
+// Bind each deployed worker to the exact public files it can serve offline.
+// This also makes browsers notice updates when only a game script changed.
+function buildWorker() {
+  const shell = {};
+  for (const [url, { file }] of STATIC_FILES) {
+    if (url === '/sw.js') continue;
+    const bytes = fs.readFileSync(path.join(ROOT, file));
+    shell[url] = 'sha256-' + crypto.createHash('sha256').update(bytes).digest('base64');
+  }
+  const source = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const manifest = JSON.stringify(shell);
+  const version = crypto.createHash('sha256').update(manifest).update(source).digest('hex');
+  return `const CACHE_NAME = 'bored-games-${version}';\nconst SHELL = ${manifest};\n${source}`;
+}
+
 function randomCode(rooms) {
   for (let attempt = 0; attempt < 20; attempt++) {
     const bytes = crypto.randomBytes(6);
@@ -223,6 +238,7 @@ function applyMove(room, seat, msg) {
 
 function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
   const rooms = new Map();
+  const worker = buildWorker();
 
   const server = http.createServer((req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -245,6 +261,11 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
       return;
     }
 
+    if (entry.file === 'sw.js') {
+      res.writeHead(200, { 'Content-Type': entry.type, 'Cache-Control': 'no-cache' });
+      res.end(req.method === 'HEAD' ? undefined : worker);
+      return;
+    }
     fs.readFile(path.join(ROOT, entry.file), (err, data) => {
       if (err) {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });

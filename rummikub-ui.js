@@ -228,7 +228,8 @@
     syncDraft(state, viewer, online);
     const turnKey = state.turnNumber + ':' + state.turn;
     const curtain = !online && !state.over && revealedTurnKey !== turnKey;
-    const ready = !online || online.room.ready;
+    const connection = online?.connection;
+    const ready = !connection && (!online || online.room.ready);
     const mine = ready && !state.over && !curtain && viewer === state.turn;
     const name = i => seatDisplayName(i + 1);
     const seats = state.racks.map((rack, i) => ({
@@ -241,15 +242,20 @@
     const ids = draftTable.map(set => set.map(t => t.id));
     const check = mine ? validateTurn(state, viewer, ids) : { ok: false };
     const fresh = drawn.get(viewer);
-    const status = !ready ? 'Waiting for players…' : mine ? 'Your turn' : name(state.turn) + '’s turn';
+    const status = connection === 'offline' ? 'Disconnected' : connection ? 'Reconnecting…'
+      : !ready ? 'Waiting for players…' : mine ? 'Your turn' : name(state.turn) + '’s turn';
     const meld = computeDraftMeldPoints(state, viewer);
 
     function act(action, id, index, side) {
+      if (online?.connection) {
+        if (action === 'retry' && online.connection === 'offline') ctx.retry();
+        return;
+      }
       ctx.notice.textContent = '';
       if (action === 'rematch' && state.over) return ctx.restartGame();
       if (action === 'players' && !online && state.turnNumber === 1) return ctx.changePlayers(id);
       if (action === 'pass-device') privateDraw = null;
-      if (action === 'reveal' && curtain) {
+      if (action === 'reveal' && curtain && !privateDraw) {
         revealedTurnKey = turnKey;
         playSfx('tileSwish');
       }
@@ -307,7 +313,7 @@
 
     view ??= RummikubCanvas.create(canvas);
     view.update({
-      act, turnKey, seats, viewer, mine, status, curtain, privateDraw,
+      act, turnKey, seats, viewer, mine, status, curtain, privateDraw, connection,
       code: online?.code, exit: ctx.exitGame, fullscreen: ctx.toggleFullscreen,
       notice: ctx.notice, canChoose: !online && state.turnNumber === 1 && !undoStack.length,
       pool: getPoolCount(state), over: state.over, sortMode,

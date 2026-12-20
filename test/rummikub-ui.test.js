@@ -30,6 +30,9 @@ test('local Canvas draw hides the tile before the next player reveals their rack
   assert.equal(view().privateDraw.id, next.id);
   assert.equal(view().curtain, true);
   assert.equal(view().rack.length, 0);
+  view().act('reveal');
+  assert.equal(view().curtain, true);
+  assert.equal(view().rack.length, 0);
   view().act('pass-device');
   assert.equal(view().privateDraw, null);
   view().act('reveal');
@@ -55,6 +58,33 @@ test('Canvas placement, undo, return, commit and final scores use the real rules
   view().act('commit');
   assert.equal(view().over, true);
   assert.equal(view().seats[0].winner, true);
+});
+
+test('a lost connection preserves the draft and blocks submissions until rejoined', () => {
+  const state = rules.sanitizeRummikubState(rules.newRummikub(2), 0);
+  const online = { seat: 1, room: { ready: true, players: [{ connected: true }, { connected: true }] } };
+  const { ctx, view, sent } = table(state, online);
+  const id = view().rack[0].id;
+  view().act('place', id, -1);
+  const oldControls = view();
+  online.connection = 'reconnecting';
+  ctx.notice.textContent = 'Reconnecting…';
+  oldControls.act('draw');
+  ctx.rerender();
+  assert.equal(view().mine, false);
+  assert.equal(ctx.notice.textContent, 'Reconnecting…');
+  online.connection = 'offline';
+  ctx.rerender();
+  let retries = 0;
+  ctx.retry = () => retries++;
+  view().act('commit');
+  view().act('retry');
+  assert.equal(retries, 1);
+  assert.equal(sent.length, 0);
+  ctx.online = { ...online, connection: undefined };
+  ctx.rerender();
+  assert.equal(view().mine, true);
+  assert.equal(view().table[0].tiles[0].id, id);
 });
 
 test('Canvas online draw waits for server state, plays once and keeps the tile private', () => {
