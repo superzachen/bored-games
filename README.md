@@ -32,11 +32,21 @@ Updates install in the background and take effect after all old tabs and app
 windows close. Restart the Node server after changing assets so it generates
 a new offline manifest and integrity checks.
 
-Rummikub uses one full-window Canvas for the table and all game controls. Tap
+Chess, Checkers, Four in a Row, City Tycoon and Rummikub use full-window,
+high-DPI Canvas boards. Word Tiles and room forms use HTML for keyboard input.
+Use Tab or the arrow keys to cycle controls, Enter to choose, and Escape to exit.
+
+- **Chess and Checkers:** Drag a piece or tap it and then a highlighted square.
+  Choose a promotion piece below the chessboard. Forced jumps stay selected.
+- **Four in a Row:** Tap anywhere in a column to drop a disc.
+- **City Tycoon:** Pinch or use +/− to zoom, drag to pan, and tap Fit to reset.
+  Select a space to inspect it, build, or mortgage. Use Trade to choose a
+  partner, set cash amounts and select deeds on either side of an offer.
+
+**Rummikub:** Tap
 a tile and then a set, or drag to a set's left/right edge. Drop on empty felt
 to make a new set. On touchscreens, swipe to scroll crowded tables or racks;
-hold a tile briefly before dragging. Pinch the table to resize tiles. Keyboard:
-Tab or arrow keys cycle actions, Enter activates, Escape exits. In local play,
+hold a tile briefly before dragging. Pinch the table to resize tiles. In local play,
 tap the player count before placing tiles to deal for 2–4 players.
 
 ## Deploy online (free on Render)

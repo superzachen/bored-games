@@ -136,6 +136,11 @@
     return tycoonGroupSpaces(group).every((idx) => state.owners[idx] === playerIndex && !state.mortgaged[idx]);
   }
 
+  // Multiply before dividing so an exact whole-dollar cost never rounds up by $1.
+  function redemptionCost(space) {
+    return Math.ceil(space.price * 55 / 100);
+  }
+
   function tycoonRent(state, index, diceSum = 7) {
     const space = TYCOON_BOARD[index];
     if (!space) return 0;
@@ -624,7 +629,7 @@
       const space = TYCOON_BOARD[idx];
       if (!space || !BUYABLE_TYPES.has(space.type) || state.owners[idx] !== player.id) return 'You do not own that property.';
       if (!state.mortgaged[idx]) return 'That property is not mortgaged.';
-      const cost = Math.ceil(space.price * 0.55);
+      const cost = redemptionCost(space);
       if (player.cash < cost) return `You need $${cost} to unmortgage ${space.name}.`;
       player.cash -= cost;
       state.mortgaged[idx] = false;
@@ -665,6 +670,7 @@
     newTycoon,
     tycoonHasMonopoly,
     tycoonRent,
+    redemptionCost,
     startTokenSelect,
     pickToken,
     finalizeTokens,
