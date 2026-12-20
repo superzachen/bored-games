@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = 'bored-games-sfx-muted';
+  const MASTER_GAIN = 0.85;
   let ctx = null;
   let master = null;
   let noiseBuffer = null;
@@ -18,7 +19,7 @@
     if (!ctx) {
       ctx = new AudioCtx();
       master = ctx.createGain();
-      master.gain.value = 0.34;
+      master.gain.value = MASTER_GAIN;
       master.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') {
@@ -43,7 +44,7 @@
       /* ignore storage errors */
     }
     if (master && ctx) {
-      master.gain.setTargetAtTime(muted ? 0 : 0.34, ctx.currentTime, 0.015);
+      master.gain.setTargetAtTime(muted ? 0 : MASTER_GAIN, ctx.currentTime, 0.015);
     }
   }
 
