@@ -120,14 +120,19 @@ test('recordMatch tracks per-game records, streaks, head-to-head opponents, and 
 test('Trekking results and multiplayer presets are retained in the profile', () => {
   const storage = memoryStorage();
   GameProfile.reload(storage);
-  GameProfile.recordMatch({ game: 'trekking', mode: 'online', outcome: 'win', summary: '37 VP', players: ['A', 'B'], opponents: ['B'] }, storage);
-  GameProfile.savePreset({ game: 'trekking', maxPlayers: 4 }, storage);
+  const players = ['A', 'B', 'C', 'D', 'E'];
+  GameProfile.recordMatch({ game: 'trekking', mode: 'online', outcome: 'win', summary: '37 VP', players, opponents: players.slice(1) }, storage);
+  GameProfile.savePreset({ game: 'trekking', maxPlayers: 5 }, storage);
+  GameProfile.saveActiveRoom({ game: 'trekking', code: 'TREK55', players, seat: 5, maxPlayers: 5 }, storage);
   const loaded = GameProfile.reload(storage);
   assert.equal(loaded.stats.trekking.wins, 1);
   assert.equal(loaded.history[0].game, 'trekking');
   assert.equal(loaded.history[0].summary, '37 VP');
   assert.equal(loaded.presets[0].game, 'trekking');
-  assert.equal(loaded.presets[0].maxPlayers, 4);
+  assert.equal(loaded.presets[0].maxPlayers, 5);
+  assert.equal(loaded.activeRooms[0].seat, 5);
+  assert.deepEqual(loaded.activeRooms[0].players, players);
+  assert.deepEqual(loaded.history[0].opponents, players.slice(1));
 });
 
 test('clearStats keeps identity and notifies subscribers', () => {

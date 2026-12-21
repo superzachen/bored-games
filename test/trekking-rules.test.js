@@ -1,303 +1,347 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { nodes, regions, edges } = require('../trekking-map.js');
-const {
-  COLORS, JOURNEYS, TOURS, HAND_LIMIT, REGION_VP, newTrekking, routesFrom, tourPayment, journeyAvailable,
-  trekkingAction, scoreGame, sanitizeTrekkingState,
-} = require('../trekking-rules.js');
-
-const random = () => 0.42;
-const setup = (n = 2) => newTrekking(n, random);
-const act = (s, kind, data) => trekkingAction(s, { kind, ...data }, s.turn, random);
-const card = (value, color = 0, id = `test-${value}-${color}`) => ({ value, color, id });
+const { nodes, regions, edges, wraps } = require('../trekking-map.js');
+const R = require('../trekking-rules.js');
+const { TREK, SOUVENIRS, TOURS, JOURNEYS } = R;
+const random = () => .42;
+const setup = (count = 2) => R.newTrekking(count, random);
+const turn = (s, kind, args = {}) => R.trekkingAction(s, { kind, ...args }, s.turn, random);
+const ok = (s, kind, args) => assert.equal(turn(s, kind, args), null);
+const cards = (...pips) => pips.map((color, i) => ({ id: `test-${i}`, color, value: 1 }));
 const allTrek = s => [...s.deck, ...s.discard, ...s.market, ...s.players.flatMap(p => p.hand)].map(c => c.id).sort();
-
-function prepareTour(s, id) {
-  s.tourMarket[0] = id;
-  s.tourDeck = s.tourDeck.filter(t => t !== id);
+function active(at = 'teo', count = 2, phase = 'choose') {
+  const s = setup(count);
+  s.players.forEach((p, i) => { p.at = [at, 'as', 'af', 'oc', 'eu'][i]; });
+  s.phase = phase; s.turnNumber = 1;
+  return s;
+}
+function pay(s, id, kind = 'tour', discount = 0) {
   const p = s.players[s.turn];
-  p.at = id;
-  p.hand = TOURS[id].cost.map((c, i) => card(i + 2, c, `payment-${i}`));
-  return p;
+  p.hand = cards(...TOURS[id].cost.slice(discount));
+  ok(s, kind, { cards: p.hand.map(c => c.id) });
 }
 
-test('Trekking setup connects all six regions and deals distinct starting seats and complete displays', () => {
+test('The first-edition atlas includes all 48 named destinations and six airports, with both Pacific links', () => {
+  const regionCards = [
+    ['Banff', 'Yellowstone', 'Grand Canyon', 'Teotihuacan', 'Chichén Itzá', 'Old Havana', 'National Mall', 'Niagara Falls'],
+    ['Galápagos Islands', 'Angel Falls', 'Lençóis Maranhenses', 'Christ the Redeemer', 'Iguazú Falls', 'Torres del Paine', 'Salar de Uyuni', 'Machu Picchu'],
+    ['Cliffs of Moher', 'Preikestolen', "Fisherman's Bastion", 'Eiffel Tower', 'Sagrada Familia', 'Colosseum', 'Alhambra', 'Acropolis of Athens'],
+    ['Jemaa el-Fna', 'Timbuktu', 'Pyramids of Giza', 'Petra', 'Serengeti', 'Victoria Falls', 'Kruger', 'Table Mountain'],
+    ['Kremlin & Red Square', 'Cappadocia', 'Great Wall of China', 'Terracotta Army', 'Mount Fuji', 'Zhangjiajie', 'Taj Mahal', 'Mysore Palace'],
+    ['Bagan Temples', 'Ha Long Bay', 'Angkor Wat', 'Borobudur', 'Uluru', 'Great Barrier Reef', 'Sydney Opera House', 'Milford Sound'],
+  ];
   assert.equal(regions.length, 6);
-  assert.equal(Object.keys(nodes).length, 36);
+  for (let region = 0; region < regions.length; region++) {
+    const spots = Object.values(nodes).filter(n => n.region === region);
+    assert.deepEqual(spots.filter(n => !n.airport).map(n => n.name).sort(), regionCards[region].slice().sort());
+    assert.equal(spots.filter(n => n.airport).length, 1);
+    assert.equal(spots.filter(n => n.cubesAt === 3).length, 1);
+    assert.equal(spots.filter(n => n.cubesAt === 4).length, 1);
+  }
+  assert.deepEqual(wraps, [['can', 'fuj'], ['sal', 'syd']]);
+  for (const [a, b] of [...wraps, ['nia', 'moh'], ['hav', 'ang'], ['chr', 'tim'], ['kru', 'ulu'], ['fis', 'kre'], ['pet', 'cap'], ['taj', 'bag']]) {
+    assert.ok(nodes[a].neighbors.includes(b), `${a} → ${b}`);
+  }
   assert.equal(edges.length, new Set(edges.map(ab => ab.slice().sort().join('-'))).size);
-  const visited = new Set(['0hub']);
+  const visited = new Set(['na']);
   for (const id of visited) for (const next of nodes[id].neighbors) {
-    assert.ok(nodes[next].neighbors.includes(id));
-    visited.add(next);
+    assert.ok(nodes[next].neighbors.includes(id)); visited.add(next);
   }
-  assert.equal(visited.size, Object.keys(nodes).length);
-  for (const count of [2, 3, 4]) {
-    const s = setup(count);
-    assert.equal(s.players.length, count);
-    assert.equal(new Set(s.players.map(p => p.at)).size, count);
-    assert.equal(s.turn, 0);
-    assert.equal(s.actions, 2);
-    assert.equal(s.round, 1);
-    for (const p of s.players) {
-      assert.ok(nodes[p.at].airport);
-      assert.equal(p.hand.length, 3);
-      assert.deepEqual(p.suitcase, [0, 0, 0, 0]);
-    }
-    for (const n of Object.values(nodes)) {
-      assert.equal(Object.hasOwn(s.souvenirs, n.id), !n.airport);
-      assert.equal(Object.hasOwn(TOURS, n.id), !n.airport);
-    }
-    assert.deepEqual(COLORS.map((_, i) => Object.values(s.souvenirs).filter(c => c === i).length).sort(), [7, 7, 8, 8]);
-    assert.equal(s.market.length, 5);
+  assert.equal(visited.size, 54);
+});
+
+test('Setup stocks 36/42/48 destinations, 75 Trek cards, two Journey families and privately assigned region tokens', () => {
+  const expected = [36, 42, 48, 48];
+  for (let n = 2; n <= 5; n++) {
+    const s = setup(n);
+    assert.equal(s.phase, 'setup');
+    assert.equal(s.players.length, n);
+    assert.ok(s.players.every(p => p.at === null && p.hand.length === 3 && p.suitcase.every(c => c === 0)));
+    assert.equal(s.market.length, 4);
     assert.equal(s.tourMarket.length, 4);
-    assert.deepEqual([...s.tourDeck, ...s.tourMarket].sort(), Object.keys(TOURS).sort());
-    assert.equal(allTrek(s).length, 60);
-    assert.equal(new Set(allTrek(s)).size, 60);
-    for (let color = 0; color < COLORS.length; color++) for (let value = 1; value <= 5; value++) {
-      assert.equal(allTrek(s).filter(id => id.startsWith(`${color}-${value}-`)).length, 6 - value);
+    assert.equal(s.tourDeck.length, 44);
+    assert.deepEqual([...s.tourMarket, ...s.tourDeck].sort(), Object.keys(TOURS).sort());
+    assert.equal(new Set(allTrek(s)).size, 75);
+    for (const color of Object.keys(TREK)) for (const value of [1, 2, 3]) {
+      assert.equal(allTrek(s).filter(id => id.startsWith(`${color}${value}-`)).length, [7, 5, 3][value - 1]);
     }
-    assert.equal(new Set(s.journeys).size, 3);
-    assert.ok(s.journeys.every(id => Object.hasOwn(JOURNEYS, id)));
+    assert.equal(Object.keys(s.souvenirs).length, expected[n - 2]);
+    for (const id of Object.keys(nodes)) assert.equal(Object.hasOwn(s.souvenirs, id), nodes[id].cubesAt <= n);
+    const amounts = SOUVENIRS.map((_, color) => Object.values(s.souvenirs).filter(c => c === color).length);
+    assert.deepEqual(amounts, n === 3 ? [10, 11, 11, 10] : Array(4).fill(n === 2 ? 9 : 12));
+    assert.deepEqual(s.journeys.map(id => JOURNEYS[id].face), ['A', 'B']);
+    assert.equal(s.regionTokens.length, 6);
+    assert.ok(s.regionTokens.every(v => v >= 2 && v <= 6));
+    assert.deepEqual(s.tokens, { 3: 18, 5: 12 });
   }
-  assert.throws(() => setup(5), /2–4/);
+  assert.throws(() => setup(6), /2–5/);
 });
 
-test('Trek draws refill the market, recycle discards and respect the two-action budget', () => {
-  const s = setup();
-  const before = allTrek(s);
-  s.discard.push(...s.deck.splice(0));
-  const first = s.market[0];
-  assert.match(act(s, 'draw', { card: 'not-in-market' }), /display/);
-  assert.equal(act(s, 'draw', { card: first.id }), null);
-  assert.ok(s.players[0].hand.includes(first));
-  assert.equal(s.market.length, 5);
-  assert.notEqual(s.market[0].id, first.id);
-  assert.equal(s.discard.length, 0);
-  assert.equal(act(s, 'draw', { card: 'blind' }), null);
-  assert.equal(s.actions, 0);
-  assert.match(act(s, 'draw', { card: 'blind' }), /No actions/);
-  assert.equal(s.players[0].hand.length, 5);
-  assert.deepEqual(allTrek(s), before);
-});
-
-test('End turn validates the 12-card cap and ignores forged or stale actions', () => {
-  const s = setup();
-  const before = allTrek(s);
-  s.players[0].hand.push(...s.deck.splice(-10));
-  const ids = s.players[0].hand.map(c => c.id);
-  const untouched = structuredClone(s);
-  assert.match(act(s, 'end', { cards: [ids[0], ids[0]] }), /exactly 1/);
-  assert.match(act(s, 'end', { cards: ['fake'] }), /exactly 1/);
-  assert.match(act(s, 'end'), /exactly 1/);
-  assert.match(trekkingAction(s, { kind: 'end' }, 1), /not your turn/);
-  assert.match(act(s, 'end', { cards: [ids[2]], revision: 4 }), /changed/);
-  assert.deepEqual(s, untouched);
-  assert.equal(act(s, 'end', { cards: [ids[2]], revision: 0 }), null);
-  assert.equal(s.players[0].hand.length, HAND_LIMIT);
-  assert.equal(s.discard[0].id, ids[2]);
-  assert.equal(s.turn, 1);
-  assert.equal(s.actions, 2);
-  assert.deepEqual(allTrek(s), before);
-});
-
-test('Reachability requires exact distance, never repeats a stop and permits transit through occupied stops', () => {
-  const s = setup();
-  s.players[0].at = '0hub';
-  s.players[1].at = '0ban';
-  const one = routesFrom(s, 0, 1);
-  assert.ok(!one.has('0ban'));
-  assert.ok(!one.has('0can'));
-  assert.ok(one.has('0nia'));
-  const two = routesFrom(s, 0, 2);
-  assert.deepEqual(two.get('0yel'), ['0hub', '0ban', '0yel']);
-  assert.ok(!two.has('0hub'));
-  assert.ok(!two.has('0ban'));
-  // A tree-like cul-de-sac with its only inbound edge cannot be used to pad a route.
-  assert.ok(!routesFrom(s, 0, 3).has('1hub'));
-  for (let steps = 1; steps < 36; steps++) for (const [to, path] of routesFrom(s, 0, steps)) {
-    assert.equal(path.at(-1), to);
-    assert.equal(path.length, steps + 1);
-    assert.equal(new Set(path).size, path.length);
-    for (let j = 1; j < path.length; j++) assert.ok(nodes[path[j - 1]].neighbors.includes(path[j]));
+test('Airports are chosen in seat order and a free optional flight precedes compulsory movement', () => {
+  const s = setup(5);
+  for (const id of ['na', 'sa', 'eu', 'as', 'af']) {
+    assert.match(turn(s, 'start', { to: 'ban' }), /starting airport/);
+    if (id !== 'na') assert.match(turn(s, 'start', { to: 'na' }), /unoccupied/);
+    ok(s, 'start', { to: id });
   }
+  assert.equal(s.turn, 0);
+  assert.equal(s.turnNumber, 1);
+  assert.equal(s.phase, 'fly');
+  assert.match(turn(s, 'fly', { to: 'af' }), /empty airport/);
+  ok(s, 'fly', { to: 'oc' });
+  assert.equal(s.players[0].at, 'oc');
+  assert.equal(s.phase, 'move');
+  assert.equal(s.players[0].hand.length, 3);
+  assert.match(turn(s, 'draw', { card: 'blind' }), /must move/);
 });
 
-test('Movement spends multiple unique cards, only collects on landing and immediately awards the last cube bonus', () => {
-  const s = setup();
-  const p = s.players[0];
-  p.at = '0hub';
-  s.players[1].at = '5hub';
-  p.hand = [card(1), card(1, 1)];
-  const ids = p.hand.map(c => c.id);
-  const cube = s.souvenirs['0yel'];
-  const before = structuredClone(s);
-  assert.match(act(s, 'move', { cards: [ids[0], ids[0]], to: '0yel' }), /exact distance/);
-  assert.match(act(s, 'move', { cards: ids, to: '0hub' }), /exact distance/);
-  assert.match(act(s, 'move', { cards: [ids[0]], to: '0can' }), /exact distance/);
-  assert.deepEqual(s, before);
-  assert.equal(act(s, 'move', { cards: ids, to: '0yel' }), null);
-  assert.equal(p.suitcase[cube], 1);
-  assert.equal(p.hand.length, 0);
-  assert.equal(s.discard.length, 2);
-  assert.equal(p.at, '0yel');
-  assert.ok(Object.hasOwn(s.souvenirs, '0ban'));
-  assert.ok(!Object.hasOwn(s.souvenirs, '0yel'));
-  assert.equal(s.regionOwners[0], null);
-  for (const id of ['0ban', '0nia', '0chi']) delete s.souvenirs[id];
-  p.hand = [card(1)];
-  assert.equal(act(s, 'move', { cards: ['test-1-0'], to: '0can' }), null);
-  assert.equal(s.regionOwners[0], 0);
-  assert.deepEqual(p.regions, [0]);
-  assert.equal(scoreGame(s).scores[0].regions, REGION_VP);
-});
-
-test('Tours require the matching location and distinct cards for every color pip; refill and award the perk', () => {
-  const s = setup(), id = '0ban'; // has a bonus draw
-  const p = prepareTour(s, id);
-  const [color] = TOURS[id].cost;
-  const withCost = [...p.hand];
-  p.hand.pop();
-  assert.match(act(s, 'tour', { tour: id }), /required Trek colors/);
-  p.hand = [...withCost, card(1, color, 'low')];
-  assert.ok(tourPayment(p.hand, id).some(c => c.id === 'low'));
-  p.at = '0hub';
-  assert.match(act(s, 'tour', { tour: id }), /face-up Tour/);
-  p.at = id;
-  assert.match(act(s, 'tour', { tour: '0yel' }), /face-up Tour/);
-  const next = s.tourDeck.at(-1), bonus = s.deck.at(-1);
-  assert.equal(act(s, 'tour', { tour: id }), null);
-  assert.deepEqual(p.tours, [id]);
-  assert.equal(s.tourMarket[0], next);
-  assert.equal(s.tourMarket.length, 4);
-  assert.equal(scoreGame(s).scores[0].tours, TOURS[id].vp);
-  assert.ok(p.hand.includes(bonus));
-  assert.equal(p.hand.length, 2);
-  assert.equal(s.discard.length, TOURS[id].cost.length);
-});
-
-test('Express Journey is exact, picks up a cube and is usable once per traveler', () => {
-  const s = setup();
-  s.journeys = ['express'];
-  s.players[0].at = '0hub';
-  s.players[1].at = '5hub';
-  const hand = s.players[0].hand;
-  assert.match(act(s, 'journey', { journey: 'express', to: '0hub' }), /exactly 2/);
-  assert.equal(act(s, 'journey', { journey: 'express', to: '0can' }), null);
-  assert.equal(s.players[0].at, '0can');
-  assert.equal(s.players[0].hand, hand);
-  assert.equal(s.players[0].suitcase.reduce((a, b) => a + b), 1);
-  assert.match(act(s, 'journey', { journey: 'express', to: '0hub' }), /not available/);
-  assert.ok(journeyAvailable(s, 1, 'express'));
-});
-
-test('Supplies, exchange and journal Journeys enforce availability and apply their effects', () => {
-  const s = setup(), p = s.players[0];
-  s.journeys = ['supplies', 'exchange', 'journal'];
-  assert.ok(!journeyAvailable(s, 0, 'express'));
-  assert.equal(act(s, 'journey', { journey: 'supplies' }), null);
-  assert.equal(p.hand.length, 5);
-  assert.match(act(s, 'journey', { journey: 'exchange', from: 0, to: 2 }), /not available/);
-  p.suitcase = [2, 0, 0, 0];
-  assert.match(act(s, 'journey', { journey: 'exchange', from: 0, to: 0 }), /different color/);
-  assert.equal(act(s, 'journey', { journey: 'exchange', from: 0, to: 2 }), null);
-  assert.deepEqual(p.suitcase, [1, 0, 1, 0]);
-  assert.deepEqual(s.reserve, [3, 2, 1, 2]);
-  assert.equal(act(s, 'end'), null);
-  assert.equal(act(s, 'end'), null);
-  assert.equal(act(s, 'journey', { journey: 'journal' }), null);
-  assert.equal(scoreGame(s).scores[0].journeys, 2);
-});
-
-test('A fifth Tour sets the finale without skipping any turns in a four-seat round', () => {
-  const s = setup(4), id = '2nor';
-  assert.equal(act(s, 'end'), null);
-  const p = prepareTour(s, id);
-  p.tours = ['0ban', '0nia', '1igu', '5mil'];
-  assert.equal(act(s, 'tour', { tour: id }), null);
-  assert.deepEqual(s.finale, { player: 1, round: 1, reason: 'tours' });
-  assert.equal(s.over, false);
-  assert.equal(act(s, 'draw', { card: 'blind' }), null);
-  assert.equal(act(s, 'end'), null);
-  assert.equal(s.turn, 2);
-  assert.equal(act(s, 'end'), null);
-  assert.equal(s.turn, 3);
-  assert.equal(s.over, false);
-  assert.equal(act(s, 'end'), null);
-  assert.equal(s.round, 1);
-  assert.equal(s.turnNumber, 4);
-  assert.equal(s.actions, 0);
-  assert.equal(s.over, true);
-  assert.deepEqual(s.winners, [1]);
-  assert.match(act(s, 'end'), /over/);
-});
-
-test('The fifth emptied region and the last Tour-deck refill also trigger the final round', () => {
-  const region = setup();
-  region.regionOwners = [0, 0, 1, 1, null, null];
-  region.souvenirs = { '4ang': 0, '5ulu': 2 };
-  region.players[0].at = '4hub';
-  region.players[0].hand = [card(1)];
-  region.players[1].at = '2hub';
-  assert.equal(act(region, 'move', { cards: ['test-1-0'], to: '4ang' }), null);
-  assert.equal(region.finale.reason, 'regions');
-  assert.equal(region.regionOwners[4], 0);
-  const tour = setup();
-  act(tour, 'end'); // last seat triggers, but may still finish its own turn
-  prepareTour(tour, '3giz');
-  tour.tourDeck = ['2acr'];
-  assert.equal(act(tour, 'tour', { tour: '3giz' }), null);
-  assert.equal(tour.tourMarket[0], '2acr');
-  assert.equal(tour.finale.reason, 'deck');
-  assert.equal(tour.over, false);
-  assert.equal(act(tour, 'end'), null);
-  assert.equal(tour.over, true);
-  assert.equal(tour.turnNumber, 2);
-});
-
-test('Majority scoring shares occupied prizes, excludes zero totals and applies two-player prizes', () => {
-  const s = setup(4);
-  const cubes = [[3, 1, 0, 1], [3, 2, 0, 1], [1, 1, 0, 1], [0, 0, 4, 1]];
-  s.players.forEach((p, i) => { p.suitcase = cubes[i]; });
-  assert.deepEqual(scoreGame(s).scores.map(p => p.majorities), [[4, 1, 0, 2], [4, 5, 0, 2], [0, 1, 0, 2], [0, 0, 5, 2]]);
-  const two = setup();
-  two.players[0].suitcase = [3, 1, 0, 0];
-  two.players[1].suitcase = [1, 1, 0, 4];
-  assert.deepEqual(scoreGame(two).scores.map(p => p.majorities), [[5, 2, 0, 0], [0, 2, 0, 5]]);
-});
-
-test('Tiebreaks rank Tours then souvenir count, sharing a truly tied victory', () => {
-  const s = setup();
-  s.players[0].regions = [0];
-  const five = Object.values(TOURS).find(t => t.vp === 5);
-  s.players[1].tours = [five.id];
-  assert.deepEqual(scoreGame(s).scores.map(p => p.total), [5, 5]);
-  assert.deepEqual(scoreGame(s).winners, [1]);
-  s.players[0].tours = [five.id];
-  s.players[0].regions = [];
-  s.players[0].suitcase = [0, 2, 0, 0];
-  s.players[1].suitcase = [0, 0, 1, 0];
-  assert.deepEqual(scoreGame(s).scores.map(p => p.total), [10, 10]);
-  assert.deepEqual(scoreGame(s).winners, [0]);
-  s.players[1].suitcase[2]++;
-  assert.deepEqual(scoreGame(s).winners, [0, 1]);
-});
-
-test('Serialization exposes only the viewer hand and pile counts, including after a blind draw or finish', () => {
+test('First traveler selection rotates airport placement and play back to that seat', () => {
   const s = setup(3);
-  assert.equal(act(s, 'draw', { card: 'blind' }), null);
-  s.over = true;
-  const view = sanitizeTrekkingState(s, 1), unseen = sanitizeTrekkingState(s);
-  assert.deepEqual(view.players.map(p => p.handCount), [4, 3, 3]);
-  assert.deepEqual(view.players.map(p => p.hand), [[], s.players[1].hand, []]);
-  assert.ok(unseen.players.every(p => p.hand.length === 0));
-  assert.equal(view.deckCount, s.deck.length);
-  assert.equal(view.tourDeckCount, s.tourDeck.length);
-  assert.deepEqual(view.last, { kind: 'draw', player: 0 });
-  const json = JSON.stringify(view);
-  for (const card of [...s.players[0].hand, ...s.players[2].hand, ...s.deck, ...s.discard]) {
-    assert.ok(!json.includes(`"${card.id}"`));
+  ok(s, 'lead', { player: 2, beginner: true });
+  assert.equal(s.firstPlayer, 2);
+  assert.deepEqual(s.journeys, ['exchange', 'catch']);
+  ok(s, 'start', { to: 'eu' });
+  ok(s, 'start', { to: 'na' });
+  ok(s, 'start', { to: 'af' });
+  assert.equal(s.turn, 2);
+  assert.equal(s.phase, 'fly');
+  assert.deepEqual(s.players.map(p => p.at), ['na', 'af', 'eu']);
+});
+
+test('Exact-distance movement blocks occupied transit and endpoints and refuses repeated connections', () => {
+  const s = active('na', 2, 'move');
+  s.players[1].at = 'mal';
+  const p = s.players[0]; p.hand = cards('b', 'r');
+  assert.deepEqual([...R.routesFrom(s, 0, 1).keys()], ['teo']);
+  assert.ok(!R.routesFrom(s, 0, 2).has('nia'));
+  const snapshot = structuredClone(s);
+  assert.match(turn(s, 'move', { cards: ['test-0', 'test-1'], to: 'na', path: ['na', 'teo', 'na'] }), /exact distance/);
+  assert.match(turn(s, 'move', { cards: ['test-0', 'test-0'], to: 'chi' }), /exact distance/);
+  assert.match(turn(s, 'move', { cards: ['test-0'], to: 'can' }), /exact distance/);
+  assert.match(turn(s, 'move', { cards: ['test-0', 'test-1'], to: 'hav', path: ['na', 'mal', 'hav'] }), /exact distance/);
+  assert.deepEqual(s, snapshot);
+  s.souvenirs = { teo: 1, chi: 3 };
+  ok(s, 'move', { cards: ['test-0', 'test-1'], to: 'chi' });
+  assert.deepEqual(s.lastMove, ['na', 'teo', 'chi']);
+  assert.equal(s.players[0].at, 'chi');
+  assert.deepEqual(p.suitcase, [0, 0, 0, 1]);
+  assert.equal(s.souvenirs.teo, 1);
+  assert.equal(s.regionOwners[0], null);
+  assert.equal(s.discard.length, 2);
+  assert.equal(s.phase, 'choose');
+});
+
+test('A destination can be revisited by a fresh connection, but a move must end at a different stop', () => {
+  const s = active('na', 2, 'move');
+  const p = s.players[0];
+  p.hand = [{ id: 'seven-a', color: 'p', value: 3 }, { id: 'seven-b', color: 'r', value: 3 }, { id: 'seven-c', color: 'r', value: 1 }];
+  const route = ['na', 'teo', 'can', 'yel', 'ban', 'nia', 'mal', 'na'];
+  assert.match(turn(s, 'move', { cards: p.hand.map(c => c.id), to: 'na', path: route }), /exact distance/);
+  // A seven-leg loop from Niagara plus the Atlantic link uses eight distinct edges.
+  p.at = 'nia'; p.hand[2].value = 2;
+  const valid = ['nia', 'ban', 'yel', 'can', 'teo', 'na', 'mal', 'nia', 'moh'];
+  assert.ok(R.routesFrom(s, 0, 8).has('moh'));
+  ok(s, 'move', { cards: p.hand.map(c => c.id), to: 'moh', path: valid });
+  assert.equal(p.at, 'moh');
+});
+
+test('Movement is skipped automatically only if no card or legal path exists', () => {
+  const s = active('na', 3, 'fly');
+  s.players[1].at = 'teo'; s.players[2].at = 'mal';
+  assert.equal(R.mustMove(s, 0), false);
+  ok(s, 'skip');
+  assert.equal(s.phase, 'choose');
+  s.phase = 'fly'; s.players[1].at = 'eu'; s.players[0].hand = [];
+  ok(s, 'skip');
+  assert.equal(s.phase, 'choose');
+});
+
+test('Draw Two refills the chosen slot and recycles the discard pile with no hand limit', () => {
+  const s = active(), p = s.players[0], originals = allTrek(s);
+  p.hand.push(...s.deck.splice(-15));
+  s.discard.push(...s.deck.splice(0));
+  const first = s.market[1], left = s.market[0], right = s.market[2];
+  assert.match(turn(s, 'draw', { card: 'forged' }), /display/);
+  ok(s, 'draw', { card: first.id });
+  assert.ok(p.hand.includes(first));
+  assert.equal(s.turn, 0);
+  assert.equal(s.phase, 'draw');
+  assert.equal(s.market.length, 4);
+  assert.deepEqual([s.market[0], s.market[2]], [left, right]);
+  assert.equal(s.discard.length, 0);
+  assert.match(turn(s, 'journey'), /second Trek card/);
+  ok(s, 'draw', { card: 'blind' });
+  assert.equal(p.hand.length, 20);
+  assert.equal(s.turn, 1);
+  assert.deepEqual(allTrek(s), originals);
+});
+
+test('Exact Tour data uses all five icon types and the four published base point values', () => {
+  assert.equal(Object.keys(TOURS).length, 48);
+  assert.deepEqual([...new Set(Object.values(TOURS).map(t => t.vp))].sort((a, b) => a - b), [10, 12, 16, 18, 20]);
+  assert.deepEqual([...new Set(Object.values(TOURS).flatMap(t => t.cost))].sort(), Object.keys(TREK).sort());
+  assert.deepEqual(TOURS.ban, { cost: ['b', 'b'], vp: 12 });
+  assert.deepEqual(TOURS.moh, { cost: ['b', 'b', 'b'], vp: 20 });
+  assert.deepEqual(TOURS.giz, { cost: ['r', 'p', 'y'], vp: 16 });
+  assert.deepEqual(TOURS.ree, { cost: ['b', 'b', 'r'], vp: 18 });
+  assert.deepEqual(TOURS.syd, { cost: ['r', 'r'], vp: 12 });
+});
+
+test('Tours spend chosen pips, slide older cards right and take the exact slot token', () => {
+  const s = active('ban');
+  s.tourMarket = ['can', 'chi', 'ban', 'teo']; s.tourDeck = ['fuj'];
+  s.players[0].hand = cards('b', 'g', 'b');
+  assert.match(turn(s, 'tour', { cards: ['test-0', 'test-1'] }), /matching/);
+  ok(s, 'tour', { cards: ['test-0', 'test-2'] });
+  assert.deepEqual(s.tourMarket, ['fuj', 'can', 'chi', 'teo']);
+  assert.equal(s.players[0].tokens, 3);
+  assert.deepEqual(s.players[0].tours, ['ban']);
+  assert.deepEqual(s.players[0].hand, [cards('b', 'g')[1]]);
+  assert.equal(s.tokens[3], 17);
+  assert.equal(s.finale, null); // Tour deck exhaustion does not end the first edition.
+  const other = active('teo');
+  other.tourMarket = ['can', 'chi', 'ban', 'teo']; other.tokens[5] = 1;
+  pay(other, 'teo');
+  assert.equal(other.players[0].tokens, 5);
+  assert.equal(R.tourSlotBonus(other, 2), 0);
+  assert.equal(R.tourSlotBonus(other, 3), 3);
+});
+
+test('The fifth Tour and fifth emptied region end only after the triggering seat completes its turn', () => {
+  const tour = active('fuj', 4);
+  tour.tourMarket = ['ban', 'can', 'mac', 'fuj'];
+  tour.players[0].tours = ['chi', 'mys', 'gal', 'ang'];
+  pay(tour, 'fuj');
+  assert.deepEqual(tour.finale, { reason: 'tours', player: 0 });
+  assert.equal(tour.over, true);
+  assert.equal(tour.turn, 0); // seats two through four do not get another turn
+  const region = active('na', 4, 'move');
+  region.souvenirs = { teo: 0, kre: 1 }; region.regionOwners = [null, 1, 1, 1, null, 3];
+  region.players[0].hand = cards('p');
+  ok(region, 'move', { cards: ['test-0'], to: 'teo' });
+  assert.deepEqual(region.finale, { reason: 'regions', player: 0 });
+  assert.equal(region.over, false);
+  assert.equal(region.regionOwners[0], 0);
+  assert.deepEqual(region.players[0].regions, [0]);
+  ok(region, 'draw', { card: 'blind' }); assert.equal(region.over, false);
+  ok(region, 'draw', { card: 'blind' }); assert.equal(region.over, true);
+  assert.equal(region.scores[0].regions, region.regionTokens[0]);
+});
+
+test('Journeys are distributed in A/B pairs, cost two matching cards and are reusable', () => {
+  assert.equal(Object.values(JOURNEYS).filter(j => j.face === 'A').length, 6);
+  assert.equal(Object.values(JOURNEYS).filter(j => j.face === 'B').length, 6);
+  const s = active('teo'); s.journeys = ['stay', 'catch'];
+  s.players[0].hand = cards('r', 'g', 'r');
+  assert.match(turn(s, 'journey', { journey: 'stay', cards: ['test-0', 'test-1'] }), /matching/);
+  assert.match(turn(s, 'journey', { journey: 'sky', cards: ['test-0', 'test-2'] }), /face-up/);
+  ok(s, 'journey', { journey: 'stay', cards: ['test-0', 'test-2'] });
+  assert.deepEqual(s.journey, { id: 'stay', step: 0 });
+  assert.match(turn(s, 'draw', { card: 'blind' }), /Finish resolving/);
+  ok(s, 'effect'); assert.equal(s.players[0].hand.length, 3);
+  ok(s, 'effect'); assert.equal(s.players[0].tokens, 5);
+  assert.deepEqual(s.journeys, ['stay', 'catch']);
+  assert.equal(s.turn, 1);
+});
+
+test('All 12 first-edition Journey cards resolve their effects in order', () => {
+  const journeys = Object.keys(JOURNEYS);
+  for (const id of journeys) {
+    const s = active('teo'), p = s.players[0];
+    // Fixtures match destinations with both a three-pip and a two-pip card, a spare same-icon pair and an empty site.
+    s.journeys = [id]; s.tourMarket = ['nia', 'ban', 'teo', 'can'];
+    delete s.souvenirs.can;
+    s.souvenirs.chi = 1;
+    p.suitcase[0] = 2; s.majorities[0] = 0;
+    p.hand = cards('b', 'b');
+    ok(s, 'journey', { journey: id, cards: ['test-0', 'test-1'] });
+    for (const effect of JOURNEYS[id].steps) {
+      assert.deepEqual(R.currentStep(s), effect);
+      if (effect.tour) {
+        const slot = s.tourMarket.indexOf(p.at);
+        assert.notEqual(slot, -1);
+        const at = p.at;
+        pay(s, at, 'effect', effect.tour);
+        assert.ok(p.tours.includes(at));
+      } else if (effect.walk) {
+        ok(s, 'effect', { to: 'chi', path: ['teo', 'chi'] }); assert.equal(p.at, 'chi'); assert.equal(p.suitcase[1], 1);
+      } else if (effect.jump) {
+        const to = { regional: 'na', airport: 'eu', any: 'chi', empty: 'can' }[effect.jump];
+        ok(s, 'effect', { to }); assert.equal(p.at, to);
+      } else if (effect.swap) {
+        ok(s, 'effect', { player: 1 }); assert.equal(p.at, 'as'); assert.equal(s.players[1].at, 'teo');
+      } else if (effect.recolor) {
+        ok(s, 'effect', { from: 0, to: 3 }); assert.deepEqual(p.suitcase, [1, 0, 0, 1]); assert.equal(s.majorities[0], null);
+      } else if (effect.collect) {
+        assert.match(turn(s, 'effect', { to: 'tab' }), /current region/);
+        ok(s, 'effect', { to: 'chi' }); assert.equal(p.at, 'na'); assert.equal(p.suitcase[1], 1);
+      } else if (effect.token) {
+        const before = p.tokens; ok(s, 'effect'); assert.equal(p.tokens - before, effect.token);
+      } else if (effect.blind) {
+        const before = p.hand.length; ok(s, 'effect'); assert.equal(p.hand.length - before, effect.blind);
+      }
+    }
+    assert.equal(s.turn, 1, id);
+    assert.equal(s.journey, null, id);
   }
-  for (const field of ['deck', 'discard', 'tourDeck']) assert.ok(!(field in view));
-  view.players[1].hand[0].value = 100;
-  assert.ok(s.players[1].hand[0].value < 100);
+});
+
+test('Optional Journey steps can be skipped even when final scoring is pending', () => {
+  const s = active('teo'); s.journeys = ['sky']; s.tourMarket[0] = 'teo'; s.players[0].tours = ['ban', 'fuj', 'can', 'moh'];
+  s.players[0].hand = cards('g', 'g');
+  ok(s, 'journey', { journey: 'sky', cards: ['test-0', 'test-1'] });
+  pay(s, 'teo', 'effect', 1);
+  assert.equal(s.finale.reason, 'tours'); assert.equal(s.over, false);
+  ok(s, 'skip'); assert.equal(s.over, true);
+});
+
+test('Most Souvenirs tiles require two cubes; a tie retains the holder and only a strict lead steals it', () => {
+  const s = active('na', 3, 'move');
+  s.souvenirs.teo = 2;
+  const p = s.players[0], q = s.players[1];
+  p.suitcase[2] = 1; p.hand = cards('r');
+  ok(s, 'move', { to: 'teo', cards: ['test-0'] });
+  assert.equal(s.majorities[2], 0);
+  q.at = 'na'; q.suitcase[2] = 1; q.hand = cards('b');
+  s.turn = 1; s.phase = 'move'; s.souvenirs.mal = 2;
+  ok(s, 'move', { to: 'mal', cards: ['test-0'] });
+  assert.equal(s.majorities[2], 0);
+  s.phase = 'move'; s.souvenirs.nia = 2; q.hand = cards('b');
+  ok(s, 'move', { to: 'nia', cards: ['test-0'] });
+  assert.equal(s.majorities[2], 1);
+  assert.deepEqual(R.scoreGame(s).scores.map(x => x.majorities[2]), [0, 10, 0]);
+});
+
+test('Suitcase score and tile points have a two-player side and ties only use total souvenirs', () => {
+  const two = active(), three = active('teo', 3);
+  two.players[0].suitcase = [3, 5, 3, 3]; three.players[0].suitcase = [3, 5, 3, 3];
+  assert.equal(R.setsVP(two, two.players[0]), 10);
+  assert.equal(R.setsVP(three, three.players[0]), 17);
+  assert.deepEqual(SOUVENIRS.map((_, c) => R.majorityVP(two, c)), [7, 6, 5, 4]);
+  assert.deepEqual(SOUVENIRS.map((_, c) => R.majorityVP(three, c)), [12, 11, 10, 9]);
+  two.players[0].suitcase = [0, 1, 0, 0]; two.players[1].suitcase = [1, 1, 0, 0];
+  two.players[0].tours = ['ban']; two.players[1].tokens = 12;
+  assert.deepEqual(R.scoreGame(two).scores.map(s => s.total), [12, 12]);
+  assert.deepEqual(R.scoreGame(two).winners, [1]);
+  two.players[0].suitcase[3] = 1;
+  assert.deepEqual(R.scoreGame(two).winners, [0, 1]);
+});
+
+test('Snapshots redact opponents’ hands, draw piles and face-down stamps through the finish', () => {
+  const s = active(), hiddenHands = [...s.players[0].hand, ...s.deck];
+  s.regionOwners[0] = 0; s.players[0].regions.push(0);
+  const view = R.sanitizeTrekkingState(s, 1), owner = R.sanitizeTrekkingState(s, 0);
+  assert.deepEqual(view.players[0].hand, []);
+  assert.equal(view.players[0].handCount, 3);
+  assert.deepEqual(view.players[1].hand, s.players[1].hand);
+  assert.deepEqual(view.regionTokens, Array(6).fill(null));
+  assert.equal(owner.regionTokens[0], s.regionTokens[0]);
+  assert.ok(hiddenHands.every(c => !JSON.stringify(view).includes(`"${c.id}"`)));
+  for (const key of ['deck', 'tourDeck', 'discard']) assert.equal(view[key], undefined);
+  assert.equal(view.deckCount, s.deck.length);
+  assert.match(R.trekkingAction(s, { kind: 'draw', card: 'blind' }, 1), /not your turn/);
+  assert.match(turn(s, 'draw', { card: 'blind', revision: 42 }), /has changed/);
+  s.over = true;
+  assert.deepEqual(R.sanitizeTrekkingState(s, 1).regionTokens, s.regionTokens);
+  assert.deepEqual(R.sanitizeTrekkingState(s, 1).players[0].hand, []);
 });

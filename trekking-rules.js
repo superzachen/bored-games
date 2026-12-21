@@ -1,286 +1,415 @@
 (() => {
-  const { nodes, regions } = typeof module === 'object' && module.exports ? require('./trekking-map.js') : globalThis.TrekkingMap;
-  const COLORS = [
-    { name: 'Coral', symbol: '●', hex: '#e77971' }, { name: 'Jade', symbol: '▲', hex: '#7bd4ac' },
-    { name: 'Azure', symbol: '◆', hex: '#84baf2' }, { name: 'Amber', symbol: '■', hex: '#f1c36f' },
-  ];
-  const JOURNEYS = {
-    express: { name: 'Express Route', text: 'Move exactly 2 steps without spending Trek cards. Collect on landing.' },
-    supplies: { name: 'Travel Supplies', text: 'Draw up to 2 blind Trek cards.' },
-    exchange: { name: 'Trading Post', text: 'Trade a souvenir for a different color from the reserve.' },
-    journal: { name: 'Travel Journal', text: 'At game end, score 1 VP per souvenir color in your suitcase.' },
+  const { nodes, regions, edges } = typeof module === 'object' && module.exports ? require('./trekking-map.js') : TrekkingMap;
+  const TREK = {
+    b: { name: 'Blue', icon: 'Water', hex: '#68bbdd' }, g: { name: 'Green', icon: 'Nature', hex: '#82c591' },
+    p: { name: 'Purple', icon: 'Culture', hex: '#c596ce' }, r: { name: 'Red', icon: 'Camera', hex: '#ea8e88' },
+    y: { name: 'Yellow', icon: 'Adventure', hex: '#eec762' },
   };
-  const ACTIONS = 2, HAND_LIMIT = 12, REGION_VP = 5, TOUR_TARGET = 5, REGION_TARGET = 5;
-  const DESTINATIONS = Object.values(nodes).filter(n => !n.airport);
-  const TOURS = Object.fromEntries(DESTINATIONS.map((node, i) => {
-    const cost = [i % 4, (i + 1 + (Math.floor(i / 4) % 3)) % 4];
-    if (i % 2 === 0) cost.push((i + 2) % 4);
-    return [node.id, { id: node.id, cost, vp: cost.length * 2 + 1, bonus: i % 5 === 0 ? 'draw' : null }];
-  }));
-  const counts = () => COLORS.map(() => 0);
-  const total = values => values.reduce((sum, n) => sum + n, 0);
-  const distinct = values => values.filter(n => n > 0).length;
-  const shuffle = (items, random) => {
+  const SOUVENIRS = [
+    { name: 'Crafts', color: 'Yellow', hex: '#edc44a', vp: [7, 12] },
+    { name: 'Figurines', color: 'Blue', hex: '#4d9bd7', vp: [6, 11] },
+    { name: 'Clothing', color: 'Red', hex: '#db594a', vp: [5, 10] },
+    { name: 'Postcards', color: 'White', hex: '#fff2dd', vp: [4, 9] },
+  ];
+  const TOURS = Object.fromEntries(Object.values(nodes).filter(n => !n.airport).map(n => [n.id, { cost: [...n.pips], vp: n.vp }]));
+  const JOURNEYS = {
+    exchange: { face: 'A', name: 'Exchange Rate', steps: [{ tour: 1 }, { token: 3 }] },
+    stay: { face: 'A', name: 'Staycation', steps: [{ blind: 2 }, { token: 5 }] },
+    places: { face: 'A', name: "Oh the Places You'll Go", steps: [{ jump: 'empty' }, { tour: 1 }] },
+    sky: { face: 'A', name: "Sky's the Limit", steps: [{ tour: 1 }, { jump: 'airport' }] },
+    inclusive: { face: 'A', name: 'All-Inclusive', steps: [{ tour: 2 }] },
+    ships: { face: 'A', name: 'Ships in the Night', steps: [{ swap: true }, { blind: 3 }] },
+    wish: { face: 'B', name: 'Wish You Were Here', steps: [{ jump: 'any' }] },
+    catch: { face: 'B', name: 'Catch Me If You Can', steps: [{ walk: 4 }, { blind: 2 }] },
+    bumpy: { face: 'B', name: 'A Bumpy Ride', steps: [{ recolor: true }, { blind: 3 }] },
+    wander: { face: 'B', name: 'Wanderlust', steps: [{ walk: 6 }, { token: 3 }] },
+    passport: { face: 'B', name: 'Passport to My Heart', steps: [{ jump: 'airport' }, { blind: 3 }] },
+    baggage: { face: 'B', name: 'Baggage Claim', steps: [{ jump: 'regional' }, { collect: true }] },
+  };
+  const SET_POINTS = [[0, 3, 6, 10, 15], [0, 5, 10, 17, 25]];
+  const AIRPORTS = Object.values(nodes).filter(n => n.airport).map(n => n.id);
+  const NODE_IDS = Object.keys(nodes);
+  const NODE_INDEX = Object.fromEntries(NODE_IDS.map((id, i) => [id, i]));
+  const LINKS = NODE_IDS.map(() => []);
+  edges.forEach(([a, b], index) => {
+    LINKS[NODE_INDEX[a]].push([NODE_INDEX[b], index]);
+    LINKS[NODE_INDEX[b]].push([NODE_INDEX[a], index]);
+  });
+  const MAX_LEGS = edges.length;
+  const sum = values => values.reduce((a, b) => a + b, 0);
+  const counts = () => [0, 0, 0, 0];
+  function shuffle(items, random) {
     for (let i = items.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
       [items[i], items[j]] = [items[j], items[i]];
     }
     return items;
-  };
-
+  }
   function newTrekking(playerCount = 2, random = Math.random) {
-    if (![2, 3, 4].includes(playerCount)) throw new RangeError('Trekking requires 2–4 players.');
-    const deck = COLORS.flatMap((_, color) => [1, 2, 3, 4, 5].flatMap(value =>
-      Array.from({ length: 6 - value }, (_, copy) => ({ id: `${color}-${value}-${copy}`, color, value }))));
-    shuffle(deck, random);
-    // Nearly even color totals, with the two extra cubes chosen at random.
-    const colorOrder = shuffle(COLORS.map((_, color) => color), random);
-    const cubes = shuffle(DESTINATIONS.map((_, i) => colorOrder[i % COLORS.length]), random);
+    if (![2, 3, 4, 5].includes(playerCount)) throw new RangeError('Trekking requires 2–5 players.');
+    const deck = shuffle(Object.keys(TREK).flatMap(color => [1, 2, 3].flatMap(value =>
+      Array.from({ length: [7, 5, 3][value - 1] }, (_, copy) => ({ id: `${color}${value}-${copy}`, color, value })))), random);
     const tourDeck = shuffle(Object.keys(TOURS), random);
-    // Spread starting seats around the map, rotating the first airport each game.
-    const first = Math.floor(random() * regions.length);
-    const players = Array.from({ length: playerCount }, (_, i) => ({
-      at: `${(first + Math.floor(i * regions.length / playerCount)) % regions.length}hub`,
-      hand: deck.splice(-3), suitcase: counts(), tours: [], regions: [], journeys: [],
-    }));
+    const sites = Object.values(nodes).filter(n => n.cubesAt <= playerCount);
+    // The board has 42 legal cube spaces at three players. Use the corrected
+    // three-player recipe: remove 2 yellow, 1 blue, 1 red and 2 white.
+    const quantities = playerCount === 2 ? [9, 9, 9, 9] : playerCount === 3 ? [10, 11, 11, 10] : [12, 12, 12, 12];
+    const cubes = shuffle(quantities.flatMap((n, c) => Array(n).fill(c)), random);
+    const regionTokens = shuffle([2, 2, 3, 3, 4, 4, 5, 5, 6, 6], random).slice(0, regions.length);
+    const journeys = ['A', 'B'].map(face => shuffle(Object.keys(JOURNEYS).filter(id => JOURNEYS[id].face === face), random)[0]);
+    const players = Array.from({ length: playerCount }, () => ({ at: null, hand: deck.splice(-3), suitcase: counts(), tours: [], regions: [], tokens: 0 }));
     return {
-      players, deck, discard: [], market: deck.splice(-5), tourDeck, tourMarket: tourDeck.splice(-4),
-      journeys: shuffle(Object.keys(JOURNEYS), random).slice(0, 3), reserve: COLORS.map(() => 2),
-      souvenirs: Object.fromEntries(DESTINATIONS.map((node, i) => [node.id, cubes[i]])),
-      regionOwners: regions.map(() => null), turn: 0, turnNumber: 1, round: 1,
-      actions: ACTIONS, revision: 0, finale: null, over: false, last: null, lastMove: null,
+      players, souvenirs: Object.fromEntries(sites.map((n, i) => [n.id, cubes[i]])), journeys,
+      deck, discard: [], market: deck.splice(-4), tourDeck, tourMarket: tourDeck.splice(-4),
+      regionTokens, regionOwners: regions.map(() => null), majorities: SOUVENIRS.map(() => null),
+      tokens: { 3: 18, 5: 12 }, firstPlayer: 0, turn: 0, turnNumber: 0, round: 1, phase: 'setup',
+      drawLeft: 0, journey: null, revision: 0, finale: null, over: false, last: null, lastMove: null,
       scores: null, winners: [],
     };
   }
-
-  function routesFrom(state, actor, steps) {
-    const routes = new Map();
-    if (!Number.isInteger(steps) || steps < 1 || steps >= Object.keys(nodes).length) return routes;
-    const start = state.players[actor].at;
-    const visited = new Set([start]);
-    const path = [start];
-    const occupied = new Set(state.players.filter((_, i) => i !== actor).map(p => p.at));
-    // Transit through pawns is allowed. Only the endpoint must be empty.
+  const occupied = (s, actor) => new Set(s.players.flatMap((p, i) => i !== actor && p.at ? [p.at] : []));
+  const openAirports = (s, actor) => {
+    const blocked = occupied(s, actor);
+    return AIRPORTS.filter(id => !blocked.has(id) && s.players[actor].at !== id);
+  };
+  const road = (a, b) => a < b ? a + ':' + b : b + ':' + a;
+  function validPath(s, actor, path, steps) {
+    if (!Array.isArray(path) || path.length !== steps + 1 || path[0] !== s.players[actor].at || path.at(-1) === path[0]) return false;
+    const blocked = occupied(s, actor), used = new Set();
+    return path.slice(1).every((id, i) => {
+      const from = path[i];
+      if (!nodes[from]?.neighbors.includes(id) || blocked.has(id)) return false;
+      const key = road(from, id);
+      if (used.has(key)) return false;
+      used.add(key);
+      return true;
+    });
+  }
+  function routesFrom(s, actor, steps, { upTo = false, first = false, to = null } = {}) {
+    const routes = new Map(), start = NODE_INDEX[s.players[actor].at];
+    if (start === undefined || !Number.isInteger(steps) || steps < 1 || steps > MAX_LEGS) return routes;
+    if (to !== null && (typeof to !== 'string' || !Object.hasOwn(NODE_INDEX, to))) return routes;
+    const target = to === null ? null : NODE_INDEX[to];
+    const blocked = new Uint8Array(NODE_IDS.length);
+    for (const id of occupied(s, actor)) blocked[NODE_INDEX[id]] = 1;
+    // A shortest path already suffices for "up to" moves, and is a lower
+    // bound on how many legs are needed to reach each possible exact stop.
+    const distance = new Int8Array(NODE_IDS.length).fill(-1), from = new Int8Array(NODE_IDS.length).fill(-1);
+    const queue = [start];
+    distance[start] = 0;
+    for (const id of queue) {
+      if (id !== start && upTo && (target === null || id === target)) {
+        const path = [];
+        for (let p = id; p >= 0; p = from[p]) path.push(NODE_IDS[p]);
+        routes.set(NODE_IDS[id], path.reverse());
+        if (first || target !== null) return routes;
+      }
+      if (distance[id] === steps) continue;
+      for (const [n] of LINKS[id]) if (!blocked[n] && distance[n] < 0) {
+        distance[n] = distance[id] + 1;
+        from[n] = id;
+        queue.push(n);
+      }
+    }
+    if (upTo || queue.length === 1 || (target !== null && (target === start || distance[target] < 0))) return routes;
+    const used = new Uint8Array(MAX_LEGS), path = [start];
+    const seen = new Uint32Array(NODE_IDS.length), work = new Uint8Array(NODE_IDS.length);
+    let visit = 0;
+    function canExtend(at, remaining) {
+      work[0] = at; seen[at] = ++visit;
+      let degree = 0, odd = 0, count = 1;
+      for (let i = 0; i < count; i++) {
+        const id = work[i];
+        let neighbors = 0;
+        for (const [n, edge] of LINKS[id]) if (!blocked[n] && !used[edge]) {
+          if (seen[n] !== visit) { seen[n] = visit; work[count++] = n; }
+          neighbors++;
+        }
+        degree += neighbors;
+        odd += neighbors % 2;
+      }
+      // A trail can include at most two odd-degree endpoints; excluding an
+      // edge can fix at most two odd vertices.
+      return degree / 2 - Math.max(0, (odd - 2) / 2) >= remaining && (target === null || seen[target] === visit);
+    }
     function walk(at, remaining) {
       if (!remaining) {
-        if (!occupied.has(at) && !routes.has(at)) routes.set(at, [...path]);
-        return;
+        if (at !== start && (target === null || target === at)) {
+          const id = NODE_IDS[at];
+          if (!routes.has(id)) routes.set(id, path.map(i => NODE_IDS[i]));
+          return first || target !== null || routes.size === queue.length - 1;
+        }
+        return false;
       }
-      for (const next of nodes[at].neighbors) {
-        if (visited.has(next)) continue;
-        visited.add(next); path.push(next);
-        walk(next, remaining - 1);
-        path.pop(); visited.delete(next);
+      if (remaining >= 12 && !canExtend(at, remaining)) return false;
+      for (const [next, edge] of LINKS[at]) {
+        if (blocked[next] || used[edge]) continue;
+        used[edge] = 1; path.push(next);
+        if (walk(next, remaining - 1)) return true;
+        path.pop(); used[edge] = 0;
       }
+      return false;
     }
     walk(start, steps);
     return routes;
   }
-
+  function mustMove(s, actor) {
+    // If any longer legal walk exists, its prefix also works with the smallest card.
+    const hand = s.players[actor].hand;
+    return hand.length > 0 && routesFrom(s, actor, Math.min(...hand.map(c => c.value)), { first: true }).size > 0;
+  }
   function selectedCards(hand, ids) {
     if (!Array.isArray(ids) || ids.length > hand.length || new Set(ids).size !== ids.length) return null;
     const cards = ids.map(id => hand.find(c => c.id === id));
     return cards.every(Boolean) ? cards : null;
   }
-
-  function tourPayment(hand, id) {
-    if (!Object.hasOwn(TOURS, id)) return null;
-    const available = [...hand].sort((a, b) => a.value - b.value || a.id.localeCompare(b.id));
-    const payment = [];
-    for (const color of TOURS[id].cost) {
-      const index = available.findIndex(c => c.color === color);
-      if (index < 0) return null;
-      payment.push(available.splice(index, 1)[0]);
+  function tourPayment(cards, id, discount = 0, exact = false) {
+    if (!Object.hasOwn(TOURS, id)) return false;
+    const need = [...TOURS[id].cost];
+    const length = Math.max(0, need.length - discount);
+    if (exact && cards.length !== length) return false;
+    let matched = 0;
+    for (const c of cards) {
+      const i = need.indexOf(c.color);
+      if (i === -1) { if (exact) return false; }
+      else { need.splice(i, 1); matched++; }
     }
-    return payment;
+    return matched >= length;
   }
-
-  function journeyAvailable(state, actor, id) {
-    const p = state.players[actor];
-    if (!state.journeys.includes(id) || p.journeys.includes(id)) return false;
-    if (id === 'express') return routesFrom(state, actor, 2).size > 0;
-    if (id === 'supplies') return (state.deckCount ?? state.deck.length) + (state.discardCount ?? state.discard.length) > 0;
-    if (id === 'exchange') return p.suitcase.some((n, from) => n && state.reserve.some((supply, to) => supply && to !== from));
-    return id === 'journal';
+  const journeyPayment = cards => cards.length === 2 && cards[0].color === cards[1].color;
+  const canJourney = hand => hand.some((c, i) => hand.findIndex(d => d.color === c.color) !== i);
+  const currentStep = s => s.journey ? JOURNEYS[s.journey.id].steps[s.journey.step] : null;
+  const setsVP = (s, p) => SET_POINTS[s.players.length === 2 ? 0 : 1][Math.min(4, ...p.suitcase)];
+  const majorityVP = (s, color) => SOUVENIRS[color].vp[s.players.length === 2 ? 0 : 1];
+  const tourSlotBonus = (s, slot) => slot === 3 ? s.tokens[5] ? 5 : s.tokens[3] ? 3 : 0 : slot === 2 && s.tokens[3] && s.tokens[5] ? 3 : 0;
+  function scoreGame(s) {
+    const scores = s.players.map((p, i) => {
+      const tours = sum(p.tours.map(id => TOURS[id].vp));
+      const regions = sum(p.regions.map(r => s.regionTokens[r]));
+      const majorities = SOUVENIRS.map((_, c) => s.majorities[c] === i ? majorityVP(s, c) : 0);
+      const sets = setsVP(s, p);
+      return { tours, regions, tokens: p.tokens, sets, majorities, total: tours + regions + p.tokens + sets + sum(majorities) };
+    });
+    const compare = (a, b) => scores[b].total - scores[a].total || sum(s.players[b].suitcase) - sum(s.players[a].suitcase);
+    const rank = scores.map((_, i) => i).sort(compare);
+    return { scores, winners: rank.filter(i => compare(i, rank[0]) === 0) };
   }
-
-  function takeBlind(state, random) {
-    if (!state.deck.length) state.deck = shuffle(state.discard.splice(0), random);
-    return state.deck.pop();
+  function takeBlind(s, random) {
+    if (!s.deck.length) s.deck = shuffle(s.discard.splice(0), random);
+    return s.deck.pop();
   }
-
-  function spend(state, player, cards, random) {
+  function takeFromDeck(s, p, random, count) {
+    for (let i = 0; i < count; i++) {
+      const card = takeBlind(s, random);
+      if (card) p.hand.push(card);
+    }
+  }
+  function spend(s, p, cards, random) {
     const ids = new Set(cards.map(c => c.id));
-    player.hand = player.hand.filter(c => !ids.has(c.id));
-    state.discard.push(...cards);
-    // If the supply ran short, new discards can replenish empty display slots.
-    while (state.market.length < 5 && (state.deck.length || state.discard.length)) {
-      state.market.push(takeBlind(state, random));
-    }
+    p.hand = p.hand.filter(c => !ids.has(c.id));
+    s.discard.push(...cards);
+    // A depleted row can be replenished once new discards are available.
+    while (s.market.length < 4 && (s.deck.length || s.discard.length)) s.market.push(takeBlind(s, random));
   }
-
-  function land(state, actor, path, event) {
-    const p = state.players[actor];
-    p.at = path.at(-1);
-    state.lastMove = path;
-    event.at = p.at;
-    if (!Object.hasOwn(state.souvenirs, p.at)) return;
-    const color = state.souvenirs[p.at], region = nodes[p.at].region;
-    delete state.souvenirs[p.at];
+  function updateMajority(s, color) {
+    const values = s.players.map(p => p.suitcase[color]);
+    const high = Math.max(...values), holder = s.majorities[color];
+    const leads = values.flatMap((n, i) => n === high ? [i] : []);
+    // In a tie an incumbent keeps the tile; a strictly larger collection steals it.
+    s.majorities[color] = high < 2 ? null : leads.includes(holder) ? holder : leads.length === 1 ? leads[0] : null;
+  }
+  function collect(s, actor, id, event) {
+    if (!Object.hasOwn(s.souvenirs, id)) return;
+    const p = s.players[actor], region = nodes[id].region, color = s.souvenirs[id];
+    delete s.souvenirs[id];
     p.suitcase[color]++;
     event.cube = color;
-    if (state.regionOwners[region] === null && !Object.keys(state.souvenirs).some(id => nodes[id].region === region)) {
-      state.regionOwners[region] = actor;
+    updateMajority(s, color);
+    if (s.regionOwners[region] === null && !Object.keys(s.souvenirs).some(site => nodes[site].region === region)) {
+      s.regionOwners[region] = actor;
       p.regions.push(region);
       event.region = region;
+      if (!s.finale && s.regionOwners.filter(owner => owner !== null).length === 5) s.finale = { reason: 'regions', player: actor };
     }
   }
-
-  function scoreGame(state) {
-    // Tied players share the points for the places they occupy, rounded down.
-    // Empty suitcases don't place, and a two-player table only pays first.
-    const prizes = state.players.length === 2 ? [5] : [5, 3];
-    const scores = state.players.map(p => ({
-      tours: total(p.tours.map(id => TOURS[id].vp)), regions: p.regions.length * REGION_VP,
-      journeys: p.journeys.includes('journal') ? distinct(p.suitcase) : 0, majorities: counts(),
-    }));
-    COLORS.forEach((_, color) => {
-      const rank = state.players.map((p, i) => ({ i, n: p.suitcase[color] })).filter(p => p.n > 0).sort((a, b) => b.n - a.n);
-      for (let start = 0, end; start < Math.min(rank.length, prizes.length); start = end) {
-        end = start + 1;
-        while (end < rank.length && rank[end].n === rank[start].n) end++;
-        const share = Math.floor(total(prizes.slice(start, end)) / (end - start));
-        for (let i = start; i < end; i++) scores[rank[i].i].majorities[color] = share;
-      }
-    });
-    const ranking = scores.map((s, i) => {
-      s.total = s.tours + s.regions + s.journeys + total(s.majorities);
-      return { i, vp: s.total, tours: state.players[i].tours.length, cubes: total(state.players[i].suitcase) };
-    });
-    const compare = (a, b) => b.vp - a.vp || b.tours - a.tours || b.cubes - a.cubes;
-    ranking.sort(compare);
-    const winners = ranking.filter(p => compare(p, ranking[0]) === 0).map(p => p.i);
-    return { scores, winners };
+  function land(s, actor, id, event, path = null) {
+    s.players[actor].at = id;
+    event.at = id;
+    s.lastMove = path;
+    collect(s, actor, id, event);
   }
-
-  function trekkingAction(state, action, actor = state.turn, random = Math.random) {
-    if (state.over) return 'This expedition is over.';
-    if (actor !== state.turn) return 'It is not your turn yet.';
-    if (!action || typeof action.kind !== 'string') return 'Choose a Trekking action.';
-    if (action.revision !== undefined && action.revision !== state.revision) return 'The table has changed. Try again.';
-    const p = state.players[actor];
-    const event = { kind: action.kind, player: actor };
-    if (action.kind === 'end') {
-      const excess = Math.max(0, p.hand.length - HAND_LIMIT);
-      const cards = selectedCards(p.hand, action.cards ?? []);
-      if (!cards || cards.length !== excess) return `Select exactly ${excess} Trek cards to discard before ending your turn.`;
-      spend(state, p, cards, random);
-      state.actions = 0;
-      if (actor === state.players.length - 1 && state.finale) {
-        Object.assign(state, scoreGame(state), { over: true });
-      } else {
-        state.turn = (actor + 1) % state.players.length;
-        state.turnNumber++;
-        if (state.turn === 0) state.round++;
-        state.actions = ACTIONS;
-      }
-    } else {
-      if (state.actions === 0) return 'No actions left. End your turn.';
-      switch (action.kind) {
-        case 'draw': {
-          if (action.card === 'blind') {
-            const card = takeBlind(state, random);
-            if (!card) return 'No blind Trek cards are available.';
-            p.hand.push(card);
-          } else {
-            const i = state.market.findIndex(card => card.id === action.card);
-            if (i < 0) return 'That Trek card is not in the display.';
-            const replacement = takeBlind(state, random);
-            p.hand.push(state.market[i]);
-            if (replacement) state.market[i] = replacement;
-            else state.market.splice(i, 1);
-          }
-          break;
-        }
-        case 'move': {
-          const cards = selectedCards(p.hand, action.cards);
-          const path = cards?.length && routesFrom(state, actor, total(cards.map(c => c.value))).get(action.to);
-          if (!path) return 'Choose a reachable stop at the exact distance of your selected Trek cards.';
-          spend(state, p, cards, random);
-          land(state, actor, path, event);
-          break;
-        }
-        case 'tour': {
-          const id = action.tour;
-          if (id !== p.at || !state.tourMarket.includes(id)) return 'You must be at a destination with a face-up Tour.';
-          const payment = tourPayment(p.hand, id);
-          if (!payment) return 'You do not have the required Trek colors.';
-          spend(state, p, payment, random);
-          p.tours.push(id);
-          event.at = id;
-          const slot = state.tourMarket.indexOf(id), next = state.tourDeck.pop();
-          if (next) state.tourMarket[slot] = next;
-          else state.tourMarket.splice(slot, 1);
-          if (TOURS[id].bonus === 'draw') {
-            const bonus = takeBlind(state, random);
-            if (bonus) p.hand.push(bonus);
-          }
-          break;
-        }
-        case 'journey': {
-          const id = action.journey;
-          if (!journeyAvailable(state, actor, id)) return 'That Journey is not available to you.';
-          if (id === 'express') {
-            const path = routesFrom(state, actor, 2).get(action.to);
-            if (!path) return 'Choose a reachable stop exactly 2 steps away.';
-            land(state, actor, path, event);
-          } else if (id === 'supplies') {
-            for (let i = 0; i < 2; i++) {
-              const card = takeBlind(state, random);
-              if (card) p.hand.push(card);
-            }
-          } else if (id === 'exchange') {
-            const { from, to } = action;
-            if (!Number.isInteger(from) || !Number.isInteger(to) || from === to || !p.suitcase[from] || !state.reserve[to]) {
-              return 'Select a souvenir you have and a different color from the reserve.';
-            }
-            p.suitcase[from]--; state.reserve[from]++;
-            p.suitcase[to]++; state.reserve[to]--;
-          }
-          p.journeys.push(id);
-          event.journey = id;
-          break;
-        }
-        default: return 'Unknown Trekking action.';
-      }
-      state.actions--;
-      if (!state.finale) {
-        const reason = p.tours.length >= TOUR_TARGET ? 'tours'
-          : state.regionOwners.filter(owner => owner !== null).length >= REGION_TARGET ? 'regions'
-            : !state.tourDeck.length ? 'deck' : null;
-        if (reason) state.finale = { reason, player: actor, round: state.round };
-      }
-    }
-    state.last = event;
-    state.revision++;
+  function takeToken(s, p, value) {
+    if (!s.tokens[value]) return;
+    s.tokens[value]--;
+    p.tokens += value;
+  }
+  function claimTour(s, p, cards, discount, event, random) {
+    const slot = s.tourMarket.indexOf(p.at);
+    if (slot === -1) return 'Stand at one of the face-up Tour destinations.';
+    if (!cards || !tourPayment(cards, p.at, discount, true)) return 'Select the matching Trek icons for this Tour.';
+    spend(s, p, cards, random);
+    takeToken(s, p, tourSlotBonus(s, slot));
+    p.tours.push(p.at);
+    const next = s.tourDeck.pop();
+    s.tourMarket.splice(slot, 1);
+    if (next) s.tourMarket.unshift(next);
+    event.tour = p.at;
+    if (!s.finale && p.tours.length === 5) s.finale = { reason: 'tours', player: s.turn };
     return null;
   }
-
-  function sanitizeTrekkingState(state, viewer = -1) {
-    const { players, deck, discard, tourDeck, market, tourMarket, journeys, reserve, souvenirs, regionOwners,
-      turn, turnNumber, round, actions, revision, finale, over, last, lastMove, scores, winners } = state;
-    return structuredClone({
-      players: players.map(({ at, hand, suitcase, tours, regions, journeys }, i) => ({
-        at, hand: viewer === i ? hand : [], handCount: hand.length, suitcase, tours, regions, journeys,
-      })),
+  function beginMove(s) { s.phase = mustMove(s, s.turn) ? 'move' : 'choose'; }
+  function beginTurn(s) {
+    s.turnNumber++;
+    s.phase = 'move';
+    s.lastMove = null;
+    if (nodes[s.players[s.turn].at].airport && openAirports(s, s.turn).length) s.phase = 'fly';
+    else beginMove(s);
+  }
+  function finishTurn(s) {
+    s.drawLeft = 0;
+    s.journey = null;
+    if (s.finale) { Object.assign(s, scoreGame(s), { over: true, phase: 'over' }); return; }
+    s.turn = (s.turn + 1) % s.players.length;
+    if (s.turn === s.firstPlayer) s.round++;
+    beginTurn(s);
+  }
+  function jumpOptions(s, actor, kind) {
+    const p = s.players[actor], blocked = occupied(s, actor);
+    return NODE_IDS.filter(id => p.at !== id && !blocked.has(id) && (
+      kind === 'airport' ? nodes[id].airport : kind === 'regional' ? nodes[id].airport && nodes[id].region === nodes[p.at].region
+        : kind === 'any' || !Object.hasOwn(s.souvenirs, id)));
+  }
+  function executeJourney(s, actor, action, event, random) {
+    const p = s.players[actor], step = currentStep(s);
+    if (action.kind !== 'skip') {
+      if (step.tour) {
+        const err = claimTour(s, p, selectedCards(p.hand, action.cards), step.tour, event, random);
+        if (err) return err;
+      } else if (step.blind) takeFromDeck(s, p, random, step.blind);
+      else if (step.token) takeToken(s, p, step.token);
+      else if (step.swap) {
+        const other = action.player;
+        if (!Number.isInteger(other) || other === actor || !s.players[other]) return 'Choose another traveler to swap with.';
+        [p.at, s.players[other].at] = [s.players[other].at, p.at];
+        collect(s, actor, p.at, event);
+        event.at = p.at;
+        s.lastMove = null;
+      } else if (step.recolor) {
+        const { from, to } = action;
+        if (!Number.isInteger(from) || !Number.isInteger(to) || !SOUVENIRS[to] || from === to || !p.suitcase[from]) return 'Choose two different suitcase rows.';
+        p.suitcase[from]--; p.suitcase[to]++;
+        updateMajority(s, from); updateMajority(s, to);
+      } else if (step.collect) {
+        const id = action.to;
+        if (!Object.hasOwn(s.souvenirs, id) || nodes[id].region !== nodes[p.at].region) return 'Choose a cube in your current region.';
+        collect(s, actor, id, event);
+      } else if (step.jump) {
+        if (!jumpOptions(s, actor, step.jump).includes(action.to)) return 'That stop is not available for this Journey.';
+        land(s, actor, action.to, event);
+      } else if (step.walk) {
+        const path = action.path || routesFrom(s, actor, step.walk, { upTo: true, to: action.to }).get(action.to);
+        if (!Array.isArray(path) || path.length < 2 || path.length > step.walk + 1 || path.at(-1) !== action.to || !validPath(s, actor, path, path.length - 1)) {
+          return `Choose a reachable stop up to ${step.walk} legs away.`;
+        }
+        land(s, actor, action.to, event, path);
+      }
+    }
+    if (++s.journey.step === JOURNEYS[s.journey.id].steps.length) finishTurn(s);
+    return null;
+  }
+  function blindAvailable(s) { return (s.deckCount ?? s.deck.length) + (s.discardCount ?? s.discard.length) > 0; }
+  function trekkingAction(s, action, actor = s.turn, random = Math.random) {
+    if (s.over) return 'This expedition is over.';
+    if (actor !== s.turn) return 'It is not your turn yet.';
+    if (!action || typeof action.kind !== 'string') return 'Choose a Trekking action.';
+    if (action.revision !== undefined && action.revision !== s.revision) return 'The table has changed. Try again.';
+    const p = s.players[actor], event = { kind: action.kind, player: actor };
+    switch (s.phase) {
+      case 'setup':
+        if (action.kind === 'lead' && s.revision === 0 && actor === 0) {
+          if (!Number.isInteger(action.player) || !s.players[action.player]) return 'Choose a traveler to go first.';
+          s.turn = s.firstPlayer = action.player;
+          if (action.beginner === true) s.journeys = ['exchange', 'catch'];
+          break;
+        }
+        if (action.kind !== 'start' || !openAirports(s, actor).includes(action.to)) return 'Choose an unoccupied starting airport.';
+        p.at = action.to; event.at = action.to;
+        s.turn = (actor + 1) % s.players.length;
+        if (s.turn === s.firstPlayer) beginTurn(s);
+        break;
+      case 'fly':
+        if (action.kind !== 'skip') {
+          if (action.kind !== 'fly' || !openAirports(s, actor).includes(action.to)) return 'Fly to another empty airport or skip flying.';
+          p.at = action.to; event.at = action.to;
+        }
+        beginMove(s);
+        break;
+      case 'move': {
+        if (action.kind !== 'move') return 'You must move before choosing an action.';
+        const cards = selectedCards(p.hand, action.cards), steps = cards?.length ? sum(cards.map(c => c.value)) : 0;
+        const path = action.path || (steps && routesFrom(s, actor, steps, { to: action.to }).get(action.to));
+        if (!steps || !Array.isArray(path) || path.at(-1) !== action.to || !validPath(s, actor, path, steps)) return 'Select cards for a legal route of the exact distance.';
+        spend(s, p, cards, random); land(s, actor, action.to, event, path);
+        s.phase = 'choose';
+        break;
+      }
+      case 'draw':
+      case 'choose':
+        if (action.kind === 'draw') {
+          if (action.card === 'blind') {
+            const card = takeBlind(s, random);
+            if (!card) return 'The blind stack is empty.';
+            p.hand.push(card);
+          } else {
+            const slot = s.market.findIndex(c => c.id === action.card);
+            if (slot < 0) return 'That Trek card is not in the display.';
+            p.hand.push(s.market[slot]);
+            const next = takeBlind(s, random);
+            if (next) s.market[slot] = next; else s.market.splice(slot, 1);
+          }
+          const left = (s.phase === 'draw' ? s.drawLeft : 2) - 1;
+          if (left && (blindAvailable(s) || s.market.length)) { s.drawLeft = left; s.phase = 'draw'; }
+          else finishTurn(s);
+        } else if (s.phase === 'draw') return 'Finish drawing your second Trek card.';
+        else if (action.kind === 'tour') {
+          const err = claimTour(s, p, selectedCards(p.hand, action.cards), 0, event, random);
+          if (err) return err;
+          finishTurn(s);
+        } else if (action.kind === 'journey') {
+          const cards = selectedCards(p.hand, action.cards);
+          if (!s.journeys.includes(action.journey) || !cards || !journeyPayment(cards)) return 'Spend two cards with matching icons on a face-up Journey.';
+          spend(s, p, cards, random);
+          s.journey = { id: action.journey, step: 0 };
+          s.phase = 'journey';
+          event.journey = action.journey;
+        } else if (action.kind === 'end' && !blindAvailable(s) && s.market.length === 0 && !canJourney(p.hand) &&
+                   !(s.tourMarket.includes(p.at) && tourPayment(p.hand, p.at))) finishTurn(s);
+        else return 'Choose Draw Two, Take a Tour or a Journey.';
+        break;
+      case 'journey': {
+        if (action.kind !== 'effect' && action.kind !== 'skip') return 'Finish resolving this Journey first.';
+        event.journey = s.journey.id;
+        const err = executeJourney(s, actor, action, event, random);
+        if (err) return err;
+        break;
+      }
+      default: return 'This turn is not available.';
+    }
+    s.last = event;
+    s.revision++;
+    return null;
+  }
+  function sanitizeTrekkingState(s, viewer = -1) {
+    const { players, deck, discard, tourDeck, regionTokens, ...publicData } = s;
+    return structuredClone({ ...publicData,
+      players: players.map(({ hand, ...p }, i) => ({ ...p, hand: viewer === i ? hand : [], handCount: hand.length })),
+      regionTokens: regionTokens.map((value, i) => s.over || (viewer >= 0 && s.regionOwners[i] === viewer) ? value : null),
       deckCount: deck.length, discardCount: discard.length, tourDeckCount: tourDeck.length,
-      market, tourMarket, journeys, reserve, souvenirs, regionOwners, turn, turnNumber, round, actions,
-      revision, finale, over, last, lastMove, scores, winners,
     });
   }
-
-  const api = { COLORS, JOURNEYS, TOURS, ACTIONS, HAND_LIMIT, REGION_VP, TOUR_TARGET, REGION_TARGET,
-    newTrekking, routesFrom, tourPayment, journeyAvailable, scoreGame, trekkingAction, sanitizeTrekkingState };
+  const api = { TREK, SOUVENIRS, TOURS, JOURNEYS, SET_POINTS, newTrekking, openAirports, mustMove, routesFrom,
+    jumpOptions, tourPayment, journeyPayment, canJourney, currentStep, setsVP, majorityVP, tourSlotBonus,
+    blindAvailable, scoreGame, trekkingAction, sanitizeTrekkingState };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else globalThis.TrekkingRules = api;
 })();

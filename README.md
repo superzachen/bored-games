@@ -9,7 +9,7 @@ A responsive board-game site with seven games playable both locally (pass-and-pl
 - **City Tycoon (2–4 players, online & local):** Monopoly-style property game with dice, doubles, Chance & Community cards, Jail, Free Parking pot, color-set monopolies, houses, and bankruptcy.
 - **Rummikub (2–4 players, online & local):** Classic 106-tile rummy game with 30-point initial melds, runs & groups, jokers, full table rearrangement with undo/reset, private online racks, and pass-and-play handoff screens.
 
-- **Trekking the World (2–4 players, online & local):** A 36-stop atlas with exact-distance travel, color-matched Tours, souvenir majorities, regional bonuses, and shared Journey opportunities. Local turns use a private handoff, and online rooms only send each traveler their own Trek cards.
+- **Trekking the World (2–5 players, online & local):** The 2020 first-edition routes, all 48 destinations and six airports, optional flights, exact-distance Trek movement, 48 Tours, 12 Journeys, and suitcase-set scoring. Local turns use a private handoff. Live rooms reveal only your own Trek cards and claimed region stamp values until scoring.
 
 ## Run locally (with live multiplayer)
 
@@ -51,11 +51,22 @@ to make a new set. On touchscreens, swipe to scroll crowded tables or racks;
 hold a tile briefly before dragging. Pinch the table to resize tiles. In local play,
 tap the player count before placing tiles to deal for 2–4 players.
 
-**Trekking the World:** Select one or more Trek cards, then tap a highlighted
-stop or use the keyboard-accessible route picker. Drag to pan, pinch or use +/−
-to zoom, and tap **Fit** to see the whole atlas. The in-game **Rules** guide covers
-this archive’s two-action adaptation of [Trekking the World (BGG #300442)](https://boardgamegeek.com/boardgame/300442/trekking-the-world),
-including Journey effects, the equal-turn finale, and souvenir scoring.
+**Trekking the World:** Choose an open airport. On your turn, fly if eligible,
+then pay Trek numbers for an exact-distance route and choose one action: draw
+**two** Trek cards from the four-card row or the blind deck, take a Tour, or use
+a Journey. Tap a lit stop on the fixed atlas or use the destination picker under
+your suitcase; hovering a stop or selecting it in the picker previews its route.
+The in-game **Rules** guide covers bonus slots, private region stamps, suitcase
+sets and the immediate end after the triggering traveler finishes their turn.
+
+The rules and component data follow the original [2020 rulebook](https://www.scribd.com/document/505272018/TtW-rulebook-07-compressed)
+and [licensed first-edition digital board/card reference](https://boardgamearena.com/gamepanel?game=trekkingtheworld)
+([BGG #300442](https://boardgamegeek.com/boardgame/300442/trekking-the-world)).
+The public rulebook copy’s three-player cube recipe conflicts with the physical
+board’s 42 usable spaces; this table follows the [42-cube setup reference](https://playheavenlygames.com/wp-content/uploads/2023/05/65dd7-trekking_the_world_quick_rules_guide-1.pdf)
+(10 yellow, 11 blue, 11 red, 10 white). Each of the five Trek suits contains seven
+1s, five 2s and three 3s. Region tokens come in pairs from 2 to 6 VP. The atlas
+and card illustrations are original Bored Games artwork.
 
 ## Deploy online (free on Render)
 
@@ -72,6 +83,8 @@ This repo includes a `render.yaml` blueprint for [Render](https://render.com) (f
 
 ```sh
 npm test
+# Optional real-browser coverage (layout, touch, privacy, and live sync):
+CHROMIUM_BIN=/path/to/chromium npm test
 ```
 
 ## Credits

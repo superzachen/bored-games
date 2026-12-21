@@ -26,7 +26,7 @@
     'Take turns making one word from the shared rack. Each letter is worth one point. Highest score after four rounds wins.',
     'Roll dice, buy properties, complete color sets to build houses, and be the last player standing.',
     'Form runs (same color, consecutive numbers) and groups (same number, distinct colors) of 3+ tiles. Open with 30+ points, then rearrange the table and clear your rack first.',
-    'Plot exact routes, collect souvenirs, and claim Tours at iconic destinations.',
+    'Fly, move, and choose a Tour, Journey, or two Trek cards.',
   ];
   let game, state, boardView, players = 2;
   let online = null;

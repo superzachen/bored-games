@@ -1,261 +1,296 @@
 (() => {
   const { nodes, regions } = TrekkingMap;
   const R = TrekkingRules;
-  const { COLORS, JOURNEYS, TOURS, HAND_LIMIT, REGION_VP } = R;
+  const { TREK, SOUVENIRS, JOURNEYS, TOURS, SET_POINTS } = R;
   const { PAWNS } = TrekkingCanvas;
   const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const sfx = name => GameSfx.play(name);
-  const sprite = (color, value = '') => {
-    const c = COLORS[color];
-    return `<span class="trek-chip" role="img" style="--chip:${c.hex}" title="${c.name}" aria-label="${c.name}${value === '' ? '' : ' ' + value}">${c.symbol}${value === '' ? '' : ' ' + value}</span>`;
+  const icons = {
+    b: '<path d="M2 6q2 2 4 0t4 0 4 0 4 0m-16 4q2 2 4 0t4 0 4 0 4 0m-16 4q2 2 4 0t4 0 4 0 4 0"/>',
+    g: '<path d="m2 16 7-12 6 9m-8-5 2 2 2-2m4 8v-6m-3 5 3-5 3 5M2 16h10"/>',
+    p: '<path d="M3 4h14v3H3zM4 16h12v2H4zM7 7v9m3-9v9m3-9v9"/>',
+    r: '<path d="M2 7h4l2-3h4l2 3h4v10H2z"/><circle cx="10" cy="12" r="3.1"/>',
+    y: '<circle cx="10" cy="4" r="2"/><path d="M7 8h6l1 6h-3l2 4m-4-6-2 6m0-10-3 5m12-7v12"/>',
   };
-  const button = (text, action, { disabled = false, primary = false, data = '', label = '', pressed } = {}) =>
-    `<button type="button" class="button button-${primary ? 'primary' : 'outline'}" data-act="${action}" ${data}` +
-    `${label ? ` aria-label="${esc(label)}"` : ''}${pressed != null ? ` aria-pressed="${pressed}"` : ''}${disabled ? ' disabled' : ''}>${text}</button>`;
-  const finaleText = { tours: 'five Tours claimed', regions: 'five regions cleared', deck: 'Tour deck exhausted' };
+  const glyph = color => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${icons[color]}</svg>`;
+  const pip = color => `<span role="img" aria-label="${TREK[color].icon}" title="${TREK[color].icon}" class="trek-pip" style="--ink:${TREK[color].hex}">${glyph(color)}</span>`;
+  const trekFace = c => `<span class="trek-face" style="--ink:${TREK[c.color].hex}"><span class="trek-corner">${c.value}</span><span class="trek-emblem">${glyph(c.color)}</span><b>${c.value}</b><span class="trek-corner bottom">${c.value}</span></span>`;
+  const cube = color => `<span class="trek-cube" aria-hidden="true" style="--cube:${SOUVENIRS[color].hex}"></span>`;
+  const button = (label, act, { disabled = false, primary = false, data = '', aria = '', pressed } = {}) =>
+    `<button type="button" class="button button-${primary ? 'primary' : 'outline'}" data-act="${act}"${data ? ' ' + data : ''}${aria ? ` aria-label="${esc(aria)}"` : ''}${pressed != null ? ` aria-pressed="${pressed}"` : ''}${disabled ? ' disabled' : ''}>${label}</button>`;
+  const actionLabel = c => `${TREK[c.color].name} ${TREK[c.color].icon} ${c.value}`;
+  const stepText = step => step.tour ? `Take a Tour for ${step.tour === 1 ? 'one fewer icon' : 'two fewer icons'}.`
+    : step.token ? `Gain a ${step.token} VP token.` : step.blind ? `Draw ${step.blind} cards from the deck.`
+      : step.swap ? 'Swap locations with another traveler.' : step.recolor ? 'Move a cube to a different suitcase row. It now counts as the new color.'
+        : step.collect ? 'Take any one cube from your region.' : step.walk ? `Move up to ${step.walk} legs.`
+          : ({ any: 'Move to any location.', empty: 'Move to any location with no cube.', airport: 'Move to any airport.', regional: 'Move to the airport in your region.' })[step.jump];
+
+  // Original miniature travel-poster scenes. The scene family and colors vary by destination.
+  const scenery = {
+    peak: '<path fill="#364d62" d="M0 94 48 44l25 16 45-47 42 58 18-15 42 38v16H0z"/><path fill="#f4e4cd" d="m96 38 22-25 26 37-21-9-9 7-8-8zM40 51l8-7 17 13-13-1-9 3z"/>',
+    geyser: '<path fill="#39636d" d="M0 88q34-18 62-10 27 8 57-2 54-17 101 10v24H0z"/><path fill="#f5ecd6" d="M88 89q30-24 21-40-11-18 2-32 14 8 7 20 6 11 12 18 12 15-18 34z"/>',
+    canyon: '<path fill="#ab644d" d="M0 57h58l15 16h43l16-31h43l15 16h30v52H0z"/><path fill="#e5af79" d="M0 65h53l14 17h52l18-31h37l16 17h30v9h-31l-17-15h-27l-20 31H58L45 76H0z"/>',
+    falls: '<path fill="#496456" d="M0 65h52l31-15h77l25 12h35v48H0z"/><path fill="#dbe8da" d="M83 51h77l-8 50h-9l2-43-14 1-6 42-13 1 1-42-13 1-10 39H77z"/>',
+    cliff: '<path fill="#596459" d="M0 60h71l13 10h42l13 18h38l43 16v6H0z"/><path fill="#b4b784" d="M0 60h71l13 10h42l9 13H81L62 70H0z"/>',
+    island: '<path fill="#557e70" d="M0 91q27-40 52-24 39 6 54-20 33-17 59 16 16 0 55 25v22H0z"/><path fill="#f2d49d" d="M0 96q44-11 81-6t70-5 69 6v19H0z"/><path fill="#629e9c" d="M0 104q35-17 77-7 37 8 76-3 34-10 67 6v10H0z"/>',
+    pyramid: '<path fill="#b88150" d="m7 94 71-61 56 61zm95 0 43-48 57 48z"/><path fill="#f7d09a" d="M7 94 78 33 59 94zm95 0 43-48-9 48z"/>',
+    town: '<path fill="#9b6454" d="M21 94V65l18-15 19 16V54h12V38h14v20h18v18h16V58l18-17 20 17v14h10V50h14v14h17v30z"/><path stroke="#edce97" stroke-width="4" d="M35 69v12m40-15v17m59-17v14m46-6v12"/>',
+    obelisk: '<path fill="#cad0ba" d="M96 94 101 37l8-15 7 15 5 57zM76 94h65v6H76z"/><path fill="#526f60" d="M0 88h64l-8 22H0zm151 0h69v22h-60z"/>',
+    statue: '<path fill="#5b726d" d="M15 93q25-19 48-9 30 8 51-5 33 7 49-4 29 1 57 18v17H0z"/><circle cx="110" cy="38" r="7" fill="#d9d6b6"/><path fill="#d9d6b6" d="m65 48 39 2h12l39-2v8l-35 7v26h-21V63l-34-7z"/>',
+    tower: '<path stroke="#595364" stroke-width="5" fill="none" d="M70 96q32-31 38-76 9 47 41 76M99 47h20m-29 18h38M80 81h59m-52 3q20-23 44 0"/>',
+    temple: '<path fill="#786756" d="M28 92h165v7H28zm11-8h141v7H39zm7-33 65-24 64 24v8H46zM53 61h10v22H53zm24 0h10v22H77zm26 0h10v22h-10zm26 0h10v22h-10zm26 0h10v22h-10z"/>',
+    amphi: '<path fill="#af795b" d="M23 53q92-44 174 3l-7 39H28z"/><path d="M28 66q88-30 165 1M29 82q88-22 161-1" stroke="#edbd87" stroke-width="3" fill="none"/><path d="M48 60v34m25-41v40m24-47v47m26-47v47m24-43v43m24-37v37" stroke="#eed1a2" stroke-width="5"/>',
+    savanna: '<path fill="#7f7652" d="M0 83q81-26 124 0 25 9 96-8v35H0z"/><path fill="#373f37" d="M55 88V62L37 50H20q40-27 81 0H79L60 62l6 26zm77 4v-9l8-14 25-2 12 8 9-5v19h-6v-8l-8 3v10h-6V84h-23l-5 9z"/>',
+    wall: '<path fill="#597968" d="M0 97 64 40l34 24 53-43 69 78v11H0z"/><path stroke="#dab685" stroke-width="7" fill="none" d="m28 88 37-27 39 12 44-40 35 32"/><path fill="#bf9564" d="M58 52h14v15H58zm84-26h14v15h-14z"/>',
+    sails: '<path fill="#697b88" d="M0 92h220v18H0z"/><path fill="#eee1d1" d="M27 89q23-35 45-31L61 89zm35 0q25-53 67-62l-27 62zm42 0q24-49 58-47l-14 47zm47 0q24-32 42-24l-8 24z"/>',
+  };
+  function poster(n) {
+    const seed = [...n.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const sky = ['#b9cbcb', '#bacead', '#bac5d8', '#e8b481', '#d3afbf', '#95bec6'][n.region];
+    return `<svg viewBox="0 0 220 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="220" height="110" fill="${sky}"/><circle cx="${34 + seed % 150}" cy="29" r="${14 + seed % 10}" fill="#f9e3ae"/><path d="M0 76q40-24 75-11l48-13 36 19 61-19v58H0z" fill="#526b67" opacity=".36"/>${scenery[n.art]}<path d="M0 103q27-5 53 0t53-1 54 0 60-2v10H0z" fill="#253c41" opacity=".55"/></svg>`;
+  }
 
   function mount(root) {
-    root.innerHTML = `
-      <header class="trek-header">
-        <div><span class="eyebrow">BORED GAMES · THE ATLAS</span><h2>Trekking the World</h2></div>
-        <div class="trek-tools">
-          <span data-part="room"></span>
-          ${button('Rules', 'help')}${button('Sound', 'sound', { pressed: true })}
-          ${document.fullscreenEnabled ? button('⛶', 'fullscreen', { label: 'Toggle fullscreen' }) : ''}
-          ${button('Exit', 'exit')}
-        </div>
-      </header>
-      <div class="trek-hud">
-        <div class="trek-turn"><strong data-part="turn" role="status" tabindex="-1"></strong><span data-part="activity"></span></div>
-        <div class="trek-seats" data-part="seats" aria-label="Player standings"></div>
-      </div>
-      <p class="trek-notice" data-part="notice" role="status" hidden></p>
-      <div class="trek-workspace">
-        <section class="trek-atlas" aria-label="Atlas and route planner">
-          <div class="trek-maptools">
-            <span>WORLD ATLAS <small>· dashed lines connect airports</small></span>
-            <div class="trek-tools">${button('−', 'out', { label: 'Zoom out' })}${button('+', 'in', { label: 'Zoom in' })}${button('Fit', 'fit', { label: 'Fit atlas to window' })}</div>
-          </div>
-          <canvas tabindex="0" aria-label="World map. Arrow keys pan, plus and minus zoom, zero fits. Use the route picker below the map to move by keyboard."></canvas>
+    root.innerHTML = `<header class="trek-header">
+      <div><p class="eyebrow">BORED GAMES · 2020 FIRST EDITION</p><h2>Trekking the World</h2></div>
+      <div class="trek-tools"><span data-part="room"></span>${button('Rules', 'help')}${button('Sound', 'sound', { pressed: true })}${document.fullscreenEnabled ? button('⛶', 'fullscreen', { aria: 'Toggle fullscreen' }) : ''}${button('Exit', 'exit')}</div>
+    </header><div class="trek-turn"><strong data-part="turn" role="status" tabindex="-1"></strong><span data-part="activity"></span></div>
+    <p class="trek-notice" data-part="notice" role="status" hidden></p>
+    <div class="trek-workspace">
+      <aside class="trek-rail" aria-label="Player scorecards"><p class="eyebrow">TRAVELERS</p><div class="trek-seats" data-part="seats"></div></aside>
+      <div class="trek-center">
+        <section class="trek-market trek-panel" data-part="market" aria-label="Trek Card Display"></section>
+        <section class="trek-atlas" aria-label="World Atlas">
+          <div class="trek-maphead"><span>WORLD ATLAS</span><span>54 stops · 6 regions</span></div>
+          <canvas aria-label="Fixed world map. Use the destination picker below the map to choose a stop by keyboard."></canvas>
           <div class="trek-mapkey" data-part="inspect"></div>
-          <div class="trek-route" data-part="route" hidden></div>
         </section>
-        <aside class="trek-desk" aria-label="Cards and itinerary" data-part="desk"></aside>
+        <section class="trek-passport" data-part="passport" aria-label="Suitcase and passport"></section>
+        <section class="trek-panel trek-itinerary" data-part="hand" aria-label="Trek hand and turn controls"></section>
       </div>
-      <dialog class="trek-help" aria-labelledby="trek-help-title">
-        <div class="dialog-heading"><h2 id="trek-help-title">Your field guide</h2><form method="dialog"><button class="icon-button" aria-label="Close rules">×</button></form></div>
-        <ol>
-          <li><b>Start.</b> Each traveler begins at a different airport with three Trek cards and an empty suitcase.</li>
-          <li><b>Draw.</b> Take one from the five-card display or draw blind. Trek discards are shuffled back in as needed.</li>
-          <li><b>Move.</b> Select Trek cards whose numbers add up to the exact number of legs. Airports are regular stops; dashed routes cost one leg each. You may pass a pawn but cannot land on it or visit any stop twice on one move. Only your landing stop gives you a cube. Take the last cube in a region for ${REGION_VP} VP.</li>
-          <li><b>Tour.</b> Stand at a face-up Tour and pay its color cost, ignoring Trek numbers. Your lowest-value matching cards are spent first. Some Tours also draw a blind card.</li>
-          <li><b>Journey.</b> Each face-up Journey can be taken once per player. Its card explains what it does.</li>
-          <li><b>Finish a turn.</b> Take up to two actions in any order; repeats are allowed. Press End turn and select any cards above the ${HAND_LIMIT}-card limit to discard.</li>
-          <li><b>Final round.</b> A fifth Tour, fifth completed region, or empty Tour draw deck ends the game after the last seat finishes this round.</li>
-          <li><b>Scoring.</b> Add Tour, region and Journey VP. Each souvenir color pays 5 VP for first and 3 for second (only first pays in two-player games). A tie splits the points for the places it uses, rounded down; zero cubes never place. Break ties by number of Tours, then total cubes. If still tied, share the win.</li>
-        </ol>
-        <p>Drag or pinch the atlas, use the zoom buttons, or use arrow keys and +/− when the map is focused. The route picker lists the same destinations the map highlights.</p>
-      </dialog>`;
+      <aside class="trek-desk" aria-label="Tour and Journey cards"><section class="trek-panel" data-part="tours"></section><section class="trek-panel" data-part="journeys"></section></aside>
+    </div>
+    <dialog class="trek-help" aria-labelledby="trek-help-title">
+      <div class="dialog-heading"><h2 id="trek-help-title">Your field guide</h2><form method="dialog"><button class="icon-button" aria-label="Close rules">×</button></form></div>
+      <ol>
+        <li><b>Set up:</b> The traveler who most recently visited an airport goes first; then choose different starting airports in order. For your first game, use the starter Journeys: Exchange Rate and Catch Me If You Can. Each traveler receives three private Trek cards. Cube locations marked 3+ and 4+ are stocked only at that player count.</li>
+        <li><b>Fly:</b> If you begin a turn at an airport, you may fly to another unoccupied airport for free, before moving.</li>
+        <li><b>Move:</b> If you can move, you must. Select Trek cards totaling the exact number of legs. You cannot use a connection twice in a move, or enter or pass through an occupied stop. Each printed line, including a Pacific connection, is one leg. Take a cube only at your final stop.</li>
+        <li><b>Choose one:</b> Draw TWO Trek cards from the face-up row or blind deck (no hand limit); take a Tour at your stop by spending matching icons; or pay two identical Trek icons to activate either shared Journey. Resolve its effects in order; each is optional.</li>
+        <li><b>Tours:</b> Tours on the right give bonus tokens: 5 VP at the far right and 3 VP next to it. When the 5s run out, move the 3s to the far right. Slide cards right to fill the gap, and add a new Tour at the left.</li>
+        <li><b>Suitcase:</b> Score only the rightmost completed set of all four cube colors. Each Most Souvenirs tile requires at least two cubes; a challenger must beat the holder, not tie. The last cube in a region earns a private 2–6 VP stamp.</li>
+        <li><b>Finish:</b> A fifth Tour or the fifth claimed region ends the game when that traveler completes their current turn. Score Tour cards, VP tokens, stamps, your suitcase set and held Most Souvenirs tiles. Break ties by total cubes, then share the win.</li>
+      </ol><p>Select a lit stop on the atlas or use the destination picker. The atlas always shows the whole map.</p>
+    </dialog>`;
     const parts = Object.fromEntries([...root.querySelectorAll('[data-part]')].map(el => [el.dataset.part, el]));
     const help = root.querySelector('dialog');
-    const controller = new AbortController();
-    const on = (el, type, fn) => el.addEventListener(type, fn, { signal: controller.signal });
-    let ctx, shownTurn = null, previous, selected = new Set(), mode = null, pending = false;
-    let inspectId = null, routes = new Map(), routeValue = '';
-    const map = TrekkingCanvas.mount(root.querySelector('canvas'), id => { inspectId = id; showInspection(); }, move);
+    const events = new AbortController();
+    const on = (el, type, fn) => el.addEventListener(type, fn, { signal: events.signal });
+    let ctx, revealed = 0, previous, selected = new Set(), pending = false;
+    let inspectId = null, routeValue = '', reachable = new Map(), searchKey, routesCache;
+    const atlas = TrekkingCanvas.mount(root.querySelector('canvas'), id => { inspectId = id; inspect(); }, chooseStop);
     const name = i => ctx.seatDisplayName(i + 1);
     const viewer = () => ctx.online ? ctx.online.seat - 1 : ctx.state.turn;
-    const curtain = () => !ctx.online && !ctx.state.over && shownTurn !== ctx.state.turnNumber;
+    const curtain = () => !ctx.online && !ctx.state.over && ctx.state.phase !== 'setup' && revealed !== ctx.state.turnNumber;
     const ready = () => !ctx.online || (!ctx.online.connection && ctx.online.room.ready);
-    const mine = () => !ctx.state.over && ready() && !curtain() && !pending && ctx.state.turn === viewer();
-    const hasAction = () => mine() && ctx.state.actions > 0;
-    const hand = () => curtain() || ctx.state.over ? [] : ctx.state.players[viewer()].hand;
-    const steps = () => mode === 'express' ? 2 : hand().reduce((sum, c) => sum + (selected.has(c.id) ? c.value : 0), 0);
-    const deckCount = state => state.deckCount ?? state.deck.length;
-    const discardCount = state => state.discardCount ?? state.discard.length;
-    const tourCount = state => state.tourDeckCount ?? state.tourDeck.length;
+    const mine = () => ready() && !curtain() && !pending && !ctx.state.over && ctx.state.turn === viewer();
+    const hand = () => curtain() || ctx.state.phase === 'setup' || ctx.state.over ? [] : ctx.state.players[viewer()].hand;
+    const chosen = () => hand().filter(c => selected.has(c.id));
+    const phase = () => ctx.state.phase;
+    const step = () => R.currentStep(ctx.state);
+    const steps = () => chosen().reduce((sum, c) => sum + c.value, 0);
+    const deckCount = () => ctx.state.deckCount ?? ctx.state.deck.length;
+    const discardCount = () => ctx.state.discardCount ?? ctx.state.discard.length;
     const setText = (el, str) => { if (el.textContent !== str) el.textContent = str; };
+    const canSelect = () => mine() && (phase() === 'move' || phase() === 'choose' || step()?.tour);
+    const canDraw = () => mine() && ['choose', 'draw'].includes(phase());
+    const roleOfStop = () => phase() === 'setup' ? 'Start' : phase() === 'fly' ? 'Fly' : step()?.swap ? 'Swap'
+      : step()?.collect ? 'Collect' : 'Move';
 
-    function showInspection() {
-      const { state } = ctx;
-      const n = nodes[inspectId];
-      if (n) {
-        const color = COLORS[state.souvenirs[n.id]];
-        const players = state.players.flatMap((p, i) => p.at === n.id ? [name(i)] : []);
-        const path = routes.get(n.id);
-        setText(parts.inspect, path ? `${path.length - 1} legs: ${path.map(id => nodes[id].name).join(' → ')}`
-          : [n.name, color ? `${color.name} souvenir` : n.airport ? 'Airport hub' : 'No souvenir',
-            state.tourMarket.includes(n.id) ? 'Tour on display' : '', ...players].filter(Boolean).join(' · '));
-      } else setText(parts.inspect, 'Gold ring: face-up Tour · Green ring: legal stop · Numbered marker: trekker');
+    function reachableStops() {
+      if (!mine()) return new Map();
+      const s = ctx.state, actor = viewer(), j = step();
+      const stops = ids => new Map(ids.map(id => [id, null]));
+      if (['setup', 'fly'].includes(s.phase)) return stops(R.openAirports(s, actor));
+      if (j?.jump) return stops(R.jumpOptions(s, actor, j.jump));
+      if (j?.swap) return stops(s.players.flatMap((p, i) => i !== actor ? [p.at] : []));
+      if (j?.collect) return stops(Object.keys(s.souvenirs).filter(id => nodes[id].region === nodes[s.players[actor].at].region));
+      const distance = j?.walk ?? (s.phase === 'move' ? steps() : 0);
+      if (!distance) return new Map();
+      const key = `${s.revision}:${actor}:${distance}:${Boolean(j?.walk)}`;
+      if (searchKey !== key) { searchKey = key; routesCache = R.routesFrom(s, actor, distance, { upTo: Boolean(j?.walk) }); }
+      return routesCache;
     }
-
+    function inspect() {
+      const s = ctx.state, site = nodes[inspectId];
+      if (!site) {
+        setText(parts.inspect, reachable.size ? `${reachable.size} legal ${reachable.size === 1 ? 'stop' : 'stops'} · choose a lit stop or use the picker below` : 'Numbered marker: traveler · Colored cube: souvenir · ✈: airport');
+        return;
+      }
+      const path = reachable.get(site.id), color = SOUVENIRS[s.souvenirs[site.id]];
+      const pawns = s.players.flatMap((p, i) => p.at === site.id ? [name(i)] : []);
+      setText(parts.inspect, path ? `${path.length - 1} ${path.length === 2 ? 'leg' : 'legs'}: ${path.map(id => nodes[id].name).join(' → ')}`
+        : [site.name, color ? `${color.name} souvenir` : site.airport ? 'Airport' : site.cubesAt > s.players.length ? `${site.cubesAt}+ souvenir space` : 'No cube', ...pawns].join(' · '));
+    }
     function activity() {
-      const { state } = ctx;
-      const e = state.last;
-      if (!e) return 'Pick up Trek cards, then chart your route.';
-      if (e.kind === 'end') return `${name(e.player)} ended their turn.`;
-      if (e.kind === 'draw') return `${name(e.player)} drew a Trek card.`;
-      if (e.kind === 'tour') return `${name(e.player)} toured ${nodes[e.at].name} (+${TOURS[e.at].vp} VP).`;
-      const suffix = e.region == null ? (e.cube == null ? '' : ` · ${COLORS[e.cube].name} souvenir`)
-        : ` · Completed ${regions[e.region].name} (+${REGION_VP} VP)`;
-      if (e.at) return `${name(e.player)} reached ${nodes[e.at].name}${suffix}.`;
-      return `${name(e.player)} took ${JOURNEYS[e.journey].name}.`;
+      const { last, finale } = ctx.state;
+      if (!last) return 'Choose different starting airports.';
+      const prefix = finale ? `Final turn · ${finale.reason === 'regions' ? 'five regions stamped' : 'five Tours claimed'} · ` : '';
+      if (last.region != null) return `${prefix}${name(last.player)} earned the ${regions[last.region].name} stamp.`;
+      if (last.tour) return `${prefix}${name(last.player)} toured ${nodes[last.tour].name}.`;
+      if (last.kind === 'draw') return `${prefix}${name(last.player)} drew a Trek card.`;
+      if (last.kind === 'journey') return `${prefix}${name(last.player)} started ${JOURNEYS[last.journey].name}.`;
+      if (last.at) return `${prefix}${name(last.player)} reached ${nodes[last.at].name}.`;
+      return prefix ? prefix.slice(0, -3) : 'Fly if eligible, move if able, then choose one action.';
     }
-
-    function showSeats() {
-      const { state, online } = ctx;
-      parts.seats.innerHTML = state.players.map((p, i) => {
+    function status() {
+      const s = ctx.state;
+      if (!ready()) return !ctx.online.connection ? 'Waiting for travelers…' : ctx.online.connection === 'offline' ? 'Disconnected' : 'Reconnecting to the table…';
+      if (s.over) return 'Expedition complete';
+      const titles = { setup: 'Choose an airport', fly: 'Optional flight', move: 'Plot your route', choose: 'Choose an action', draw: 'Draw one more Trek card', journey: JOURNEYS[s.journey?.id]?.name };
+      return `${s.phase === 'setup' ? 'Departure' : `Round ${s.round}`} · ${name(s.turn)} · ${titles[s.phase]}`;
+    }
+    function standings() {
+      const { state: s, online } = ctx;
+      return s.players.map((p, i) => {
         const entry = online?.room.players[i];
         const who = !online ? name(i) : !entry ? 'Open seat' : `${name(i)}${viewer() === i ? ' (you)' : ''}${entry.connected ? '' : ' · offline'}`;
-        const score = state.scores?.[i]?.total ?? p.regions.length * REGION_VP + p.tours.reduce((sum, id) => sum + TOURS[id].vp, 0);
-        const handCount = p.handCount ?? p.hand.length;
-        return `<div class="trek-seat${i === state.turn && !state.over ? ' active' : ''}" style="--pawn:${PAWNS[i]}">
+        const score = s.scores?.[i]?.total ?? p.tokens + R.setsVP(s, p) + p.tours.reduce((sum, id) => sum + TOURS[id].vp, 0)
+          + s.majorities.reduce((sum, owner, c) => sum + (owner === i ? R.majorityVP(s, c) : 0), 0);
+        return `<article class="trek-seat${i === s.turn && !s.over ? ' active' : ''}" style="--pawn:${PAWNS[i]}">
           <div class="trek-seat-name" title="${esc(who)}"><span class="trek-pawn">${i + 1}</span> ${esc(who)}</div>
-          <span>${score} VP · ${p.tours.length} Tours · ${handCount} Trek</span>
-          <div class="trek-cubes" aria-label="Suitcase">${p.suitcase.map((n, j) => sprite(j, n)).join('')}</div></div>`;
+          <div><b>${score} VP</b>${!s.over && p.regions.length ? ` <span title="Hidden region VP">+ ${p.regions.length} ◆</span>` : ''}</div>
+          <small>${p.tours.length} Tours · ${p.handCount ?? p.hand.length} Trek</small>
+          <div class="trek-cubes">${p.suitcase.map((n, c) => `<span title="${SOUVENIRS[c].name}" aria-label="${n} ${SOUVENIRS[c].name}">${cube(c)}${n}</span>`).join('')}</div>
+        </article>`;
       }).join('');
     }
-
-    function finalScores() {
-      const { state } = ctx;
-      return `<section class="trek-panel trek-results"><p class="eyebrow">FINAL STANDINGS</p><h3>${esc(state.winners.map(name).join(' & '))} ${state.winners.length === 1 ? 'wins' : 'share the win'}</h3>
-        ${state.scores.map((s, i) => `<div class="trek-result"><b>${esc(name(i))} · ${s.total} VP</b><small>Tours ${s.tours} · Regions ${s.regions} · Journeys ${s.journeys}</small>
-          <small>Souvenir majority VP</small><div class="trek-cubes" aria-label="Souvenir majority points">${s.majorities.map((n, j) => sprite(j, n)).join('')}</div></div>`).join('')}
-        ${button('Rematch', 'rematch', { primary: true, disabled: !ready() || pending })}</section>`;
+    function passport() {
+      const s = ctx.state, i = viewer(), p = s.players[i];
+      const wins = SET_POINTS[s.players.length === 2 ? 0 : 1];
+      const stamp = p.regions.map(r => !curtain() && s.regionTokens[r] != null ? `${regions[r].name} +${s.regionTokens[r]}` : `${regions[r].name} ◆`);
+      return `<div class="trek-passport-title"><p class="eyebrow">PASSPORT / SUITCASE</p><h3>${esc(name(i))}</h3>
+        <p>Fill a column with all four souvenir colors. Score the rightmost complete column.</p>
+        <div class="trek-stamps">${stamp.map(value => `<span>${value}</span>`).join('') || '<span>No regional stamps yet</span>'}</div>
+      </div><div class="trek-trays" aria-label="Souvenir rows and set points">
+        ${p.suitcase.map((count, c) => `<div class="trek-tray" style="--cube:${SOUVENIRS[c].hex}"><b>${SOUVENIRS[c].name} <small>${count}</small></b>
+          ${[1, 2, 3, 4].map(slot => `<span class="trek-slot" ${slot === 2 ? 'title="At least two for Most Souvenirs"' : ''}>${count >= slot ? cube(c) : slot === 2 ? '✦' : ''}</span>`).join('')}
+          <span class="trek-overflow-cubes">${count > 4 ? `${cube(c)} +${count - 4}` : ''}</span>
+          <small class="trek-majority" title="Most ${SOUVENIRS[c].name}">${s.majorities[c] === i ? '✦ ' : ''}${R.majorityVP(s, c)} VP</small></div>`).join('')}
+        <div class="trek-tray gifts"><b>SET VP</b>${wins.slice(1).map(v => `<span>${v}</span>`).join('')}<span></span><small>Most tiles</small></div>
+      </div>`;
     }
-
-    function itinerary() {
-      const { state, online } = ctx;
-      const canChoose = !online && state.revision === 0;
-      const counts = canChoose ? `<div class="trek-tools" aria-label="Local player count">${[2, 3, 4].map(n => button(`${n} players`, 'players', {
-        data: `data-count="${n}"`, pressed: state.players.length === n, disabled: state.players.length === n,
-      })).join('')}</div>` : '';
-      if (curtain()) return `<section class="trek-panel trek-curtain"><p class="eyebrow">PRIVATE HANDOFF</p><h3>Pass to ${esc(name(state.turn))}</h3>
-        <p>Trek cards stay hidden until the next traveler is ready.</p>${button('Reveal my hand', 'reveal', { primary: true })}${counts}</section>`;
-      if (!ready()) return `<section class="trek-panel"><h3>${online.connection ? 'Connection lost' : 'Waiting for travelers'}</h3>
-        <p>${online.connection ? 'Actions will be available once you reconnect.' : `Share room code ${esc(online.code)} to fill the remaining seats.`}</p>
-        ${online.connection === 'offline' ? button('Retry connection', 'retry', { primary: true }) : ''}</section>`;
-      const cards = hand();
-      const excess = Math.max(0, cards.length - HAND_LIMIT);
-      const discardMode = mode === 'discard' || state.actions === 0;
-      const canSelect = hasAction() || (mine() && Boolean(excess));
-      const photo = nodes[state.players[viewer()].at];
-      const choose = cards.map(c => button(sprite(c.color, c.value), 'card', {
-        data: `data-id="${c.id}"`, disabled: !canSelect, pressed: selected.has(c.id),
-        label: `${COLORS[c.color].name} ${c.value} Trek card`,
-      })).join('');
-      const tip = !hasAction() && !mine() ? 'Only you can see your hand.'
-        : discardMode ? excess ? `Select ${excess} to discard · ${selected.size} selected` : 'All actions spent. End your turn.'
-          : mode === 'express' ? 'Express Route · choose a stop exactly 2 legs away.'
-            : selected.size ? `${steps()} legs · ${routes.size ? `${routes.size} reachable stops` : 'no reachable stop'}` : 'Select Trek cards to plot a route.';
-      return `<section class="trek-panel"><div class="trek-panel-top"><div><p class="eyebrow">YOUR ITINERARY</p><h3>${esc(photo.name)}</h3></div>
-        ${button(excess && !discardMode ? 'Discard & end' : state.actions > 0 && !discardMode ? 'End early' : 'End turn', 'end', {
-          primary: discardMode, disabled: !mine() || (discardMode && excess !== selected.size),
-        })}</div>
-        <p class="trek-caption" role="status">${tip}</p>
-        <div class="trek-hand" aria-label="Your Trek cards">${choose || '<small>No Trek cards in hand.</small>'}</div>
-        ${mode || selected.size ? button('Clear selection', 'clear', { disabled: !mine() }) : ''}${counts}</section>`;
-    }
-
     function market() {
-      const { state } = ctx;
-      const can = hasAction();
-      return `<section class="trek-panel"><div class="trek-panel-top"><div><p class="eyebrow">T R E K</p><h3>Card display</h3></div>
-        ${button(`Blind draw · ${deckCount(state)}`, 'blind', { disabled: !can || deckCount(state) + discardCount(state) === 0 })}</div>
-        <div class="trek-hand" aria-label="Face-up Trek cards">${state.market.map((c, i) => button(sprite(c.color, c.value), 'draw', {
-        data: `data-id="${c.id}" data-slot="${i}"`, label: `Draw ${COLORS[c.color].name} ${c.value}`, disabled: !can,
-      })).join('')}</div><small>${discardCount(state)} in discard</small></section>`;
+      const s = ctx.state, can = canDraw();
+      return `<div class="trek-shelf-title"><p class="eyebrow">DEPARTURE DESK</p><h3>Trek Card Display</h3><small>${discardCount()} discarded</small></div>
+        <div class="trek-hand trek-stock">${s.market.map((c, i) => button(trekFace(c), 'draw', {
+          data: `data-id="${c.id}" data-slot="${i}"`, aria: `Draw ${actionLabel(c)}`, disabled: !can,
+        })).join('')}${button(`<span class="trek-cardback">✥</span><span>Blind · ${deckCount()}</span>`, 'blind', { disabled: !can || !R.blindAvailable(s) })}</div>`;
     }
-
+    function picker() {
+      if (!reachable.size) return '';
+      if (!reachable.has(routeValue)) routeValue = '';
+      return `<div class="trek-picker"><label for="trek-stop">${roleOfStop()} · ${reachable.size} stops</label><select id="trek-stop" aria-label="Legal stops">
+        <option value="">Choose a stop…</option>${[...reachable.keys()].sort((a, b) => nodes[a].name.localeCompare(nodes[b].name)).map(id => {
+          const route = reachable.get(id);
+          return `<option value="${id}"${routeValue === id ? ' selected' : ''}>${nodes[id].name}${route ? ` (${route.length - 1})` : ''}</option>`;
+        }).join('')}</select>${button(roleOfStop(), 'route', { primary: true, disabled: !routeValue })}</div>`;
+    }
+    function finalScores() {
+      const { state: s } = ctx;
+      return `<div class="trek-panel-top"><div><p class="eyebrow">FINAL STANDINGS</p><h3>${esc(s.winners.map(name).join(' & '))} ${s.winners.length === 1 ? 'wins' : 'share the win'}</h3></div>${button('Rematch', 'rematch', { primary: true, disabled: !ready() || pending })}</div>
+        <div class="trek-results">${s.scores.map((score, i) => `<div><b>${esc(name(i))} · ${score.total} VP</b><small>Tours ${score.tours} · Tokens ${score.tokens} · Stamps ${score.regions} · Sets ${score.sets} · Most tiles ${score.majorities.reduce((a, b) => a + b, 0)}</small></div>`).join('')}</div>`;
+    }
+    function journeyControls(j) {
+      if (!j || !mine()) return '';
+      const p = ctx.state.players[viewer()];
+      const controls = j.recolor ? `<label>From <select id="trek-from">${SOUVENIRS.map((v, i) => p.suitcase[i] ? `<option value="${i}">${v.name}</option>` : '').join('')}</select></label>
+        <label>To <select id="trek-to">${SOUVENIRS.map((v, i) => `<option value="${i}">${v.name}</option>`).join('')}</select></label>${button('Change row', 'recolor', { disabled: !p.suitcase.some(Boolean) })}`
+        : j.blind || j.token ? button(j.blind ? `Draw ${j.blind} blind` : `Take ${j.token} VP`, 'effect', { primary: true, disabled: j.blind ? !R.blindAvailable(ctx.state) : !ctx.state.tokens[j.token] }) : '';
+      return `<div class="trek-tools"><b>${stepText(j)}</b>${controls}${button('Skip this effect', 'skip')}</div>`;
+    }
+    function itinerary() {
+      const { state: s, online } = ctx, j = step();
+      const counts = !online && s.revision === 0 ? `<div class="trek-tools" aria-label="Local player count">${[2, 3, 4, 5].map(n => button(`${n} players`, 'players', {
+        data: `data-id="${n}"`, pressed: s.players.length === n, disabled: s.players.length === n,
+      })).join('')}</div>` : '';
+      if (s.over) return finalScores();
+      if (!ready()) return `<div class="trek-panel-top"><h3>${online.connection ? 'Connection interrupted' : 'Waiting for travelers'}</h3>${online.connection === 'offline' ? button('Retry connection', 'retry', { primary: true }) : ''}</div><p>${online.connection ? 'Play will resume after reconnecting.' : 'Share the invite to fill the remaining seats.'}</p>`;
+      if (curtain()) return `<div class="trek-handoff trek-panel-top"><div><p class="eyebrow">PRIVATE HANDOFF</p><h3>Pass to ${esc(name(s.turn))}</h3><p>Your Trek cards stay hidden until you reveal them.</p></div>${button('Reveal my hand', 'reveal', { primary: true })}</div>`;
+      if (phase() === 'setup') {
+        const first = mine() && s.revision === 0 ? `<div class="trek-picker"><label for="trek-first">Most recently at an airport</label>
+          <select id="trek-first">${s.players.map((_, i) => `<option value="${i}">${esc(name(i))}</option>`).join('')}</select>
+          <label class="trek-starter"><input id="trek-starter" type="checkbox"> Starter Journeys</label>
+          ${button('Apply setup', 'lead')}</div>` : '';
+        return `<div class="trek-panel-top"><div><p class="eyebrow">CHECK-IN</p><h3>Choose a starting airport</h3></div>${counts}</div>${first}${picker()}`;
+      }
+      const p = s.players[viewer()];
+      const caption = !mine() ? 'Only you can see your Trek cards.' : phase() === 'move' ? `${chosen().length ? `${steps()} legs · ${reachable.size} reachable stops` : 'Select cards to plot an exact-distance move.'}`
+        : phase() === 'choose' ? 'Draw two above, or select matching icons and choose a Tour or Journey.'
+          : phase() === 'draw' ? 'Draw the second card from the display or the deck.'
+            : phase() === 'fly' ? 'Fly to an empty airport or move from here.' : 'Resolve the Journey in order. Each effect may be skipped.';
+      const canEnd = phase() === 'choose' && mine() && !R.blindAvailable(s) && !s.market.length && !R.canJourney(p.hand) && !(s.tourMarket.includes(p.at) && R.tourPayment(p.hand, p.at));
+      return `<div class="trek-panel-top"><div><p class="eyebrow">PRIVATE HAND · ${esc(nodes[p.at].name)}</p><h3>Your Trek cards</h3></div>
+        <div class="trek-tools">${mine() && phase() === 'fly' ? button('Skip flight', 'skip') : ''}${canEnd ? button('End turn', 'end', { primary: true }) : ''}${selected.size ? button('Clear', 'clear') : ''}</div></div>
+        <p class="trek-caption" role="status">${caption}</p>${picker()}${journeyControls(j)}
+        <div class="trek-hand">${hand().map(c => button(trekFace(c), 'card', { data: `data-id="${c.id}"`, disabled: !canSelect(), pressed: selected.has(c.id), aria: actionLabel(c) })).join('') || '<small>No Trek cards in hand.</small>'}</div>`;
+    }
     function tours() {
-      const { state } = ctx;
-      const here = state.players[state.turn].at;
-      return `<section class="trek-panel"><div class="trek-panel-top"><div><p class="eyebrow">D E S T I N A T I O N S</p><h3>Tour cards</h3></div><small>${tourCount(state)} in deck</small></div>
-        <div class="trek-tours">${state.tourMarket.map(id => {
-          const t = TOURS[id], n = nodes[id];
-          const affordable = hasAction() && here === id && Boolean(R.tourPayment(hand(), id));
-          return `<article class="trek-tour${affordable ? ' affordable' : ''}">
-            <small>${regions[n.region].name} · ${t.vp} VP</small><b>${n.name}</b><div class="trek-cubes" aria-label="Trek color cost">${t.cost.map(color => sprite(color)).join('')}</div>
-            ${t.bonus ? '<small>+1 blind Trek card</small>' : ''}
-            ${hasAction() && here === id ? `<small>${affordable ? 'Ready to tour' : 'Need matching Trek colors'}</small>` : ''}
-            <div class="trek-tools">${button('Locate', 'locate', { data: `data-id="${id}"`, label: `Locate ${n.name}` })}
-            ${button('Tour', 'tour', { data: `data-id="${id}"`, label: `Tour ${n.name}`, primary: affordable, disabled: !affordable })}</div></article>`;
-        }).join('')}</div></section>`;
+      const { state: s } = ctx, p = s.players[viewer()], discount = step()?.tour || 0;
+      return `<div class="trek-panel-top"><div><p class="eyebrow">TRAVEL POSTCARDS</p><h3>Tour Cards</h3></div><small>${s.tourDeckCount ?? s.tourDeck.length} in deck</small></div>
+        <div class="trek-tour-stock"><span>3 VP × ${s.tokens[3]}</span><span>5 VP × ${s.tokens[5]}</span></div>
+        <div class="trek-tours">${s.tourMarket.map((id, slot) => {
+          const t = TOURS[id], n = nodes[id], bonus = R.tourSlotBonus(s, slot);
+          const here = mine() && p.at === id && (phase() === 'choose' || discount > 0);
+          const affordable = here && R.tourPayment(hand(), id, discount);
+          const paid = here && R.tourPayment(chosen(), id, discount, true);
+          return `<article class="trek-tour${affordable ? ' affordable' : ''}" style="--stamp:${regions[n.region].land}">
+            <div class="trek-poster">${poster(n)}<small>${regions[n.region].name}</small></div><div class="trek-tour-body">
+            <h4>${n.name}</h4><div class="trek-tour-cost" aria-label="Tour cost">${t.cost.map(pip).join('')}<strong title="Tour points">${t.vp}<small>VP</small></strong></div>
+            <div class="trek-panel-top"><small>${bonus ? `+${bonus} VP token` : '\u00a0'}</small>${button('Tour', 'tour', { data: `data-id="${id}"`, disabled: !paid, primary: paid, aria: `Tour ${n.name}` })}</div>
+            ${here && !paid ? `<small>${affordable ? `Select ${Math.max(0, t.cost.length - discount)} matching icons` : 'Need matching icons'}</small>` : ''}</div></article>`;
+        }).join('')}</div>`;
     }
-
     function journeys() {
-      const { state } = ctx;
-      const p = state.players[viewer()];
-      const options = (values, prefix) => COLORS.map((c, i) => values[i] ? `<option value="${i}">${c.name} (${values[i]})</option>` : '').join('');
-      return `<section class="trek-panel"><p class="eyebrow">F I E L D W O R K</p><h3>Journeys</h3>
-        ${state.journeys.map(id => {
-          const j = JOURNEYS[id], can = hasAction() && R.journeyAvailable(state, viewer(), id);
-          return `<div class="trek-journey"><b>${j.name}</b><p>${j.text}</p>${id === 'exchange' && mode === id && can
-            ? `<div class="trek-tools"><label>Give <select id="trek-give">${options(p.suitcase)}</select></label><label>Take <select id="trek-take"></select></label>
-              ${button('Trade', 'trade', { primary: true })}</div>`
-            : button(mode === id ? 'Choose a stop on the map' : !curtain() && p.journeys.includes(id) ? 'Used' : 'Take Journey', 'journey', {
-              data: `data-id="${id}"`, label: `Take Journey: ${j.name}`, disabled: !can || mode === id, primary: can,
-            })}</div>`;
-        }).join('')}</section>`;
+      const { state: s } = ctx;
+      return `<p class="eyebrow">SIDE TRIPS</p><h3>Journeys</h3><p>Pay two cards with the same icon. Both Journeys remain available all game.</p>
+        ${s.journeys.map(id => {
+          const j = JOURNEYS[id], can = mine() && phase() === 'choose' && R.journeyPayment(chosen());
+          return `<article class="trek-journey${s.journey?.id === id ? ' active' : ''}" data-face="${j.face}"><b><span>${j.face}</span> ${esc(j.name)}</b>
+            <ol>${j.steps.map(effect => `<li>${stepText(effect)}</li>`).join('')}</ol>${button('Take Journey', 'journey', { data: `data-id="${id}"`, primary: can, disabled: !can, aria: `Take Journey: ${j.name}` })}</article>`;
+        }).join('')}`;
     }
-
-    function showRoute() {
-      parts.route.hidden = routes.size === 0;
-      if (!routes.has(routeValue)) routeValue = '';
-      parts.route.innerHTML = routes.size ? `<label for="trek-stop">${steps()} legs</label>
-        <select id="trek-stop" aria-label="Reachable stops"><option value="">Choose a reachable stop…</option>
-        ${[...routes.keys()].sort((a, b) => nodes[a].name.localeCompare(nodes[b].name)).map(id => `<option value="${id}"${routeValue === id ? ' selected' : ''}>${nodes[id].name}</option>`).join('')}</select>
-        ${button('Move', 'route', { primary: true, disabled: !routeValue })}` : '';
+    function recolorOptions(from, to) {
+      const a = root.querySelector('#trek-from'), b = root.querySelector('#trek-to');
+      if (!a || !b) return;
+      if (from != null) a.value = from;
+      for (const o of b.options) o.disabled = o.value === a.value;
+      b.value = to != null && to !== a.value ? to : [...b.options].find(o => !o.disabled)?.value ?? '';
     }
-
-    function fillTrade(give, take) {
-      const select = root.querySelector('#trek-take');
-      if (!select) return;
-      const from = root.querySelector('#trek-give');
-      if (give != null) from.value = give;
-      select.innerHTML = COLORS.map((c, i) => String(i) !== from.value && ctx.state.reserve[i]
-        ? `<option value="${i}">${c.name} (${ctx.state.reserve[i]})</option>` : '').join('');
-      if (take && [...select.options].some(o => o.value === take)) select.value = take;
-      root.querySelector('[data-act="trade"]').disabled = select.value === '';
-    }
-
     function paint({ focus } = {}) {
-      const { state, online } = ctx;
-      const active = document.activeElement;
-      const focusId = active?.id;
+      const { state, online } = ctx, active = document.activeElement;
       const { act, id, slot } = active?.dataset ?? {};
-      const restore = root.contains(active) && (parts.desk.contains(active) || parts.route.contains(active));
-      const oldGive = root.querySelector('#trek-give')?.value, oldTake = root.querySelector('#trek-take')?.value;
-      routes = hasAction() && mode !== 'discard' && mode !== 'exchange' ? R.routesFrom(state, viewer(), steps()) : new Map();
-      const status = online?.connection === 'offline' ? 'Disconnected'
-        : online?.connection ? 'Reconnecting to the table…' : 'Waiting for players…';
-      setText(parts.turn, !ready() ? status : state.over ? 'Expedition complete'
-        : `Round ${state.round} · ${name(state.turn)} · ${state.actions} ${state.actions === 1 ? 'action' : 'actions'}`);
-      setText(parts.activity, `${state.finale ? `Final round (${finaleText[state.finale.reason]}) · ` : ''}${activity()}`);
-      parts.notice.hidden = !ctx.notice.textContent;
-      setText(parts.notice, ctx.notice.textContent);
-      showSeats();
+      const selector = active?.id ? `#${active.id}` : act ? `[data-act="${act}"]${slot != null ? `[data-slot="${slot}"]` : id ? `[data-id="${id}"]` : ''}` : '';
+      const restore = [parts.hand, parts.market, parts.tours, parts.journeys].some(el => el.contains(active));
+      const from = root.querySelector('#trek-from')?.value, to = root.querySelector('#trek-to')?.value;
+      reachable = reachableStops();
+      setText(parts.turn, status()); setText(parts.activity, activity());
+      parts.notice.hidden = !ctx.notice.textContent; setText(parts.notice, ctx.notice.textContent);
       if (online && parts.room.dataset.code !== online.code) {
         parts.room.dataset.code = online.code;
-        parts.room.innerHTML = button('⧉ ' + esc(online.code), 'invite', { label: 'Copy invite ' + online.code });
+        parts.room.innerHTML = button('⧉ ' + esc(online.code), 'invite', { aria: 'Copy invite ' + online.code });
       }
       const sound = root.querySelector('[data-act="sound"]'), muted = GameSfx.isMuted();
-      sound.setAttribute('aria-pressed', String(!muted));
-      setText(sound, muted ? 'Muted' : 'Sound');
-      parts.desk.innerHTML = state.over ? finalScores() : itinerary() + market() + tours() + journeys();
-      fillTrade(oldGive, oldTake);
-      showRoute();
-      map.update({ state, reachable: routes });
-      showInspection();
+      sound.setAttribute('aria-pressed', String(!muted)); setText(sound, muted ? 'Muted' : 'Sound');
+      parts.seats.innerHTML = standings(); parts.market.innerHTML = market(); parts.passport.innerHTML = passport();
+      parts.hand.innerHTML = itinerary(); parts.tours.innerHTML = tours(); parts.journeys.innerHTML = journeys();
+      recolorOptions(from, to);
+      atlas.update({ state, reachable }); inspect();
       if (focus || restore) {
-        // Keep Tab order stable as affordability and card faces update.
-        const selector = focus ? `[data-act="${focus}"]` : focusId ? `#${focusId}`
-          : act ? `[data-act="${act}"]${slot != null ? `[data-slot="${slot}"]` : id ? `[data-id="${id}"]` : ''}` : '';
-        const target = selector && root.querySelector(selector + ':not(:disabled)');
-        (target || root.querySelector('[data-act="end"]:not(:disabled)') || parts.turn).focus({ preventScroll: true });
+        const target = focus ? root.querySelector(`[data-act="${focus}"]:not(:disabled)`) : selector && root.querySelector(selector + ':not(:disabled)');
+        (target || (restore && root.querySelector('#trek-stop')) || parts.turn).focus({ preventScroll: true });
       }
     }
-
     function submit(action) {
       if (!mine()) return;
       ctx.notice.textContent = '';
@@ -265,72 +300,54 @@
         if (pending) paint();
       } else {
         const error = R.trekkingAction(ctx.state, action);
-        ctx.notice.textContent = error || '';
-        if (error) { sfx('invalid'); paint(); }
+        if (error) { ctx.notice.textContent = error; sfx('invalid'); paint(); }
         else ctx.rerender();
       }
     }
-
-    function move(to) {
-      if (routes.has(to) && hasAction()) submit(mode === 'express' ? { kind: 'journey', journey: 'express', to }
-        : { kind: 'move', cards: [...selected], to });
+    function chooseStop(to) {
+      if (!mine() || !reachable.has(to)) return;
+      const path = reachable.get(to);
+      if (phase() === 'setup') return submit({ kind: 'start', to });
+      if (phase() === 'fly') return submit({ kind: 'fly', to });
+      if (phase() === 'move') return submit({ kind: 'move', cards: [...selected], to, path });
+      const player = step()?.swap ? ctx.state.players.findIndex(p => p.at === to) : undefined;
+      submit({ kind: 'effect', to, path, player });
     }
-
-    function clearSelection() {
-      selected.clear(); mode = null; routeValue = '';
-    }
-
-    on(root, 'click', async event => {
-      const b = event.target.closest('[data-act]');
+    on(root, 'click', async e => {
+      const b = e.target.closest('[data-act]');
       if (!b || b.disabled) return;
-      const { act, id, count } = b.dataset;
+      const { act, id } = b.dataset;
       switch (act) {
         case 'exit': ctx.exitGame(); return;
         case 'fullscreen': ctx.toggleFullscreen(); return;
         case 'sound': GameSfx.toggleMute(); b.setAttribute('aria-pressed', String(!GameSfx.isMuted())); setText(b, GameSfx.isMuted() ? 'Muted' : 'Sound'); return;
         case 'help': help.showModal(); return;
-        case 'fit': map.fit(); return;
-        case 'in': map.zoom(1.35); return;
-        case 'out': map.zoom(1 / 1.35); return;
         case 'invite': {
-          const code = ctx.online.code;
           let msg = 'Invite copied.';
+          const { code } = ctx.online;
           try { await navigator.clipboard.writeText(`${location.origin}/?room=${code}`); }
           catch { msg = `Share room code ${code}.`; }
-          if (!controller.signal.aborted) { ctx.notice.textContent = msg; parts.notice.hidden = false; setText(parts.notice, msg); }
+          if (!events.signal.aborted) { ctx.notice.textContent = msg; parts.notice.hidden = false; setText(parts.notice, msg); }
           return;
         }
         case 'retry': ctx.retry(); return;
-        case 'locate': map.locate(id); return;
-        case 'players': ctx.changePlayers(Number(count)); return;
-        case 'reveal': shownTurn = ctx.state.turnNumber; sfx('tileSwish'); paint({ focus: 'card' }); return;
-        case 'rematch':
-          pending = Boolean(ctx.online);
-          ctx.restartGame();
-          if (pending) paint();
-          return;
+        case 'players': ctx.changePlayers(Number(id)); return;
+        case 'reveal': revealed = ctx.state.turnNumber; sfx('tileSwish'); paint({ focus: 'card' }); return;
+        case 'rematch': pending = Boolean(ctx.online); ctx.restartGame(); if (pending) paint(); return;
       }
       if (!mine()) return;
       ctx.notice.textContent = '';
       switch (act) {
-        case 'card':
-          if (mode === 'express' || mode === 'exchange') clearSelection();
-          if (selected.has(id)) selected.delete(id); else selected.add(id);
-          sfx('uiTap'); break;
-        case 'clear': clearSelection(); break;
+        case 'card': if (canSelect()) { if (selected.has(id)) selected.delete(id); else selected.add(id); sfx('uiTap'); } break;
+        case 'clear': selected.clear(); routeValue = ''; atlas.inspect(null); break;
+        case 'route': return chooseStop(routeValue);
+        case 'lead': return submit({ kind: 'lead', player: Number(root.querySelector('#trek-first').value), beginner: root.querySelector('#trek-starter').checked });
         case 'draw': return submit({ kind: 'draw', card: id });
         case 'blind': return submit({ kind: 'draw', card: 'blind' });
-        case 'tour': return submit({ kind: 'tour', tour: id });
-        case 'route': return move(routeValue);
-        case 'journey':
-          if (id === 'express' || id === 'exchange') { clearSelection(); mode = id; break; }
-          return submit({ kind: 'journey', journey: id });
-        case 'trade': return submit({ kind: 'journey', journey: 'exchange', from: Number(root.querySelector('#trek-give').value), to: Number(root.querySelector('#trek-take').value) });
-        case 'end': {
-          const excess = Math.max(0, hand().length - HAND_LIMIT);
-          if (excess && mode !== 'discard' && ctx.state.actions > 0) { clearSelection(); mode = 'discard'; break; }
-          return submit({ kind: 'end', cards: excess ? [...selected] : [] });
-        }
+        case 'tour': return submit({ kind: phase() === 'journey' ? 'effect' : 'tour', cards: [...selected] });
+        case 'journey': return submit({ kind: 'journey', journey: id, cards: [...selected] });
+        case 'recolor': return submit({ kind: 'effect', from: Number(root.querySelector('#trek-from').value), to: Number(root.querySelector('#trek-to').value) });
+        case 'effect': case 'skip': case 'end': return submit({ kind: act });
       }
       paint();
     });
@@ -338,30 +355,29 @@
       if (e.target.id === 'trek-stop') {
         routeValue = e.target.value;
         root.querySelector('[data-act="route"]').disabled = !routeValue;
-        map.inspect(routeValue || null);
-      } else if (e.target.id === 'trek-give') fillTrade();
+        atlas.inspect(routeValue || null);
+      } else if (e.target.id === 'trek-from') recolorOptions();
     });
-
     function update(next) {
       ctx = next;
-      const { state } = ctx;
-      const before = previous;
-      if (!before || before.revision !== state.revision || before.turn !== state.turnNumber || ctx.online?.connection) {
-        clearSelection(); pending = false;
+      const { state, online } = ctx, before = previous;
+      if (!before || before.revision !== state.revision || online?.connection) {
+        selected.clear(); routeValue = ''; pending = false;
+        atlas.inspect(null);
+        if (before && state.revision < before.revision) { revealed = 0; searchKey = null; }
         if (before && state.last && state.revision > before.revision) {
-          const sounds = { draw: 'cardDraw', move: state.last.cube == null ? 'hop' : 'tilePlace', tour: 'meldSuccess', journey: 'buy', end: 'turnEnd' };
-          sfx(state.over ? 'win' : sounds[state.last.kind]);
+          const last = state.last;
+          const effects = { draw: 'cardDraw', move: 'hop', fly: 'hop', start: 'tokenPick', journey: 'buy' };
+          sfx(state.over ? 'win' : last.tour ? 'meldSuccess' : last.cube != null ? 'tilePlace' : effects[last.kind] || 'turnEnd');
         }
-        if (before && state.revision < before.revision) map.fit();
       }
       previous = { revision: state.revision, turn: state.turnNumber };
       paint({ focus: curtain() && before?.turn !== state.turnNumber && before ? 'reveal' : null });
-      if (curtain() && before && before.turn !== state.turnNumber) parts.desk.scrollTop = 0;
     }
     return {
       update,
       request() { pending = false; paint(); },
-      destroy() { controller.abort(); map.destroy(); if (help.open) help.close(); root.replaceChildren(); },
+      destroy() { events.abort(); atlas.destroy(); if (help.open) help.close(); root.replaceChildren(); },
     };
   }
   globalThis.TrekkingUI = { mount };

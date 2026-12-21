@@ -24,7 +24,7 @@ const GAME_DEFAULTS = {
   words: { title: 'Word Tiles', minPlayers: 2, maxPlayers: 4 },
   tycoon: { title: 'City Tycoon', minPlayers: 2, maxPlayers: 4 },
   rummikub: { title: 'Rummikub', minPlayers: 2, maxPlayers: 4 },
-  trekking: { title: 'Trekking the World', minPlayers: 2, maxPlayers: 4 },
+  trekking: { title: 'Trekking the World', minPlayers: 2, maxPlayers: 5 },
 };
 
 const STATIC_FILES = new Map([

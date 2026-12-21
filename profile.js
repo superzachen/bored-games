@@ -16,6 +16,7 @@
     words: { name: 'Word Tiles' },
   };
   const GAME_KEYS = Object.keys(GAME_META);
+  const seatLimit = game => game === 'trekking' ? 5 : 4;
   const VALID_OUTCOMES = new Set(['win', 'loss', 'draw']);
 
   const listeners = new Set();
@@ -104,8 +105,8 @@
           mode: h.mode === 'online' ? 'online' : 'local',
           outcome: h.outcome,
           summary: cleanName(h.summary || '', 80),
-          players: Array.isArray(h.players) ? h.players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, 4) : [],
-          opponents: Array.isArray(h.opponents) ? h.opponents.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, 3) : [],
+          players: Array.isArray(h.players) ? h.players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, seatLimit(h.game)) : [],
+          opponents: Array.isArray(h.opponents) ? h.opponents.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, seatLimit(h.game) - 1) : [],
         }));
     }
 
@@ -120,9 +121,9 @@
             token: typeof r.token === 'string' ? r.token.slice(0, 64) : '',
             game: r.game,
             roomName: cleanName(r.roomName || GAME_META[r.game].name, 40),
-            seat: cleanInt(r.seat || 1, 1, 4),
-            players: Array.isArray(r.players) ? r.players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, 4) : [],
-            maxPlayers: cleanInt(r.maxPlayers || 2, 2, 4),
+            seat: cleanInt(r.seat || 1, 1, seatLimit(r.game)),
+            players: Array.isArray(r.players) ? r.players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, seatLimit(r.game)) : [],
+            maxPlayers: cleanInt(r.maxPlayers || 2, 2, seatLimit(r.game)),
             ready: Boolean(r.ready),
             updatedAt: cleanInt(r.updatedAt, 0, Number.MAX_SAFE_INTEGER),
           };
@@ -141,10 +142,10 @@
         .filter((p) => p && typeof p === 'object' && GAME_META[p.game])
         .slice(0, PRESETS_LIMIT)
         .map((p) => ({
-          id: typeof p.id === 'string' && p.id ? p.id.slice(0, 40) : `${p.game}-${cleanInt(p.maxPlayers || 2, 2, 4)}-${cleanName(p.label || '', 24)}`,
+          id: typeof p.id === 'string' && p.id ? p.id.slice(0, 40) : `${p.game}-${cleanInt(p.maxPlayers || 2, 2, seatLimit(p.game))}-${cleanName(p.label || '', 24)}`,
           label: cleanName(p.label || p.roomName || GAME_META[p.game].name, 32),
           game: p.game,
-          maxPlayers: cleanInt(p.maxPlayers || 2, 2, 4),
+          maxPlayers: cleanInt(p.maxPlayers || 2, 2, seatLimit(p.game)),
           roomName: cleanName(p.roomName || '', 40),
         }));
     }
@@ -257,8 +258,8 @@
       mode: mode === 'online' ? 'online' : 'local',
       outcome,
       summary: cleanName(summary, 80),
-      players: Array.isArray(players) ? players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, 4) : [],
-      opponents: cleanOpponents.slice(0, 3),
+      players: Array.isArray(players) ? players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, seatLimit(game)) : [],
+      opponents: cleanOpponents.slice(0, seatLimit(game) - 1),
     };
     next.history.unshift(entry);
     if (next.history.length > HISTORY_LIMIT) next.history.length = HISTORY_LIMIT;
@@ -293,9 +294,9 @@
       token: typeof roomInfo.token === 'string' && roomInfo.token ? roomInfo.token : (existing?.token || ''),
       game: roomInfo.game,
       roomName: cleanName(roomInfo.roomName || existing?.roomName || GAME_META[roomInfo.game].name, 40),
-      seat: cleanInt(roomInfo.seat || existing?.seat || 1, 1, 4),
-      players: Array.isArray(roomInfo.players) ? roomInfo.players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, 4) : (existing?.players || []),
-      maxPlayers: cleanInt(roomInfo.maxPlayers || existing?.maxPlayers || 2, 2, 4),
+      seat: cleanInt(roomInfo.seat || existing?.seat || 1, 1, seatLimit(roomInfo.game)),
+      players: Array.isArray(roomInfo.players) ? roomInfo.players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, seatLimit(roomInfo.game)) : (existing?.players || []),
+      maxPlayers: cleanInt(roomInfo.maxPlayers || existing?.maxPlayers || 2, 2, seatLimit(roomInfo.game)),
       ready: Boolean(roomInfo.ready),
       updatedAt: cleanInt(roomInfo.now || Date.now(), 0, Number.MAX_SAFE_INTEGER),
     };
@@ -376,7 +377,7 @@
     const next = clone(current);
     const cleanLabel = cleanName(label || roomName || `${GAME_META[game].name} (${maxPlayers}p)`, 32);
     const cleanRoomName = cleanName(roomName, 40);
-    const count = cleanInt(maxPlayers, 2, 4);
+    const count = cleanInt(maxPlayers, 2, seatLimit(game));
     const id = `${game}-${count}-${cleanLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20)}`;
     const entry = { id, label: cleanLabel, game, maxPlayers: count, roomName: cleanRoomName };
     next.presets = [entry, ...next.presets.filter((p) => p.id !== id)].slice(0, PRESETS_LIMIT);

@@ -1,0 +1,163 @@
+// Opt in with CHROMIUM_BIN=/path/to/chromium npm test. No browser package required.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { setTimeout: delay } = require('node:timers/promises');
+const { WebSocket } = require('ws');
+const { createAppServer } = require('../server.js');
+
+async function until(fn, description) {
+  for (let i = 0; i < 100; i++) {
+    const result = await fn();
+    if (result) return result;
+    await delay(30);
+  }
+  throw Error('Timed out: ' + description);
+}
+async function tab(debugUrl, url, errors) {
+  const { webSocketDebuggerUrl } = await (await fetch(`${debugUrl}/json/new?about:blank`, { method: 'PUT' })).json();
+  const socket = new WebSocket(webSocketDebuggerUrl);
+  await once(socket, 'open');
+  let sequence = 0;
+  const pending = new Map();
+  socket.on('message', raw => {
+    const data = JSON.parse(raw);
+    if (data.id) {
+      const [resolve, reject] = pending.get(data.id);
+      pending.delete(data.id);
+      if (data.error) reject(Error(data.error.message));
+      else resolve(data.result);
+    } else if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description || data.params.exceptionDetails.text);
+    else if (data.method === 'Network.responseReceived' && data.params.response.status >= 400 && data.params.response.url.startsWith(url)) {
+      errors.push(`${data.params.response.status} ${data.params.response.url}`);
+    }
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    pending.set(++sequence, [resolve, reject]);
+    socket.send(JSON.stringify({ id: sequence, method, params }));
+  });
+  const run = async expression => {
+    const value = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true });
+    if (value.exceptionDetails) throw Error(value.exceptionDetails.exception?.description || value.exceptionDetails.text);
+    return value.result.value;
+  };
+  const wait = expression => until(() => run(expression), expression);
+  const click = selector => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  await send('Runtime.enable'); await send('Network.enable'); await send('Page.enable');
+  await send('Page.navigate', { url }); await wait('!!globalThis.BoardGameMultiplayer');
+  return { run, wait, click, send, close: () => socket.close() };
+}
+
+test('Chromium: fixed atlas, illustrated layout, local privacy, mobile taps, live sync and offline play', {
+  skip: !process.env.CHROMIUM_BIN && 'Set CHROMIUM_BIN to run the browser smoke test', timeout: 30_000,
+}, async () => {
+  const app = createAppServer();
+  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${app.server.address().port}`;
+  const dir = await mkdtemp(join(tmpdir(), 'bored-games-chromium-'));
+  const chromium = spawn(process.env.CHROMIUM_BIN, ['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', `--user-data-dir=${dir}`, 'about:blank'], { stdio: 'ignore' });
+  const stopped = new Promise(resolve => { chromium.once('error', resolve); chromium.once('exit', () => resolve(null)); });
+  const tabs = [];
+  const errors = [];
+  try {
+    const port = await until(async () => {
+      if (!chromium.pid) throw await stopped;
+      try { return (await readFile(join(dir, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { return null; }
+    }, 'Chromium debugging port');
+    // Load the second tab before hosting. A subsequently opened tab can intentionally resume the saved seat.
+    for (let i = 0; i < 2; i++) tabs.push(await tab(`http://127.0.0.1:${port}`, url, errors));
+    const [host, guest] = tabs;
+    const { run, wait, click, send } = host;
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 2, mobile: false });
+    const select = async id => run(`(()=>{const p=document.querySelector('#trek-stop');p.value=${JSON.stringify(id)};p.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await click('[data-game="6"]');
+    await wait(`document.querySelector('#trekking-stage canvas')?.width === 2*document.querySelector('#trekking-stage canvas')?.clientWidth && document.querySelector('#trekking-stage canvas')?.width > 1200`);
+    const layout = await run(`(()=>{
+      const areas=['.trek-rail','.trek-market','.trek-atlas','.trek-passport','.trek-itinerary','.trek-desk','.trek-desk section+section'];
+      return areas.map(q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.x,r.y,r.right,r.bottom];});
+    })()`);
+    const [rail, market, atlas, passport, hand, desk, journey] = layout;
+    assert.ok(rail[2] < atlas[0] && desk[0] > atlas[2]);
+    assert.ok(market[3] < atlas[1] && atlas[3] < passport[1] && passport[3] < hand[1] && journey[1] > desk[1]);
+    assert.ok(await run(`document.querySelectorAll('.trek-market .trek-face').length===4 && document.querySelectorAll('.trek-tray:not(.gifts)').length===4 && document.querySelectorAll('.trek-poster svg').length===4`));
+    assert.equal(await run(`!!document.querySelector('#trekking-stage :is([data-act="fit"],[data-act="in"],[data-act="out"],[data-act="locate"])')`), false);
+    // Wheel and synthetic drag do not affect the fixed chart's rendered pixels.
+    assert.equal(await run(`(()=>{const c=document.querySelector('#trekking-stage canvas'), a=c.toDataURL();
+      c.dispatchEvent(new WheelEvent('wheel',{deltaY:-100,bubbles:true}));
+      c.dispatchEvent(new PointerEvent('pointerdown',{clientX:50,clientY:50}));
+      c.dispatchEvent(new PointerEvent('pointermove',{pointerId:1,pointerType:'touch',clientX:130,clientY:50}));
+      return new Promise(resolve=>requestAnimationFrame(()=>resolve(a===c.toDataURL())));})()`), true);
+    await click('[data-act="players"][data-id="5"]');
+    assert.equal(await run(`document.querySelectorAll('.trek-seat').length`), 5);
+    for (const id of ['na', 'sa', 'eu', 'as', 'af']) { await select(id); await click('[data-act="route"]'); }
+    assert.equal(await run(`document.querySelectorAll('[data-act="card"]').length`), 0);
+    await click('[data-act="reveal"]'); await click('[data-act="skip"]');
+    assert.equal(await run(`document.querySelectorAll('.trek-itinerary .trek-face').length`), 3);
+    await click('[data-act="card"]');
+    const goal = await run(`document.querySelector('#trek-stop').options[1].value`);
+    await select(goal);
+    assert.match(await run(`document.querySelector('.trek-mapkey').textContent`), /legs?: .* → /);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    await wait(`innerWidth===390 && document.querySelector('#trekking-stage canvas').clientWidth < 390`);
+    const point = await run(`(()=>{const c=document.querySelector('#trekking-stage canvas');c.scrollIntoView({block:'center'});
+      const a=TrekkingMap.nodes[${JSON.stringify(goal)}], r=c.getBoundingClientRect(), w=TrekkingMap.width, h=TrekkingMap.height, s=Math.min(r.width/w,r.height/h);
+      return {x:r.x+(r.width-w*s)/2+a.x*s, y:r.y+(r.height-h*s)/2+a.y*s};})()`);
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await wait(`document.querySelector('.trek-turn strong').textContent.includes('Choose an action')`);
+    await click('[data-act="blind"]'); await click('[data-act="blind"]');
+    assert.equal(await run(`document.querySelectorAll('[data-act="card"]').length`), 0);
+    assert.ok(await run(`/Pass to Player 2/.test(document.querySelector('.trek-itinerary').textContent)`));
+    await click('[data-act="help"]');
+    assert.equal(await run(`document.querySelector('.trek-help').open`), true);
+    await click('.trek-help form button'); await click('[data-act="exit"]');
+    await wait(`!document.querySelector('#trekking-stage').firstChild`);
+    await click('[data-room="create"]');
+    assert.equal(await run(`document.querySelector('#room-players option[value="5"]').disabled`), true);
+    const trekkingFive = await run(`(()=>{const g=document.querySelector('#room-game');g.value='trekking';g.dispatchEvent(new Event('change'));return !document.querySelector('#room-players option[value="5"]').disabled;})()`);
+    assert.ok(trekkingFive);
+    await run(`document.querySelector('#room-dialog').close()`);
+    // Full five-seat broadcasts/reconnects are exercised in server.test.js. Use
+    // two live tabs here to prove state updates reach the actual browser UI.
+    const code = await run(`BoardGameMultiplayer.createRoom({game:'trekking',maxPlayers:2,playerName:'Ada'}).then(x=>x.code)`);
+    const seat = await guest.run(`BoardGameMultiplayer.joinRoom({code:'${code}',playerName:'Bert'}).then(x=>x.seat)`);
+    assert.equal(seat, 2);
+    await wait(`document.querySelector('#trek-stop')?.options.length === 7`);
+    await select('na'); await click('[data-act="route"]');
+    await guest.wait(`document.querySelector('#trek-stop')?.options.length === 6`);
+    await guest.run(`(()=>{const p=document.querySelector('#trek-stop');p.value='as';p.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('[data-act="route"]').click();})()`);
+    await wait(`document.querySelectorAll('[data-act="card"]').length === 3`);
+    await click('[data-act="skip"]');
+    await wait(`document.querySelector('.trek-turn strong').textContent.includes('Plot your route')`);
+    await click('[data-act="card"]');
+    await select(await run(`document.querySelector('#trek-stop').options[1].value`));
+    await click('[data-act="route"]');
+    await wait(`document.querySelector('.trek-turn strong').textContent.includes('Choose an action')`);
+    await click('[data-act="blind"]');
+    await wait(`document.querySelector('.trek-turn strong').textContent.includes('Draw one more')`);
+    await click('[data-act="blind"]');
+    await guest.wait(`document.querySelector('.trek-turn strong').textContent.includes('Bert · Optional flight')`);
+    assert.equal(await guest.run(`document.querySelectorAll('[data-act="card"]').length`), 3);
+    assert.deepEqual(errors, []);
+    await guest.click('[data-act="exit"]');
+    await guest.wait(`!document.querySelector('#trekking-stage').firstChild && !!navigator.serviceWorker.controller`);
+    assert.ok(await guest.run(`Promise.all(['map','rules','canvas','ui'].map(n=>caches.match('/trekking-'+n+'.js'))).then(files=>files.every(Boolean))`));
+    await guest.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+    await guest.send('Page.reload');
+    await guest.wait(`!!globalThis.TrekkingUI && !!document.querySelector('[data-game="6"]')`);
+    await guest.click('[data-game="6"]');
+    await guest.wait(`document.querySelector('.trek-turn strong')?.textContent.includes('Choose an airport')`);
+  } finally {
+    for (const t of tabs) t.close();
+    if (chromium.exitCode === null) chromium.kill();
+    await stopped;
+    for (const ws of app.wss.clients) ws.terminate();
+    await new Promise(resolve => app.wss.close(() => app.server.close(resolve)));
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
