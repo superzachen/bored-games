@@ -42,14 +42,14 @@
   };
   const silhouette = Object.fromEntries(Object.entries(motifs).map(([key, d]) => [key, new Path2D(d)]));
 
-  function mount(canvas, insets, onInspect, onChoose) {
+  function mount(canvas, onInspect, onChoose) {
     const land = [...regions.map(r => [coastline(r.outline), r.land]), ...islands.map(([shape, i]) => [coastline(shape), regions[i].land])];
     const events = new AbortController();
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const paper = document.createElement('canvas');
     const atlasContext = paper.getContext('2d');
     let c = atlasContext;
-    let model, beacon, visible = true, pingAt = -Infinity, pingTimer, preview, picked;
+    let model, beacon, positions, visible = true, pingAt = -Infinity, pingTimer, preview, picked;
     let frame = 0, s = 1, x = 0, y = 0, layout, lastDraw = 0;
     const pingDuration = 1250;
     const ports = tabs.map(([id, label, x, y]) => ({ id, label, x, y, w: 0 }));
@@ -163,10 +163,10 @@
       return [[x - 4, y - 4], [x + w + 4, y - 4], [x - 4, y + h + 4], [x + w + 4, y + h + 4]]
         .every(([px, py]) => atlasContext.isPointInPath(oval, px, py));
     }
-    function banner(str, x, y, w, h, fill) {
+    function banner(str, x, y, w, h, fill, type = '650 15px system-ui') {
       c.fillStyle = '#15364070'; c.beginPath(); c.roundRect(x, y + 2, w, h, 3); c.fill();
       c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, 3); c.fill();
-      text(str, x + w / 2, y + h / 2, '650 15px system-ui', '#1d3039');
+      text(str, x + w / 2, y + h / 2, type, '#1d3039');
     }
     function portBox(port) {
       return { x: port.x - (port.x > W / 2 ? port.w : 0), y: port.y - 11, w: port.w, h: 22 };
@@ -178,7 +178,7 @@
       }
       return true;
     }
-    function beaconLayout(markers, reserved, insets) {
+    function beaconLayout(markers, reserved, occupied) {
       if (!beacon) return null;
       const { node: n, label } = beacon, r = Math.max(13, 4.5 / s);
       const pawnBox = (x, y) => ({ x:x - r - 3, y:y - r * 2.2 - 3, w:2 * r + 6, h:r * 2.65 + 6 });
@@ -186,14 +186,10 @@
       const pawn = [[1.35,-.35],[-1.35,-.35],[1.35,1.5],[-1.35,1.5],[0,2.8]].map(([dx, dy]) => ({ x:n.x + r * dx, y:n.y + r * dy, r }))
         .find(p => {
           const box = pawnBox(p.x, p.y);
-          return innerBoard(box) && !insets.some(b => overlap(box, b)) && !Object.values(nodes).some(other =>
+          return innerBoard(box) && !reserved.some(b => overlap(box, b)) && !Object.values(nodes).some(other =>
             other !== n && overlap(box, {x:other.x - 11, y:other.y - 11, w:22, h:22}));
         }) ?? { x:n.x, y:n.y + r * .45, r };
       const pawnBounds = pawnBox(pawn.x, pawn.y);
-      const occupied = model.state.players.flatMap((p, i) => {
-        const other = nodes[p.at];
-        return other && i !== beacon.seat ? [{x:other.x + 4, y:other.y - 27, w:23, h:29}] : [];
-      });
       const blocked = [...markers, ...reserved, ...occupied, pawnBounds];
       // Fit the tag at a readable screen size on phones without covering neighbors or the cutout.
       const caption = s < .38 && label !== 'YOU' ? `P${beacon.seat + 1}` : label;
@@ -224,25 +220,39 @@
         const w = c.measureText(regions[i].name.toUpperCase()).width;
         reserved.push({ x: x - w / 2, y: y - 11, w, h: 22 });
       }
-      const rect = canvas.getBoundingClientRect();
-      const insetBoxes = insets.flatMap(el => {
-        const r = el.getBoundingClientRect();
-        return r.top < rect.bottom ? [{ x: (r.left - rect.left - x) / s - 5, y: (r.top - rect.top - y) / s - 5, w: r.width / s + 10, h: r.height / s + 10 }] : [];
+      const occupied = model.state.players.flatMap((p, i) => {
+        const n = nodes[p.at];
+        return n && i !== beacon?.seat ? [{x:n.x + 4, y:n.y - 27, w:23, h:29}] : [];
       });
-      reserved.push(...insetBoxes);
-      const active = beaconLayout(markers, reserved, insetBoxes), entries = [];
-      const blocked = [...markers, ...reserved, ...stops.map(n => ({x:n.x + 4, y:n.y - 27, w:23, h:29}))];
-      if (active) blocked.push(active.pawnBounds);
+      const active = beaconLayout(markers, reserved, occupied);
+      const fixed = [...markers, ...reserved, ...occupied];
+      if (active) fixed.push(active.pawnBounds);
       if (active?.tag) {
         const { x, y, w, h } = active.tag.box;
-        blocked.push({x:x - 3, y:y - 3, w:w + 6, h:h + 6});
+        fixed.push({x:x - 3, y:y - 3, w:w + 6, h:h + 6});
       }
-      c.font = '650 15px system-ui';
-      // Place the longest names first; near a hub, leader lines can carry the banner further out.
-      const order = n => n.id === 'mil' ? 100 : n.name.length;
-      for (const n of Object.values(nodes).sort((a, b) => order(b) - order(a))) {
+      // Let desktop labels grow on a shorter chart. If a hub is too crowded, give its
+      // missing labels first choice of positions before reducing the lettering a little.
+      const preferred = s >= .39 ? Math.max(15, Math.min(20, 9.5 / s)) : 15;
+      const rank = n => n.id === 'mil' ? 100 : n.name.length;
+      const ordered = stops.sort((a, b) => rank(b) - rank(a));
+      let best;
+      for (const size of new Set([preferred, Math.max(15, preferred - 1), 15, 14])) {
+        const first = placeLabels(ordered, fixed, size);
+        if (first.entries.length === stops.length) return { ...first, active };
+        const retry = placeLabels([...first.missing, ...first.entries.map(({ n }) => n)], fixed, size);
+        if (retry.entries.length === stops.length) return { ...retry, active };
+        for (const attempt of [first, retry]) if (!best || attempt.entries.length > best.entries.length) best = attempt;
+      }
+      return { ...best, active };
+    }
+    function placeLabels(ordered, fixed, size) {
+      const entries = [], missing = [], blocked = [...fixed];
+      const type = `650 ${size}px system-ui`;
+      c.font = type;
+      for (const n of ordered) {
         const str = n.airport ? n.label.replace(' ✈', '') : n.name;
-        const w = Math.ceil(c.measureText(str).width) + 12, h = 21;
+        const w = Math.ceil(c.measureText(str).width) + 12, h = Math.ceil(size + 6);
         const candidates = n.id === 'mil' ? [[-w - 27, -h / 2]] : [];
         for (const extra of [0, 10, 22, 39, 59, 88, 123, 155, 185, 215]) {
           const g = radius + 6 + extra;
@@ -251,11 +261,11 @@
         }
         const box = candidates.map(([dx, dy]) => ({ x: n.x + dx, y: n.y + dy, w, h }))
           .find(r => innerBoard(r) && !blocked.some(b => overlap(b, r)));
-        if (!box) continue;
+        if (!box) { missing.push(n); continue; }
         blocked.push({ x: box.x - 3, y: box.y - 3, w: box.w + 6, h: box.h + 6 });
         entries.push({ n, box, str });
       }
-      return { entries, active };
+      return { entries, missing, type };
     }
     function labels(reachable) {
       for (const { n, box: {x, y, w, h} } of layout.entries) {
@@ -265,7 +275,7 @@
         c.lineTo(bx, by); ink('#163748a0', 2.5); ink('#eff7e8c9', 1);
       }
       for (const { n, box: {x, y, w, h}, str } of layout.entries) {
-        banner(str, x, y, w, h, preview === n.id ? '#fff3a6' : reachable.has(n.id) ? '#efffb8' : '#fffefa');
+        banner(str, x, y, w, h, preview === n.id ? '#fff3a6' : reachable.has(n.id) ? '#efffb8' : '#fffefa', layout.type);
       }
     }
     function regionTiles(state) {
@@ -332,7 +342,7 @@
     }
     function paint(time) {
       frame = 0;
-      const w = canvas.clientWidth, h = canvas.clientHeight;
+      const { width: w, height: h } = canvas.getBoundingClientRect();
       if (!w || !h || !model) return;
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
@@ -346,7 +356,7 @@
       const animate = visible && !motion.matches && (movePulse || beacon);
       if (animate && layout && time - lastDraw < 32) { request(); return; }
       lastDraw = time;
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.setTransform(bw / w, 0, 0, bh / h, 0, 0);
       c.clearRect(0, 0, w, h);
       c.translate(x, y); c.scale(s, s);
       c.lineJoin = c.lineCap = 'round';
@@ -457,7 +467,7 @@
       if (id) { inspect(id); if (model) onChoose(id); }
     });
     const observer = new ResizeObserver(() => { layout = null; request(); });
-    for (const el of [canvas, ...insets]) observer.observe(el);
+    observer.observe(canvas);
     const intersection = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; request(); });
     intersection.observe(canvas);
     on(window, 'resize', request);
@@ -466,6 +476,8 @@
       update(next) {
         model = next;
         const { state, own } = next, seat = state.turn;
+        const nextPositions = state.players.map(p => p.at).join(',');
+        if (positions !== nextPositions) { positions = nextPositions; layout = null; }
         const node = state.over ? undefined : nodes[state.players[seat].at];
         const label = own ? 'YOU' : `P${seat + 1} HERE`;
         const moved = node !== beacon?.node || (node && seat !== beacon?.seat);

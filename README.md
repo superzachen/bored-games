@@ -55,11 +55,12 @@ tap the player count before placing tiles to deal for 2–4 players.
 then pay Trek numbers for an exact-distance route and choose one action: draw
 **two** Trek cards from the four-card row or the blind deck, take a Tour, or use
 a Journey. Tap a lit stop on the fixed-ratio world board or use the destination
-picker just below it; hovering a stop or selecting it in the picker previews its
-route. The Tour deck and four destinations sit above the board, with souvenir
-awards to the left and your suitcase, Trek display, and private hand below. The
-Journey Log and turn notes move just below the map on narrow screens, where the
-expandable destination index also gives each stop a readable full name.
+picker; hovering a stop or selecting it in the picker previews its route. Tap
+**At: …** to ping your own pawn. The desktop table fits in one view: Tour cards
+above the map, awards to the left, turn controls and Journeys to the right, and
+your suitcase, Trek display, and private hand in the bottom dock. Long hands
+scroll sideways within the dock. On narrow screens the table stacks vertically;
+the **Index** button lists every stop by its full name.
 The in-game **Rules** guide covers bonus slots, private region stamps, suitcase
 sets and the immediate end after the triggering traveler finishes their turn.
 
