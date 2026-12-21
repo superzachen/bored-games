@@ -28,6 +28,7 @@
   let game, state, boardView, players = 2;
   let online = null;
   let onlineChessMeta = { last: null, threefold: false };
+  let matchRecorded = false;
 
   function escapeHtml(text) {
     return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -91,6 +92,7 @@
   function start() {
     leaveOnline();
     resetCanvas();
+    matchRecorded = false;
     notice.textContent = '';
     state = [
       () => new Chess(),
@@ -117,9 +119,122 @@
   }
 
   function seatDisplayName(seat) {
-    if (!online) return `Player ${seat}`;
+    if (!online) {
+      if (seat === 1) {
+        const saved = globalThis.GameProfile?.load().name;
+        if (saved) return saved;
+      }
+      return `Player ${seat}`;
+    }
     const entry = online.room.players[seat - 1];
     return entry?.name || `Player ${seat}`;
+  }
+
+  function evaluateMatchResult() {
+    if (!state) return null;
+    const mySeat = online ? online.seat : 1;
+    const myIndex = mySeat - 1;
+    const seatCount = online ? online.room.players.length : (game <= 2 ? 2 : players);
+    const playerNames = Array.from({ length: seatCount }, (_, i) => seatDisplayName(i + 1));
+    const opponents = online
+      ? online.room.players.filter((p, i) => p && i !== myIndex).map((p) => p.name)
+      : [];
+
+    if (game === 0) {
+      const threefold = online ? onlineChessMeta.threefold : state.isThreefoldRepetition();
+      if (state.isCheckmate()) {
+        const winnerSeat = state.turn() === 'w' ? 2 : 1;
+        return {
+          outcome: winnerSeat === mySeat ? 'win' : 'loss',
+          summary: `${seatDisplayName(winnerSeat)} won by checkmate`,
+          players: playerNames, opponents,
+        };
+      }
+      if (state.isStalemate() || state.isInsufficientMaterial() || threefold || state.isDrawByFiftyMoves()) {
+        const reason = state.isStalemate() ? 'Stalemate'
+          : state.isInsufficientMaterial() ? 'Insufficient material'
+          : threefold ? 'Threefold repetition' : 'Fifty-move rule';
+        return { outcome: 'draw', summary: `Draw · ${reason}`, players: playerNames, opponents };
+      }
+      return null;
+    }
+
+    if (game === 1) {
+      if (!state.winner && !state.draw) return null;
+      if (state.draw) return { outcome: 'draw', summary: 'Draw · 80 quiet moves', players: playerNames, opponents };
+      const winnerSeat = state.winner === 1 ? 1 : 2;
+      return {
+        outcome: winnerSeat === mySeat ? 'win' : 'loss',
+        summary: `${seatDisplayName(winnerSeat)} won`,
+        players: playerNames, opponents,
+      };
+    }
+
+    if (game === 2) {
+      if (!state.winner && !state.draw) return null;
+      if (state.draw) return { outcome: 'draw', summary: 'Draw · Full board', players: playerNames, opponents };
+      return {
+        outcome: state.winner === mySeat ? 'win' : 'loss',
+        summary: `${seatDisplayName(state.winner)} connected four`,
+        players: playerNames, opponents,
+      };
+    }
+
+    if (game === 3) {
+      if (!state.over) return null;
+      const high = Math.max(...state.scores);
+      const winners = state.scores.flatMap((score, idx) => (score === high ? [idx + 1] : []));
+      const myScore = state.scores[myIndex] ?? 0;
+      const outcome = winners.includes(mySeat) ? (winners.length > 1 ? 'draw' : 'win') : 'loss';
+      return {
+        outcome,
+        summary: winners.length > 1 ? `Tie at ${high} pts` : `${myScore} pts (high ${high})`,
+        players: playerNames, opponents,
+      };
+    }
+
+    if (game === 4) {
+      if (state.winner === null) return null;
+      const winnerSeat = state.winner + 1;
+      const cash = state.players[state.winner]?.cash ?? 0;
+      return {
+        outcome: winnerSeat === mySeat ? 'win' : 'loss',
+        summary: `${seatDisplayName(winnerSeat)} won ($${cash})`,
+        players: playerNames, opponents,
+      };
+    }
+
+    if (game === 5) {
+      if (!state.over) return null;
+      const winners = state.winners || [];
+      const outcome = winners.includes(myIndex) ? (winners.length > 1 ? 'draw' : 'win') : 'loss';
+      const myScore = state.scores?.[myIndex];
+      const scoreText = typeof myScore === 'number' ? `${myScore >= 0 ? '+' : ''}${myScore} pts` : '';
+      return {
+        outcome,
+        summary: scoreText || (outcome === 'win' ? 'Cleared rack' : 'Match finished'),
+        players: playerNames, opponents,
+      };
+    }
+
+    return null;
+  }
+
+  function checkAndRecordMatch() {
+    const profileApi = globalThis.GameProfile;
+    if (!profileApi) return;
+    const result = evaluateMatchResult();
+    if (!result) {
+      matchRecorded = false;
+      return;
+    }
+    if (matchRecorded) return;
+    matchRecorded = true;
+    profileApi.recordMatch({
+      game: gameKeys[game],
+      mode: online ? 'online' : 'local',
+      ...result,
+    });
   }
 
   function renderWordRoomBanner() {
@@ -148,6 +263,7 @@
   }
 
   function render() {
+    checkAndRecordMatch();
     if (game === 3) {
       renderWordRoomBanner();
       renderWords();
@@ -306,6 +422,7 @@
           storageSet(`bored-games:room:${msg.code}`, msg.token);
           setRoomParam(msg.code);
           online = { ws, code: msg.code, seat: msg.seat, token: msg.token, room: msg.room, manualClose: false, reconnectTimer: null };
+          if (!reconnect) matchRecorded = false;
           syncOnlineState(msg.room);
           notice.textContent = '';
           const defaultName = names[game];
@@ -384,7 +501,8 @@
     const launch = event.target.closest('[data-game]');
     if (!launch) return;
     game = Number(launch.dataset.game);
-    players = 2;
+    const preferred = globalThis.GameProfile?.load().preferredPlayers || 2;
+    players = game >= 3 ? preferred : 2;
     start();
     openGameSurface();
   });
@@ -499,10 +617,15 @@
           const codeInput = document.querySelector('#room-code');
           const nameInput = document.querySelector('#player-name');
           const desc = document.querySelector('#room-description');
+          const savedName = globalThis.GameProfile?.load().name || '';
           if (codeInput) codeInput.value = code;
-          if (desc) desc.textContent = `You’re invited to room ${code}. Enter your name to join the table.`;
+          if (desc) {
+            desc.textContent = savedName
+              ? `You’re invited to room ${code}. Ready to join as ${savedName}, or edit your name below.`
+              : `You’re invited to room ${code}. Enter your name to join the table.`;
+          }
           if (feedbackMessage) document.querySelector('#room-feedback').textContent = feedbackMessage;
-          nameInput?.focus();
+          (savedName ? document.querySelector('#room-submit') : nameInput)?.focus();
         }
       };
 

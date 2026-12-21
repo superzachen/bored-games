@@ -187,7 +187,7 @@
   const seats = ['#91c4ff', '#ffba69', '#96ebc0', '#e9a6ff'];
 
   function create() {
-    let ctx, state, previous, ui, ticker, seconds, picker = 0, animation;
+    let ctx, state, previous, ui, ticker, seconds, picker = 0, animation, autoPicked = false;
     let page = 0, screen = 'board', deed, offer, cashSide = 'offer';
     let viewport, activeCenter, zoom = 1, dx = 0, dy = 0;
     const name = i => ctx.seatDisplayName(i + 1);
@@ -210,8 +210,9 @@
     function sync(next, surface) {
       ctx = next; state = ctx.state; ui = surface;
       if (state.phase === 'lobby') {
-        picker = 0; animation = previous = offer = null; fit(); show('board');
+        picker = 0; autoPicked = false; animation = previous = offer = null; fit(); show('board');
       }
+      if (state.phase !== 'tokens') autoPicked = false;
       if (previous && state.rollSeq > previous.rollSeq && state.lastMove?.seq === state.rollSeq) {
         const move = state.lastMove;
         const landing = detectRollLandingSfx(previous, state);
@@ -229,6 +230,19 @@
       previous = takeSnapshot(state);
       clearInterval(ticker);
       if (state.phase === 'tokens') {
+        if (!autoPicked) {
+          autoPicked = true;
+          const fav = globalThis.GameProfile?.load().favoriteToken;
+          const who = ctx.online ? ctx.online.seat - 1 : 0;
+          if (fav && state.players[who] && !state.players[who].token && !state.players.some(p => p.token === fav)) {
+            if (ctx.online) {
+              if (!ctx.online.connection) ctx.sendOnline({ type: 'move', kind: 'pickToken', token: fav });
+            } else if (!pickToken(state, 0, fav)) {
+              const nextIdx = state.players.findIndex(p => !p.token);
+              if (nextIdx >= 0) picker = nextIdx;
+            }
+          }
+        }
         ticker = setInterval(tick, 200);
         tick();
       }

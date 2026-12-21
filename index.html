@@ -20,6 +20,7 @@
   <script src="tycoon-rules.js" defer></script>
   <script src="rummikub-rules.js" defer></script>
   <script src="sfx.js" defer></script>
+  <script src="profile.js" defer></script>
   <script src="board-canvas.js" defer></script>
   <script src="classic-canvas.js" defer></script>
   <script src="tycoon-ui.js" defer></script>
@@ -37,6 +38,7 @@
         <a href="#rooms" class="nav-link">Rooms</a>
       </nav>
       <div class="topbar-actions">
+        <button class="button button-outline top-profile" type="button" id="profile-trigger" aria-label="Open player profile and stats"><span class="profile-pill-avatar" aria-hidden="true">🎲</span><span class="profile-pill-name">Profile</span></button>
         <button class="button button-outline top-join" type="button" data-room="join"><svg aria-hidden="true"><use href="#icon-key"/></svg> Join code</button>
         <button class="button button-primary top-create" type="button" data-room="create"><svg aria-hidden="true"><use href="#icon-plus"/></svg> Create room</button>
       </div>
@@ -77,14 +79,17 @@
         </form>
       </article>
 
-      <article class="bento-card bento-stats">
-        <p class="eyebrow">THE LOUNGE</p>
-        <div class="stat-row">
+      <article class="bento-card bento-stats" id="bento-stats-card">
+        <p class="eyebrow" id="bento-stats-eyebrow">THE LOUNGE</p>
+        <div class="stat-row" id="bento-stat-row">
           <div class="stat-item"><strong>6</strong><span>Classic games</span></div>
           <div class="stat-item"><strong>2–4</strong><span>Players live</span></div>
           <div class="stat-item"><strong>0s</strong><span>Account setup</span></div>
         </div>
-        <a href="#games" class="bento-link">Browse all games <span aria-hidden="true">→</span></a>
+        <div class="bento-stats-foot">
+          <a href="#games" class="bento-link">Browse all games <span aria-hidden="true">→</span></a>
+          <button type="button" class="text-button bento-stats-open" id="bento-open-stats">Your stats <span aria-hidden="true">→</span></button>
+        </div>
       </article>
     </section>
 
@@ -125,6 +130,58 @@
   </main>
 
   <footer class="footer"><div class="shell footer-inner"><a class="footer-brand" href="#top"><span class="brand-dot" aria-hidden="true"></span>Bored<span class="brand-accent">Games</span></a><span>Built for game night.</span></div></footer>
+
+  <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-dialog-title">
+    <div class="dialog-heading">
+      <div>
+        <p class="eyebrow profile-eyebrow">ON-DEVICE PROFILE</p>
+        <h2 id="profile-dialog-title">Player profile</h2>
+      </div>
+      <form method="dialog"><button type="submit" class="icon-button" aria-label="Close profile">×</button></form>
+    </div>
+    <div class="profile-tabs" role="tablist" aria-label="Profile sections">
+      <button type="button" role="tab" id="tab-profile" aria-selected="true" aria-controls="panel-profile" data-profile-tab="profile">Profile</button>
+      <button type="button" role="tab" id="tab-stats" aria-selected="false" aria-controls="panel-stats" data-profile-tab="stats">Stats &amp; History</button>
+    </div>
+
+    <section id="panel-profile" role="tabpanel" aria-labelledby="tab-profile">
+      <form id="profile-form" class="profile-form">
+        <label for="profile-name">Display name</label>
+        <input id="profile-name" name="name" type="text" maxlength="24" placeholder="Enter your name" autocomplete="nickname">
+
+        <span class="profile-field-label">Avatar</span>
+        <div class="avatar-grid" id="profile-avatar-grid" role="radiogroup" aria-label="Choose an avatar"></div>
+
+        <label for="profile-token">Favorite City Tycoon token</label>
+        <select id="profile-token" name="favoriteToken"></select>
+
+        <div class="profile-row-2">
+          <div>
+            <label for="profile-players">Default local players</label>
+            <select id="profile-players" name="preferredPlayers">
+              <option value="2">2 players</option>
+              <option value="3">3 players</option>
+              <option value="4">4 players</option>
+            </select>
+          </div>
+          <div>
+            <span class="profile-field-label">Sound effects</span>
+            <button type="button" class="button button-outline profile-sound-toggle" id="profile-sound-toggle" aria-pressed="true">🔊 Sound on</button>
+          </div>
+        </div>
+
+        <div class="profile-form-actions">
+          <button type="submit" class="button button-primary">Save profile</button>
+          <p id="profile-feedback" class="profile-feedback" role="status"></p>
+        </div>
+        <p class="profile-note">Saved locally on this device. Works offline and auto-fills your name in rooms and local games.</p>
+      </form>
+    </section>
+
+    <section id="panel-stats" role="tabpanel" aria-labelledby="tab-stats" hidden>
+      <div id="profile-stats-content"></div>
+    </section>
+  </dialog>
 
   <dialog id="room-dialog" aria-labelledby="room-title" aria-describedby="room-description">
     <div class="dialog-heading"><h2 id="room-title"></h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close dialog">×</button></form></div>

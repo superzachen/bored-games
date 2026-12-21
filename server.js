@@ -34,6 +34,7 @@ const STATIC_FILES = new Map([
   ['/tycoon-rules.js', { file: 'tycoon-rules.js', type: 'application/javascript; charset=utf-8' }],
   ['/rummikub-rules.js', { file: 'rummikub-rules.js', type: 'application/javascript; charset=utf-8' }],
   ['/sfx.js', { file: 'sfx.js', type: 'application/javascript; charset=utf-8' }],
+  ['/profile.js', { file: 'profile.js', type: 'application/javascript; charset=utf-8' }],
   ['/board-canvas.js', { file: 'board-canvas.js', type: 'application/javascript; charset=utf-8' }],
   ['/classic-canvas.js', { file: 'classic-canvas.js', type: 'application/javascript; charset=utf-8' }],
   ['/tycoon-ui.js', { file: 'tycoon-ui.js', type: 'application/javascript; charset=utf-8' }],
