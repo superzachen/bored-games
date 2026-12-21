@@ -201,14 +201,67 @@ test('City Tycoon gives strictly one roll per player even on doubles and cycles 
   assert.equal(state.turn, 0);
 });
 
-test('Rummikub deck has 106 tiles and deals 14 per player', () => {
+test('Rummikub Twist deck has 112 tiles (8 special jokers) and deals 14 per player', () => {
   const deck = createTileDeck();
-  assert.equal(deck.length, 106);
-  assert.equal(deck.filter((t) => t.joker).length, 2);
+  assert.equal(deck.length, 112);
+  const jokers = deck.filter((t) => t.joker);
+  assert.equal(jokers.length, 8);
+  for (const kind of ['classic', 'double', 'color', 'mirror']) {
+    assert.equal(jokers.filter((t) => t.jokerKind === kind).length, 2);
+  }
   const state = newRummikub(3);
   assert.equal(state.racks.length, 3);
   for (const rack of state.racks) assert.equal(rack.length, 14);
-  assert.equal(state.pool.length, 106 - 42);
+  assert.equal(state.pool.length, 112 - 42);
+});
+
+test('Rummikub Twist validates Double, Color Change, and Mirror jokers', () => {
+  const t = (id, color, number, jokerKind = null) => (
+    jokerKind ? { id, color, number: 0, joker: true, jokerKind } : { id, color, number, joker: false }
+  );
+
+  // Double Joker in a group (2 distinct colors + Double = 4 effective tiles = 36 pts)
+  const doubleGroup = validateSet([t(1, 'red', 9), t(2, 'blue', 9), t(106, 'blue', 0, 'double')]);
+  assert.equal(doubleGroup.valid, true);
+  assert.equal(doubleGroup.kind, 'group');
+  assert.equal(doubleGroup.points, 36);
+
+  // 1 regular + Double can also form a 3-tile run (9, 10, 11 = 30 pts)
+  const doubleTwoTile = validateSet([t(1, 'red', 9), t(106, 'blue', 0, 'double')]);
+  assert.equal(doubleTwoTile.valid, true);
+  assert.equal(doubleTwoTile.points, 30);
+
+  // Double Joker in a run (4, [5,6], 7 -> 22 pts)
+  const doubleRun = validateSet([t(1, 'red', 4), t(106, 'blue', 0, 'double'), t(2, 'red', 7)]);
+  assert.equal(doubleRun.valid, true);
+  assert.equal(doubleRun.kind, 'run');
+  assert.equal(doubleRun.points, 22);
+
+  // Color Change Joker switches colors mid-run (Red 4, 5 -> [6] -> Blue 7, 8 = 30 pts)
+  const colorRun = validateSet([
+    t(1, 'red', 4), t(2, 'red', 5), t(108, 'red', 0, 'color'), t(3, 'blue', 7), t(4, 'blue', 8),
+  ]);
+  assert.equal(colorRun.valid, true);
+  assert.equal(colorRun.kind, 'run');
+  assert.equal(colorRun.points, 30);
+
+  // Color Change Joker rejects same color on both sides
+  const badColorRun = validateSet([
+    t(1, 'red', 4), t(2, 'red', 5), t(108, 'red', 0, 'color'), t(3, 'red', 7),
+  ]);
+  assert.equal(badColorRun.valid, false);
+
+  // Mirror Joker mirrors exact number + color symmetrically
+  const mirrorSet = validateSet([
+    t(1, 'red', 10), t(2, 'blue', 8), t(110, 'amber', 0, 'mirror'), t(3, 'blue', 8), t(4, 'red', 10),
+  ]);
+  assert.equal(mirrorSet.valid, true);
+  assert.equal(mirrorSet.kind, 'mirror');
+  assert.equal(mirrorSet.points, 36);
+
+  // Asymmetric Mirror Joker is rejected
+  const badMirror = validateSet([t(1, 'red', 10), t(110, 'amber', 0, 'mirror'), t(2, 'blue', 10)]);
+  assert.equal(badMirror.valid, false);
 });
 
 test('Rummikub validates groups, runs, and jokers accurately', () => {

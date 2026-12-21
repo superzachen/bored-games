@@ -429,7 +429,7 @@ test('Rummikub online room hides opponent racks, validates commits, and syncs dr
     assert.equal(created.room.state.racks[0].length, 14);
     assert.equal(created.room.state.racks[1], null);
     assert.equal(created.room.state.pool, undefined);
-    assert.equal(created.room.state.poolCount, 78);
+    assert.equal(created.room.state.poolCount, 84);
 
     const p2 = await connectClient(app.wsUrl);
     p2.send({ type: 'join', code: created.code, playerName: 'Eli' });
@@ -454,7 +454,7 @@ test('Rummikub online room hides opponent racks, validates commits, and syncs dr
     assert.equal(d1.room.state.racks[1], null);
     assert.equal(d2.room.state.racks[0], null);
     assert.equal(d2.room.state.racks[1].length, 14);
-    assert.equal(d1.room.state.poolCount, 77);
+    assert.equal(d1.room.state.poolCount, 83);
     assert.equal(d2.room.state.turn, 1);
 
     // Inject a known 30-point meld into Player 2's rack and verify commit

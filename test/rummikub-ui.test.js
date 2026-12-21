@@ -60,6 +60,23 @@ test('Canvas placement, undo, return, commit and final scores use the real rules
   assert.equal(view().seats[0].winner, true);
 });
 
+test('Canvas place supports inserting into the middle of a set and reordering within a set', () => {
+  const state = rules.newRummikub(2);
+  const tiles = [
+    { id: 1, color: 'red', number: 4, joker: false },
+    { id: 2, color: 'red', number: 6, joker: false },
+    { id: 3, color: 'red', number: 5, joker: false },
+  ];
+  state.racks[0] = tiles;
+  const { view } = table(state);
+  view().act('place', 1, -1);
+  view().act('place', 2, 0, 'end');
+  // Insert Red 5 right between Red 4 and Red 6 at index 1
+  view().act('place', 3, 0, 1);
+  assert.deepEqual(Array.from(view().table[0].tiles, t => t.number), [4, 5, 6]);
+  assert.equal(view().table[0].result.valid, true);
+});
+
 test('a lost connection preserves the draft and blocks submissions until rejoined', () => {
   const state = rules.sanitizeRummikubState(rules.newRummikub(2), 0);
   const online = { seat: 1, room: { ready: true, players: [{ connected: true }, { connected: true }] } };

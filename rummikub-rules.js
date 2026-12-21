@@ -4,6 +4,13 @@
   const INITIAL_MELD_MIN = 30;
   const INITIAL_HAND_SIZE = 14;
 
+  const JOKER_KINDS = ['classic', 'double', 'color', 'mirror'];
+
+  function jokerType(tile) {
+    if (!tile || !tile.joker) return null;
+    return tile.jokerKind || 'classic';
+  }
+
   function createTileDeck() {
     const tiles = [];
     let id = 0;
@@ -14,8 +21,15 @@
         }
       }
     }
-    tiles.push({ id: id++, color: 'red', number: 0, joker: true });
-    tiles.push({ id: id++, color: 'black', number: 0, joker: true });
+    // Rummikub With a Twist: 8 Jokers (2 Classic, 2 Double, 2 Color Change, 2 Mirror)
+    tiles.push({ id: id++, color: 'red', number: 0, joker: true, jokerKind: 'classic' });
+    tiles.push({ id: id++, color: 'black', number: 0, joker: true, jokerKind: 'classic' });
+    tiles.push({ id: id++, color: 'blue', number: 0, joker: true, jokerKind: 'double' });
+    tiles.push({ id: id++, color: 'amber', number: 0, joker: true, jokerKind: 'double' });
+    tiles.push({ id: id++, color: 'red', number: 0, joker: true, jokerKind: 'color' });
+    tiles.push({ id: id++, color: 'blue', number: 0, joker: true, jokerKind: 'color' });
+    tiles.push({ id: id++, color: 'amber', number: 0, joker: true, jokerKind: 'mirror' });
+    tiles.push({ id: id++, color: 'black', number: 0, joker: true, jokerKind: 'mirror' });
     return tiles;
   }
 
@@ -74,8 +88,41 @@
     };
   }
 
+  function checkMirrorSet(tiles) {
+    const n = tiles.length;
+    if (n < 3 || n % 2 === 0) return null;
+    const mid = (n - 1) / 2;
+    if (jokerType(tiles[mid]) !== 'mirror') return null;
+    let points = 0;
+    for (let k = 0; k < mid; k++) {
+      const left = tiles[mid - 1 - k];
+      const right = tiles[mid + 1 + k];
+      const lt = jokerType(left);
+      const rt = jokerType(right);
+      if ((lt && lt !== 'classic') || (rt && rt !== 'classic')) return null;
+      if (!lt && !rt) {
+        if (left.number !== right.number || left.color !== right.color) return null;
+        points += left.number * 2;
+      } else if (!lt && rt === 'classic') {
+        points += left.number * 2;
+      } else if (lt === 'classic' && !rt) {
+        points += right.number * 2;
+      } else {
+        return null;
+      }
+    }
+    return {
+      valid: true,
+      kind: 'mirror',
+      points,
+      orderedTiles: [...tiles],
+    };
+  }
+
   function checkGroup(tiles) {
-    if (tiles.length < 3 || tiles.length > 4) return null;
+    if (tiles.some((t) => jokerType(t) === 'color' || jokerType(t) === 'mirror')) return null;
+    const effectiveSize = tiles.reduce((sum, t) => sum + (jokerType(t) === 'double' ? 2 : 1), 0);
+    if (effectiveSize < 3 || effectiveSize > 4) return null;
     const regulars = tiles.filter((t) => !t.joker);
     if (regulars.length === 0) return null;
     const num = regulars[0].number;
@@ -92,28 +139,56 @@
     return {
       valid: true,
       kind: 'group',
-      points: num * tiles.length,
+      points: num * effectiveSize,
       orderedTiles,
     };
   }
 
   function checkOrderedRun(tiles) {
-    const n = tiles.length;
-    if (n < 3 || n > 13) return null;
+    if (tiles.some((t) => jokerType(t) === 'mirror')) return null;
+    const totalSpan = tiles.reduce((sum, t) => sum + (jokerType(t) === 'double' ? 2 : 1), 0);
+    if (totalSpan < 3 || totalSpan > 13) return null;
     const regulars = tiles.filter((t) => !t.joker);
     if (regulars.length === 0) return null;
-    const color = regulars[0].color;
+
+    let pos = 0;
     let start = null;
-    for (let i = 0; i < n; i++) {
-      const tile = tiles[i];
-      if (tile.joker) continue;
-      if (tile.color !== color) return null;
-      const impliedStart = tile.number - i;
+    let segColor = null;
+    let prevSegColor = null;
+    let afterColorChange = false;
+
+    for (const tile of tiles) {
+      const jt = jokerType(tile);
+      if (jt === 'color') {
+        if (segColor !== null) prevSegColor = segColor;
+        segColor = null;
+        afterColorChange = true;
+        pos += 1;
+        continue;
+      }
+      if (jt === 'double') {
+        pos += 2;
+        continue;
+      }
+      if (jt === 'classic') {
+        pos += 1;
+        continue;
+      }
+      const impliedStart = tile.number - pos;
       if (start === null) start = impliedStart;
       else if (start !== impliedStart) return null;
+
+      if (segColor === null) {
+        if (afterColorChange && prevSegColor && tile.color === prevSegColor) return null;
+        segColor = tile.color;
+      } else if (tile.color !== segColor) {
+        return null;
+      }
+      pos += 1;
     }
-    if (start === null || start < 1 || start + n - 1 > 13) return null;
-    const points = ((2 * start + n - 1) * n) / 2;
+
+    if (start === null || start < 1 || start + totalSpan - 1 > 13) return null;
+    const points = ((2 * start + totalSpan - 1) * totalSpan) / 2;
     return {
       valid: true,
       kind: 'run',
@@ -123,8 +198,9 @@
   }
 
   function checkUnorderedRun(tiles) {
-    const n = tiles.length;
-    if (n < 3 || n > 13) return null;
+    if (tiles.some((t) => jokerType(t) === 'color' || jokerType(t) === 'mirror')) return null;
+    const totalSpan = tiles.reduce((sum, t) => sum + (jokerType(t) === 'double' ? 2 : 1), 0);
+    if (totalSpan < 3 || totalSpan > 13) return null;
     const regulars = tiles.filter((t) => !t.joker);
     if (regulars.length === 0) return null;
     const color = regulars[0].color;
@@ -138,40 +214,75 @@
       if (tile.number < minNum) minNum = tile.number;
       if (tile.number > maxNum) maxNum = tile.number;
     }
-    if (maxNum - minNum + 1 > n) return null;
-    // Choose the highest legal starting value so jokers maximize meld value when ambiguous.
-    const start = Math.min(minNum, 13 - n + 1);
-    if (start < 1 || start + n - 1 < maxNum) return null;
+    if (maxNum - minNum + 1 > totalSpan) return null;
 
-    const jokers = tiles.filter((t) => t.joker);
-    let jokerIdx = 0;
-    const orderedTiles = [];
-    for (let v = start; v < start + n; v++) {
-      if (byNumber.has(v)) {
-        orderedTiles.push(byNumber.get(v));
-      } else {
-        orderedTiles.push(jokers[jokerIdx++]);
+    const doubles = tiles.filter((t) => jokerType(t) === 'double');
+    const classics = tiles.filter((t) => jokerType(t) === 'classic');
+    const maxStart = Math.min(minNum, 13 - totalSpan + 1);
+    const minStart = Math.max(1, maxNum - totalSpan + 1);
+
+    // Pick the highest legal starting value where all Double Jokers fit into 2-slot gaps.
+    for (let start = maxStart; start >= minStart; start--) {
+      let doubleCapacity = 0;
+      let runGap = 0;
+      for (let v = start; v < start + totalSpan; v++) {
+        if (byNumber.has(v)) {
+          doubleCapacity += Math.floor(runGap / 2);
+          runGap = 0;
+        } else {
+          runGap += 1;
+        }
       }
+      doubleCapacity += Math.floor(runGap / 2);
+      if (doubleCapacity < doubles.length) continue;
+
+      const orderedTiles = [];
+      let dIdx = 0;
+      let cIdx = 0;
+      let v = start;
+      while (v < start + totalSpan) {
+        if (byNumber.has(v)) {
+          orderedTiles.push(byNumber.get(v));
+          v += 1;
+        } else if (dIdx < doubles.length && v + 1 < start + totalSpan && !byNumber.has(v + 1)) {
+          orderedTiles.push(doubles[dIdx++]);
+          v += 2;
+        } else {
+          orderedTiles.push(classics[cIdx++]);
+          v += 1;
+        }
+      }
+      const points = ((2 * start + totalSpan - 1) * totalSpan) / 2;
+      return {
+        valid: true,
+        kind: 'run',
+        points,
+        orderedTiles,
+      };
     }
-    const points = ((2 * start + n - 1) * n) / 2;
-    return {
-      valid: true,
-      kind: 'run',
-      points,
-      orderedTiles,
-    };
+    return null;
   }
 
   function validateSet(tiles) {
-    if (!Array.isArray(tiles) || tiles.length < 3) {
+    if (!Array.isArray(tiles) || tiles.length === 0) {
       return { valid: false, reason: 'Needs at least 3 tiles' };
     }
-    if (tiles.length > 13) {
+    const effectiveSize = tiles.reduce((sum, t) => sum + (jokerType(t) === 'double' ? 2 : 1), 0);
+    if (effectiveSize < 3) {
+      return { valid: false, reason: 'Needs at least 3 tiles' };
+    }
+    if (effectiveSize > 13) {
       return { valid: false, reason: 'Set cannot exceed 13 tiles' };
     }
     const regulars = tiles.filter((t) => !t.joker);
     if (regulars.length === 0) {
       return { valid: false, reason: 'Needs at least 1 numbered tile' };
+    }
+
+    if (tiles.some((t) => jokerType(t) === 'mirror')) {
+      const mirrorRes = checkMirrorSet(tiles);
+      if (mirrorRes) return mirrorRes;
+      return { valid: false, reason: 'Mirror Joker needs matching tiles on both sides' };
     }
 
     const groupRes = checkGroup(tiles);
@@ -186,10 +297,13 @@
     if (runRes) return runRes;
 
     // Produce a helpful reason for UI feedback.
+    if (tiles.some((t) => jokerType(t) === 'color')) {
+      return { valid: false, reason: 'Color Change Joker connects a run across two different colors' };
+    }
     const sameNumber = regulars.every((t) => t.number === regulars[0].number);
     const sameColor = regulars.every((t) => t.color === regulars[0].color);
     if (sameNumber) {
-      if (tiles.length > 4) return { valid: false, reason: 'Groups can have at most 4 tiles' };
+      if (effectiveSize > 4) return { valid: false, reason: 'Groups can have at most 4 tiles' };
       return { valid: false, reason: 'Group colors must be distinct' };
     }
     if (sameColor) {

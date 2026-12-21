@@ -96,7 +96,7 @@
     return Boolean(state.melded[viewerIdx] || rackTileIdsAtTurnStart.has(tileId));
   }
 
-  function moveTileToSet(state, viewerIdx, tileId, targetSetIdx, side = 'end') {
+  function moveTileToSet(state, viewerIdx, tileId, targetSetIdx, insertAt = 'end') {
     if (!canMoveTile(state, viewerIdx, tileId)) return false;
     const loc = findTileLocation(tileId);
     if (!loc) return false;
@@ -113,6 +113,24 @@
     }
 
     if (loc.where === 'table' && loc.setIndex === targetSetIdx && draftTable[targetSetIdx].length === 1) return false;
+
+    const sameSet = loc.where === 'table' && loc.setIndex === targetSetIdx;
+    let targetIndex = null;
+    if (targetSetIdx >= 0 && targetSetIdx < draftTable.length) {
+      const len = draftTable[targetSetIdx].length;
+      if (typeof insertAt === 'number' && Number.isFinite(insertAt)) {
+        targetIndex = Math.max(0, Math.min(len, Math.floor(insertAt)));
+      } else if (insertAt === 'start') {
+        targetIndex = 0;
+      } else {
+        targetIndex = len;
+      }
+      if (sameSet) {
+        if (targetIndex === loc.tileIndex || targetIndex === loc.tileIndex + 1) return false;
+        if (loc.tileIndex < targetIndex) targetIndex -= 1;
+      }
+    }
+
     pushUndo();
     let tile;
     if (loc.where === 'rack') {
@@ -127,7 +145,9 @@
 
     if (targetSetIdx < 0 || targetSetIdx >= draftTable.length) {
       draftTable.push([tile]);
-    } else if (side === 'start') {
+    } else if (targetIndex !== null) {
+      draftTable[targetSetIdx].splice(Math.max(0, Math.min(draftTable[targetSetIdx].length, targetIndex)), 0, tile);
+    } else if (insertAt === 'start') {
       draftTable[targetSetIdx].unshift(tile);
     } else {
       draftTable[targetSetIdx].push(tile);
@@ -175,7 +195,12 @@
 
   function formatTileName(tile) {
     if (!tile) return '';
-    if (tile.joker) return `${tile.color[0].toUpperCase()}${tile.color.slice(1)} Joker`;
+    if (tile.joker) {
+      if (tile.jokerKind === 'double') return 'Double Joker';
+      if (tile.jokerKind === 'color') return 'Color Change Joker';
+      if (tile.jokerKind === 'mirror') return 'Mirror Joker';
+      return `${tile.color[0].toUpperCase()}${tile.color.slice(1)} Joker`;
+    }
     return `${tile.color[0].toUpperCase()}${tile.color.slice(1)} ${tile.number}`;
   }
 

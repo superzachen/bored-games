@@ -46,7 +46,7 @@ const games = [
   },
   {
     name: 'Rummikub',
-    tagline: '106 tiles, 30-pt meld, runs, groups & wooden rack.',
+    tagline: 'With a Twist: 112 tiles, 8 special jokers (Double, Color, Mirror).',
     categories: ['Strategy', 'Classics', 'Party'],
     players: '2–4',
     time: '20–40m',
