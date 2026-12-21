@@ -259,6 +259,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   const trigger = document.querySelector('#profile-trigger');
   const openStatsBtn = document.querySelector('#bento-open-stats');
   const profileDialog = document.querySelector('#profile-dialog');
+  const profileCharm = document.querySelector('#profile-charm');
   const profileForm = document.querySelector('#profile-form');
   const nameInput = document.querySelector('#profile-name');
   const avatarGrid = document.querySelector('#profile-avatar-grid');
@@ -421,11 +422,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     if (tabName === 'stats') renderStatsPanel();
   }
 
+  function syncCharm(nameValue) {
+    const active = String(nameValue || '').trim() === 'zachary';
+    if (profileCharm) profileCharm.hidden = !active;
+    profileDialog?.classList.toggle('has-charm', active);
+  }
+
   function openProfileDialog(initialTab = 'profile') {
     if (!profileDialog) return;
     const p = profileApi.load();
     selectedAvatar = p.avatar;
     if (nameInput) nameInput.value = p.name;
+    syncCharm(p.name);
     populateTokenOptions();
     if (tokenSelect) tokenSelect.value = p.favoriteToken || '';
     if (playersSelect) playersSelect.value = String(p.preferredPlayers || 2);
@@ -454,14 +462,17 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     syncSoundToggle();
   });
 
+  nameInput?.addEventListener('input', () => syncCharm(nameInput.value));
+
   profileForm?.addEventListener('submit', (event) => {
     event.preventDefault();
-    profileApi.update({
+    const saved = profileApi.update({
       name: nameInput?.value || '',
       avatar: selectedAvatar,
       favoriteToken: tokenSelect?.value || '',
       preferredPlayers: Number(playersSelect?.value || 2),
     });
+    syncCharm(saved.name);
     if (profileFeedback) {
       profileFeedback.textContent = 'Saved!';
       setTimeout(() => { if (profileFeedback.textContent === 'Saved!') profileFeedback.textContent = ''; }, 1800);

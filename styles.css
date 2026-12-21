@@ -189,6 +189,8 @@ dialog p{color:var(--muted);font-size:13.5px}
 /* Local Profile & Stats Dialog */
 .profile-dialog{width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:22px}
 .profile-eyebrow{margin-bottom:3px}
+.profile-charm{color:#e6c47a;opacity:.82;letter-spacing:.08em}
+.profile-dialog.has-charm .avatar-choice.is-selected{border-color:#e6c47a;box-shadow:0 0 0 1px #e6c47a44}
 .profile-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0 16px;padding:4px;border-radius:11px;background:#090c13;border:1px solid var(--line)}
 .profile-tabs button{min-height:36px;padding:6px 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;font-weight:700;transition:background .15s,color .15s}
 .profile-tabs button:hover{color:var(--text)}
