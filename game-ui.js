@@ -343,6 +343,7 @@
     resetCanvas();
     leaveOnline();
     syncSoundButton();
+    window.dispatchEvent(new CustomEvent('bored-games:surface-closed'));
   });
 
   function openGameSurface() {
@@ -388,6 +389,20 @@
     }
   }
 
+  function rememberActiveRoom(code, seat, token, room) {
+    if (!room || !globalThis.GameProfile?.saveActiveRoom) return;
+    GameProfile.saveActiveRoom({
+      code,
+      token,
+      game: room.game,
+      roomName: room.name,
+      seat,
+      players: (room.players || []).filter(Boolean).map((p) => p.name),
+      maxPlayers: room.maxPlayers || room.players?.length || 2,
+      ready: Boolean(room.ready),
+    });
+  }
+
   function connectRoom(initialPayload, reconnect = null) {
     if (!isAvailable()) {
       return Promise.reject(new Error('Start the server with "npm start" and open http://localhost:3000 to play online rooms.'));
@@ -420,10 +435,11 @@
           }
           clearTimeout(timeout);
           storageSet(`bored-games:room:${msg.code}`, msg.token);
+          rememberActiveRoom(msg.code, msg.seat, msg.token, msg.room);
           setRoomParam(msg.code);
           online = { ws, code: msg.code, seat: msg.seat, token: msg.token, room: msg.room, manualClose: false, reconnectTimer: null };
-          if (!reconnect) matchRecorded = false;
           syncOnlineState(msg.room);
+          if (!reconnect) matchRecorded = Boolean(evaluateMatchResult());
           notice.textContent = '';
           const defaultName = names[game];
           title.textContent = msg.room.name && msg.room.name !== defaultName
@@ -441,6 +457,7 @@
 
         if (msg.type === 'state' && online && online.ws === ws) {
           online.room = msg.room;
+          rememberActiveRoom(online.code, online.seat, online.token, msg.room);
           syncOnlineState(msg.room);
           notice.textContent = '';
           render();
@@ -448,6 +465,9 @@
         }
 
         if (msg.type === 'error') {
+          if (msg.code === 'NOT_FOUND' && initialPayload.code) {
+            globalThis.GameProfile?.removeActiveRoom(initialPayload.code);
+          }
           if (!settled) {
             clearTimeout(timeout);
             settled = true;
@@ -489,10 +509,10 @@
     return connectRoom({ type: 'create', game: gameKey, maxPlayers, name, playerName });
   }
 
-  function joinRoom({ code, playerName } = {}) {
+  function joinRoom({ code, playerName, token } = {}) {
     const cleanCode = String(code || '').trim().toUpperCase();
-    const token = storageGet(`bored-games:room:${cleanCode}`) || undefined;
-    return connectRoom({ type: 'join', code: cleanCode, token, playerName });
+    const resolvedToken = token || storageGet(`bored-games:room:${cleanCode}`) || globalThis.GameProfile?.getRoomToken(cleanCode) || undefined;
+    return connectRoom({ type: 'join', code: cleanCode, token: resolvedToken, playerName });
   }
 
   globalThis.BoardGameMultiplayer = { isAvailable, createRoom, joinRoom };
@@ -571,6 +591,7 @@
     syncFullscreenButton();
     resetCanvas();
     leaveOnline();
+    window.dispatchEvent(new CustomEvent('bored-games:surface-closed'));
   });
 
   banner.addEventListener('click', async (event) => {
@@ -629,7 +650,7 @@
         }
       };
 
-      if (storageGet(`bored-games:room:${code}`)) {
+      if (storageGet(`bored-games:room:${code}`) || globalThis.GameProfile?.getRoomToken(code)) {
         joinRoom({ code }).catch((error) => {
           setRoomParam(null);
           openJoinPrompt(error.message || 'Could not reconnect to that room.');

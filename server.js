@@ -257,6 +257,35 @@ function createAppServer({ cleanupIntervalMs = 60_000 } = {}) {
       return;
     }
 
+    if (url.pathname === '/api/rooms/status') {
+      const rawCodes = (url.searchParams.get('codes') || '').split(',').map((c) => c.trim().toUpperCase()).filter((c) => /^[A-Z0-9]{6}$/.test(c));
+      const unique = [...new Set(rawCodes)].slice(0, 10);
+      const result = {};
+      for (const code of unique) {
+        const room = rooms.get(code);
+        if (!room) {
+          result[code] = { exists: false };
+          continue;
+        }
+        const players = seatNumbers(room).map((s) => room.seats[s]?.name || null).filter(Boolean);
+        const connected = seatNumbers(room).filter((s) => room.seats[s]?.ws?.readyState === 1).length;
+        result[code] = {
+          exists: true,
+          code: room.code,
+          game: room.game,
+          name: room.name,
+          ready: isRoomReady(room),
+          maxPlayers: room.maxPlayers,
+          players,
+          connected,
+          updatedAt: room.updatedAt,
+        };
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ rooms: result }));
+      return;
+    }
+
     const entry = STATIC_FILES.get(url.pathname);
     if (!entry) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

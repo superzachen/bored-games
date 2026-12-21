@@ -172,36 +172,41 @@ const feedback = document.querySelector('#room-feedback');
 const roomForm = document.querySelector('#room-form');
 let roomAction;
 
+function openRoomModal(action, prefill = {}) {
+  roomAction = action;
+  const joining = roomAction === 'join';
+  document.querySelector('#room-title').textContent = joining ? 'Join with a code' : 'Create a private room';
+  document.querySelector('#room-description').textContent = joining
+    ? 'Enter the 6-character code from your friend to join their table.'
+    : 'Pick a game, start a live table, and share the room code or invite link.';
+  document.querySelector('#room-submit').textContent = joining ? 'Join room' : 'Create room';
+  fields.innerHTML = joining
+    ? `<label for="room-code">Room code</label><input id="room-code" name="code" type="text" required pattern="[A-Za-z0-9]{6}" title="Enter 6 letters or numbers" placeholder="ABC123" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 2">`
+    : `<label for="room-game">Game</label><select id="room-game" name="game" autofocus><option value="rummikub">Rummikub (2–4 players)</option><option value="tycoon">City Tycoon (2–4 players)</option><option value="four">Four in a Row (2 players)</option><option value="chess">Chess (2 players)</option><option value="checkers">Checkers (2 players)</option><option value="words">Word Tiles (2–4 players)</option></select><div id="room-players-wrap"><label for="room-players">Players</label><select id="room-players" name="maxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></div><label for="room-name">Room name (optional)</label><input id="room-name" name="name" type="text" maxlength="40" placeholder="Friday game night"><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 1"><label class="room-preset-check"><input type="checkbox" name="savePreset" value="1"> Save as quick room preset</label>`;
+  if (!joining) {
+    const gameSelect = fields.querySelector('#room-game');
+    const playersWrap = fields.querySelector('#room-players-wrap');
+    if (prefill.game) gameSelect.value = prefill.game;
+    const syncPlayers = () => {
+      playersWrap.hidden = !['words', 'tycoon', 'rummikub'].includes(gameSelect.value);
+    };
+    gameSelect.addEventListener('change', syncPlayers);
+    syncPlayers();
+    const roomNameField = fields.querySelector('#room-name');
+    if (roomNameField && prefill.name) roomNameField.value = prefill.name;
+  }
+  const savedName = globalThis.GameProfile?.load().name || '';
+  const nameField = fields.querySelector('#player-name');
+  if (nameField && savedName) nameField.value = savedName;
+  const savedPlayers = prefill.maxPlayers || globalThis.GameProfile?.load().preferredPlayers;
+  const playersField = fields.querySelector('#room-players');
+  if (playersField && savedPlayers) playersField.value = String(savedPlayers);
+  feedback.textContent = '';
+  dialog.showModal();
+}
+
 for (const button of document.querySelectorAll('[data-room]')) {
-  button.addEventListener('click', () => {
-    roomAction = button.dataset.room;
-    const joining = roomAction === 'join';
-    document.querySelector('#room-title').textContent = joining ? 'Join with a code' : 'Create a private room';
-    document.querySelector('#room-description').textContent = joining
-      ? 'Enter the 6-character code from your friend to join their table.'
-      : 'Pick a game, start a live table, and share the room code or invite link.';
-    document.querySelector('#room-submit').textContent = joining ? 'Join room' : 'Create room';
-    fields.innerHTML = joining
-      ? `<label for="room-code">Room code</label><input id="room-code" name="code" type="text" required pattern="[A-Za-z0-9]{6}" title="Enter 6 letters or numbers" placeholder="ABC123" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 2">`
-      : `<label for="room-game">Game</label><select id="room-game" name="game" autofocus><option value="rummikub">Rummikub (2–4 players)</option><option value="tycoon">City Tycoon (2–4 players)</option><option value="four">Four in a Row (2 players)</option><option value="chess">Chess (2 players)</option><option value="checkers">Checkers (2 players)</option><option value="words">Word Tiles (2–4 players)</option></select><div id="room-players-wrap"><label for="room-players">Players</label><select id="room-players" name="maxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></div><label for="room-name">Room name (optional)</label><input id="room-name" name="name" type="text" maxlength="40" placeholder="Friday game night"><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 1">`;
-    if (!joining) {
-      const gameSelect = fields.querySelector('#room-game');
-      const playersWrap = fields.querySelector('#room-players-wrap');
-      const syncPlayers = () => {
-        playersWrap.hidden = !['words', 'tycoon', 'rummikub'].includes(gameSelect.value);
-      };
-      gameSelect.addEventListener('change', syncPlayers);
-      syncPlayers();
-    }
-    const savedName = globalThis.GameProfile?.load().name || '';
-    const nameField = fields.querySelector('#player-name');
-    if (nameField && savedName) nameField.value = savedName;
-    const savedPlayers = globalThis.GameProfile?.load().preferredPlayers;
-    const playersField = fields.querySelector('#room-players');
-    if (playersField && savedPlayers) playersField.value = String(savedPlayers);
-    feedback.textContent = '';
-    dialog.showModal();
-  });
+  button.addEventListener('click', () => openRoomModal(button.dataset.room));
 }
 
 roomForm.addEventListener('input', () => { feedback.textContent = ''; });
@@ -226,6 +231,9 @@ roomForm.addEventListener('submit', async (event) => {
       const game = String(data.get('game') || 'rummikub');
       const maxPlayers = ['words', 'tycoon', 'rummikub'].includes(game) ? Number(data.get('maxPlayers') || 2) : 2;
       const name = String(data.get('name') || '').trim();
+      if (data.get('savePreset')) {
+        globalThis.GameProfile?.savePreset({ game, maxPlayers, roomName: name });
+      }
       await multiplayer.createRoom({ game, maxPlayers, name, playerName });
     }
     dialog.close();
@@ -262,6 +270,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   const inlineNameInput = document.querySelector('#inline-player-name');
   const bentoEyebrow = document.querySelector('#bento-stats-eyebrow');
   const bentoStatRow = document.querySelector('#bento-stat-row');
+  const resumeBar = document.querySelector('#resume-bar');
+  const socialDashboard = document.querySelector('#social-dashboard');
   const tabs = [...document.querySelectorAll('[data-profile-tab]')];
   const panels = {
     profile: document.querySelector('#panel-profile'),
@@ -471,12 +481,248 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     renderStatsPanel();
   });
 
+  function renderSocial(profile) {
+    const s = profileApi.summary();
+    const rooms = s.activeRooms || [];
+    const presets = s.presets || [];
+    const opponents = s.opponents || [];
+
+    if (resumeBar) {
+      if (rooms.length) {
+        const top = rooms[0];
+        const gameName = profileApi.GAME_META[top.game]?.name || top.game;
+        const playersText = top.players.length ? top.players.join(', ') : `Seat ${top.seat}`;
+        resumeBar.hidden = false;
+        resumeBar.innerHTML = `
+          <div class="resume-bar-info">
+            <span class="resume-dot" aria-hidden="true"></span>
+            <div>
+              <strong>Active table · ${esc(gameName)}${top.roomName && top.roomName !== gameName ? ` (${esc(top.roomName)})` : ''}</strong>
+              <span>Code <code>${esc(top.code)}</code> · ${esc(playersText)} · ${top.ready ? 'In progress' : 'Waiting for players'}</span>
+            </div>
+          </div>
+          <div class="resume-bar-actions">
+            <button type="button" class="button button-primary resume-btn" data-rejoin-room="${esc(top.code)}">Rejoin table →</button>
+            <button type="button" class="icon-button resume-dismiss" data-dismiss-room="${esc(top.code)}" aria-label="Dismiss active room ${esc(top.code)}">×</button>
+          </div>`;
+      } else {
+        resumeBar.hidden = true;
+        resumeBar.innerHTML = '';
+      }
+    }
+
+    if (!socialDashboard) return;
+    const cards = [];
+
+    if (rooms.length) {
+      cards.push(`
+        <article class="social-card">
+          <div class="social-card-head">
+            <div><p class="eyebrow social-eyebrow">LIVE TABLES</p><h3>Active rooms</h3></div>
+            <span class="social-count">${rooms.length}</span>
+          </div>
+          <ul class="social-list">
+            ${rooms.map((r) => {
+              const gName = profileApi.GAME_META[r.game]?.name || r.game;
+              const roster = r.players.length ? r.players.join(' · ') : `Seat ${r.seat}`;
+              return `<li class="social-row">
+                <div class="social-row-main">
+                  <div class="social-row-title"><strong>${esc(gName)}</strong><code class="social-code">${esc(r.code)}</code></div>
+                  <span class="social-row-sub">${esc(roster)} · ${r.ready ? 'Live' : 'Waiting'}</span>
+                </div>
+                <div class="social-row-actions">
+                  <button type="button" class="button button-primary social-btn" data-rejoin-room="${esc(r.code)}">Rejoin</button>
+                  <button type="button" class="button button-outline social-btn" data-copy-room="${esc(r.code)}" aria-label="Copy invite link for ${esc(r.code)}">Invite</button>
+                  <button type="button" class="icon-button social-x" data-dismiss-room="${esc(r.code)}" aria-label="Remove room ${esc(r.code)}">×</button>
+                </div>
+              </li>`;
+            }).join('')}
+          </ul>
+          <p class="social-feedback" id="social-rooms-feedback" role="status"></p>
+        </article>`);
+    }
+
+    if (presets.length) {
+      cards.push(`
+        <article class="social-card">
+          <div class="social-card-head">
+            <div><p class="eyebrow social-eyebrow">ONE-TAP HOST</p><h3>Room presets</h3></div>
+            <span class="social-count">${presets.length}</span>
+          </div>
+          <ul class="social-list">
+            ${presets.map((p) => {
+              const gName = profileApi.GAME_META[p.game]?.name || p.game;
+              return `<li class="social-row">
+                <div class="social-row-main">
+                  <div class="social-row-title"><strong>${esc(p.label)}</strong></div>
+                  <span class="social-row-sub">${esc(gName)} · ${p.maxPlayers} players</span>
+                </div>
+                <div class="social-row-actions">
+                  <button type="button" class="button button-outline social-btn" data-launch-preset="${esc(p.id)}">Host →</button>
+                  <button type="button" class="icon-button social-x" data-remove-preset="${esc(p.id)}" aria-label="Remove preset ${esc(p.label)}">×</button>
+                </div>
+              </li>`;
+            }).join('')}
+          </ul>
+          <p class="social-feedback" id="social-presets-feedback" role="status"></p>
+        </article>`);
+    }
+
+    if (opponents.length) {
+      cards.push(`
+        <article class="social-card">
+          <div class="social-card-head">
+            <div><p class="eyebrow social-eyebrow">PLAYERS YOU’VE MET</p><h3>Friends &amp; recent opponents</h3></div>
+            <span class="social-count">${opponents.length}</span>
+          </div>
+          <ul class="social-list">
+            ${opponents.slice(0, 8).map((opp) => {
+              const lastGameName = opp.lastGame ? (profileApi.GAME_META[opp.lastGame]?.name || opp.lastGame) : '';
+              return `<li class="social-row">
+                <div class="social-row-main">
+                  <div class="social-row-title">
+                    <button type="button" class="star-btn${opp.favorite ? ' is-fav' : ''}" data-star-opponent="${esc(opp.name)}" aria-pressed="${opp.favorite}" aria-label="${opp.favorite ? 'Unpin' : 'Pin'} ${esc(opp.name)}">${opp.favorite ? '★' : '☆'}</button>
+                    <strong>${esc(opp.name)}</strong>
+                    <span class="pstat-game-record"><strong class="pstat-w">${opp.wins}W</strong> <span class="pstat-l">${opp.losses}L</span>${opp.draws ? ` <span class="pstat-d">${opp.draws}D</span>` : ''}</span>
+                  </div>
+                  <span class="social-row-sub">${lastGameName ? `Last: ${esc(lastGameName)} · ` : ''}${esc(formatWhen(opp.lastPlayed))}</span>
+                </div>
+                <div class="social-row-actions">
+                  <button type="button" class="button button-outline social-btn" data-rematch-opponent="${esc(opp.name)}" data-rematch-game="${esc(opp.lastGame || 'rummikub')}">Play again →</button>
+                </div>
+              </li>`;
+            }).join('')}
+          </ul>
+        </article>`);
+    }
+
+    if (cards.length) {
+      socialDashboard.hidden = false;
+      socialDashboard.innerHTML = cards.join('');
+    } else {
+      socialDashboard.hidden = true;
+      socialDashboard.innerHTML = '';
+    }
+  }
+
+  async function refreshActiveRooms() {
+    const rooms = profileApi.load().activeRooms || [];
+    if (!rooms.length) return;
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+      profileApi.pruneActiveRooms({});
+      return;
+    }
+    try {
+      const codes = rooms.map((r) => r.code).join(',');
+      const res = await fetch(`/api/rooms/status?codes=${encodeURIComponent(codes)}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.rooms) profileApi.pruneActiveRooms(data.rooms);
+    } catch {
+      /* offline or transient error: keep local rooms until TTL */
+    }
+  }
+
+  async function handleSocialClick(event) {
+    const rejoinBtn = event.target.closest('[data-rejoin-room]');
+    if (rejoinBtn) {
+      const code = rejoinBtn.dataset.rejoinRoom;
+      const mp = globalThis.BoardGameMultiplayer;
+      if (!mp?.isAvailable()) return;
+      rejoinBtn.disabled = true;
+      try {
+        await mp.joinRoom({ code, playerName: profileApi.load().name || '' });
+      } catch (err) {
+        const fb = document.querySelector('#social-rooms-feedback');
+        if (fb) fb.textContent = err.message || 'Could not rejoin that room.';
+        refreshActiveRooms();
+      } finally {
+        rejoinBtn.disabled = false;
+      }
+      return;
+    }
+
+    const copyBtn = event.target.closest('[data-copy-room]');
+    if (copyBtn) {
+      const code = copyBtn.dataset.copyRoom;
+      const inviteUrl = `${location.origin}/?room=${code}`;
+      try {
+        await navigator.clipboard.writeText(inviteUrl);
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = 'Invite'; }, 1600);
+      } catch {
+        const fb = document.querySelector('#social-rooms-feedback');
+        if (fb) fb.textContent = `Invite link: ${inviteUrl}`;
+      }
+      return;
+    }
+
+    const dismissBtn = event.target.closest('[data-dismiss-room]');
+    if (dismissBtn) {
+      profileApi.removeActiveRoom(dismissBtn.dataset.dismissRoom);
+      return;
+    }
+
+    const launchBtn = event.target.closest('[data-launch-preset]');
+    if (launchBtn) {
+      const preset = (profileApi.load().presets || []).find((p) => p.id === launchBtn.dataset.launchPreset);
+      const mp = globalThis.BoardGameMultiplayer;
+      if (!preset || !mp?.isAvailable()) return;
+      launchBtn.disabled = true;
+      try {
+        await mp.createRoom({
+          game: preset.game,
+          maxPlayers: preset.maxPlayers,
+          name: preset.roomName || preset.label,
+          playerName: profileApi.load().name || '',
+        });
+      } catch (err) {
+        const fb = document.querySelector('#social-presets-feedback');
+        if (fb) fb.textContent = err.message || 'Could not create room.';
+      } finally {
+        launchBtn.disabled = false;
+      }
+      return;
+    }
+
+    const removePresetBtn = event.target.closest('[data-remove-preset]');
+    if (removePresetBtn) {
+      profileApi.removePreset(removePresetBtn.dataset.removePreset);
+      return;
+    }
+
+    const starBtn = event.target.closest('[data-star-opponent]');
+    if (starBtn) {
+      profileApi.toggleFavoriteOpponent(starBtn.dataset.starOpponent);
+      return;
+    }
+
+    const rematchBtn = event.target.closest('[data-rematch-opponent]');
+    if (rematchBtn) {
+      const opp = rematchBtn.dataset.rematchOpponent;
+      const game = rematchBtn.dataset.rematchGame || 'rummikub';
+      const myName = profileApi.load().name;
+      openRoomModal('create', {
+        game,
+        name: myName ? `${myName} vs ${opp}` : `Rematch with ${opp}`,
+      });
+    }
+  }
+
+  resumeBar?.addEventListener('click', handleSocialClick);
+  socialDashboard?.addEventListener('click', handleSocialClick);
+  window.addEventListener('bored-games:surface-closed', refreshActiveRooms);
+
   profileApi.subscribe((updated) => {
     renderChrome(updated);
+    renderSocial(updated);
     if (profileDialog?.open && panels.stats && !panels.stats.hidden) {
       renderStatsPanel();
     }
   });
 
-  renderChrome(profileApi.load());
+  const initial = profileApi.load();
+  renderChrome(initial);
+  renderSocial(initial);
+  refreshActiveRooms();
 })();

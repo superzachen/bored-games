@@ -478,3 +478,31 @@ test('Rummikub online room hides opponent racks, validates commits, and syncs dr
     await app.close();
   }
 });
+
+test('GET /api/rooms/status reports live room metadata without leaking tokens', async () => {
+  const app = await startTestServer();
+  try {
+    const p1 = await connectClient(app.wsUrl);
+    p1.send({ type: 'create', game: 'rummikub', maxPlayers: 3, name: 'Family Night', playerName: 'Zach' });
+    const created = await p1.next((m) => m.type === 'joined');
+
+    const res = await fetch(`${app.baseUrl}/api/rooms/status?codes=${created.code},ZZZZZZ,bad`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('cache-control') || '', /no-store/);
+    const body = await res.json();
+
+    assert.equal(body.rooms[created.code].exists, true);
+    assert.equal(body.rooms[created.code].game, 'rummikub');
+    assert.equal(body.rooms[created.code].name, 'Family Night');
+    assert.deepEqual(body.rooms[created.code].players, ['Zach']);
+    assert.equal(body.rooms[created.code].maxPlayers, 3);
+    assert.equal(body.rooms[created.code].connected, 1);
+    assert.equal(body.rooms[created.code].token, undefined);
+    assert.equal(body.rooms.ZZZZZZ.exists, false);
+    assert.equal(body.rooms.BAD, undefined);
+
+    await p1.close();
+  } finally {
+    await app.close();
+  }
+});

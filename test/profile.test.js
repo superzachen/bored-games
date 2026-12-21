@@ -141,3 +141,81 @@ test('clearStats keeps identity and notifies subscribers', () => {
   GameProfile.update({ name: 'New' }, store);
   assert.equal(calls, 3);
 });
+
+test('active rooms save tokens, update live status, and prune expired or closed rooms', () => {
+  const store = memoryStorage();
+  GameProfile.reload(store);
+
+  GameProfile.saveActiveRoom({
+    code: 'ab12cd',
+    token: 'tok-1',
+    game: 'rummikub',
+    roomName: 'Family Night',
+    seat: 1,
+    players: ['Zach'],
+    maxPlayers: 4,
+    ready: false,
+    now: 1000,
+  }, store);
+
+  GameProfile.saveActiveRoom({
+    code: 'XY98ZW',
+    token: 'tok-2',
+    game: 'chess',
+    roomName: 'Chess',
+    seat: 2,
+    players: ['Alex', 'Zach'],
+    maxPlayers: 2,
+    ready: true,
+    now: 2000,
+  }, store);
+
+  assert.equal(GameProfile.getRoomToken('AB12CD'), 'tok-1');
+  assert.equal(GameProfile.summary().activeRooms.length, 2);
+
+  // Server says AB12CD is now live with 2 players, XY98ZW is closed
+  GameProfile.pruneActiveRooms({
+    AB12CD: { exists: true, players: ['Zach', 'Alex'], ready: true, name: 'Family Night', updatedAt: 5000 },
+    XY98ZW: { exists: false },
+  }, 6000, store);
+
+  const after = GameProfile.summary().activeRooms;
+  assert.equal(after.length, 1);
+  assert.equal(after[0].code, 'AB12CD');
+  assert.deepEqual(after[0].players, ['Zach', 'Alex']);
+  assert.equal(after[0].ready, true);
+
+  // TTL expiration when server status isn't provided
+  GameProfile.pruneActiveRooms({}, 5000 + 40 * 60 * 1000, store);
+  assert.equal(GameProfile.summary().activeRooms.length, 0);
+});
+
+test('room presets and favorite opponents persist and sort pinned friends first', () => {
+  const store = memoryStorage();
+  GameProfile.reload(store);
+
+  GameProfile.recordMatch({ game: 'chess', mode: 'online', outcome: 'win', opponents: ['Alex'], now: 1000 }, store);
+  GameProfile.recordMatch({ game: 'chess', mode: 'online', outcome: 'win', opponents: ['Alex'], now: 2000 }, store);
+  GameProfile.recordMatch({ game: 'rummikub', mode: 'online', outcome: 'loss', opponents: ['Maya'], now: 3000 }, store);
+
+  // Before starring: Alex (2 games) is first
+  assert.equal(GameProfile.summary().opponents[0].name, 'Alex');
+  assert.equal(GameProfile.summary().opponents[1].lastGame, 'rummikub');
+
+  // Star Maya -> Maya moves to the top
+  GameProfile.toggleFavoriteOpponent('Maya', store);
+  const opps = GameProfile.summary().opponents;
+  assert.equal(opps[0].name, 'Maya');
+  assert.equal(opps[0].favorite, true);
+
+  // Presets save, survive clearStats, and can be removed
+  GameProfile.savePreset({ game: 'rummikub', maxPlayers: 4, roomName: 'Family Rummikub' }, store);
+  assert.equal(GameProfile.summary().presets.length, 1);
+  const presetId = GameProfile.summary().presets[0].id;
+
+  GameProfile.clearStats(store);
+  assert.equal(GameProfile.summary().presets.length, 1);
+
+  GameProfile.removePreset(presetId, store);
+  assert.equal(GameProfile.summary().presets.length, 0);
+});

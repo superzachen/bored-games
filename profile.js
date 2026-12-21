@@ -2,6 +2,9 @@
 (() => {
   const STORAGE_KEY = 'bored-games:profile:v1';
   const HISTORY_LIMIT = 40;
+  const ACTIVE_ROOMS_LIMIT = 6;
+  const PRESETS_LIMIT = 6;
+  const ROOM_TTL_MS = 35 * 60 * 1000;
   const AVATARS = ['🎲', '♟️', '👑', '🦊', '🐱', '🐶', '🚀', '🐉', '🦄', '🤖', '🎯', '🌟'];
   const GAME_META = {
     rummikub: { name: 'Rummikub' },
@@ -32,6 +35,8 @@
       stats,
       opponents: {},
       history: [],
+      activeRooms: [],
+      presets: [],
     };
   }
 
@@ -81,6 +86,8 @@
           losses: cleanInt(entry.losses),
           draws: cleanInt(entry.draws),
           lastPlayed: cleanInt(entry.lastPlayed, 0, Number.MAX_SAFE_INTEGER),
+          lastGame: GAME_META[entry.lastGame] ? entry.lastGame : '',
+          favorite: Boolean(entry.favorite),
         };
       }
     }
@@ -98,6 +105,46 @@
           summary: cleanName(h.summary || '', 80),
           players: Array.isArray(h.players) ? h.players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, 4) : [],
           opponents: Array.isArray(h.opponents) ? h.opponents.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, 3) : [],
+        }));
+    }
+
+    if (Array.isArray(raw.activeRooms)) {
+      const seen = new Set();
+      base.activeRooms = raw.activeRooms
+        .filter((r) => r && typeof r === 'object' && typeof r.code === 'string' && /^[A-Z0-9]{6}$/.test(r.code.trim().toUpperCase()) && GAME_META[r.game])
+        .map((r) => {
+          const code = r.code.trim().toUpperCase();
+          return {
+            code,
+            token: typeof r.token === 'string' ? r.token.slice(0, 64) : '',
+            game: r.game,
+            roomName: cleanName(r.roomName || GAME_META[r.game].name, 40),
+            seat: cleanInt(r.seat || 1, 1, 4),
+            players: Array.isArray(r.players) ? r.players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, 4) : [],
+            maxPlayers: cleanInt(r.maxPlayers || 2, 2, 4),
+            ready: Boolean(r.ready),
+            updatedAt: cleanInt(r.updatedAt, 0, Number.MAX_SAFE_INTEGER),
+          };
+        })
+        .filter((r) => {
+          if (seen.has(r.code)) return false;
+          seen.add(r.code);
+          return true;
+        })
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .slice(0, ACTIVE_ROOMS_LIMIT);
+    }
+
+    if (Array.isArray(raw.presets)) {
+      base.presets = raw.presets
+        .filter((p) => p && typeof p === 'object' && GAME_META[p.game])
+        .slice(0, PRESETS_LIMIT)
+        .map((p) => ({
+          id: typeof p.id === 'string' && p.id ? p.id.slice(0, 40) : `${p.game}-${cleanInt(p.maxPlayers || 2, 2, 4)}-${cleanName(p.label || '', 24)}`,
+          label: cleanName(p.label || p.roomName || GAME_META[p.game].name, 32),
+          game: p.game,
+          maxPlayers: cleanInt(p.maxPlayers || 2, 2, 4),
+          roomName: cleanName(p.roomName || '', 40),
         }));
     }
 
@@ -191,12 +238,13 @@
     if (mode === 'online' && cleanOpponents.length) {
       for (const oppName of cleanOpponents) {
         const key = oppName.toLowerCase();
-        const rec = next.opponents[key] || { name: oppName, wins: 0, losses: 0, draws: 0, lastPlayed: 0 };
+        const rec = next.opponents[key] || { name: oppName, wins: 0, losses: 0, draws: 0, lastPlayed: 0, lastGame: '', favorite: false };
         rec.name = oppName;
         if (outcome === 'win') rec.wins += 1;
         else if (outcome === 'loss') rec.losses += 1;
         else rec.draws += 1;
         rec.lastPlayed = now;
+        rec.lastGame = game;
         next.opponents[key] = rec;
       }
     }
@@ -226,7 +274,124 @@
     next.avatar = current.avatar;
     next.favoriteToken = current.favoriteToken;
     next.preferredPlayers = current.preferredPlayers;
+    next.activeRooms = clone(current).activeRooms;
+    next.presets = clone(current).presets;
     current = next;
+    writeStorage(current, storage);
+    emit();
+    return load();
+  }
+
+  function saveActiveRoom(roomInfo = {}, storage) {
+    const code = typeof roomInfo.code === 'string' ? roomInfo.code.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9]{6}$/.test(code) || !GAME_META[roomInfo.game]) return load();
+    const next = clone(current);
+    const existing = next.activeRooms.find((r) => r.code === code);
+    const entry = {
+      code,
+      token: typeof roomInfo.token === 'string' && roomInfo.token ? roomInfo.token : (existing?.token || ''),
+      game: roomInfo.game,
+      roomName: cleanName(roomInfo.roomName || existing?.roomName || GAME_META[roomInfo.game].name, 40),
+      seat: cleanInt(roomInfo.seat || existing?.seat || 1, 1, 4),
+      players: Array.isArray(roomInfo.players) ? roomInfo.players.map((p) => cleanName(p, 24)).filter(Boolean).slice(0, 4) : (existing?.players || []),
+      maxPlayers: cleanInt(roomInfo.maxPlayers || existing?.maxPlayers || 2, 2, 4),
+      ready: Boolean(roomInfo.ready),
+      updatedAt: cleanInt(roomInfo.now || Date.now(), 0, Number.MAX_SAFE_INTEGER),
+    };
+    next.activeRooms = [entry, ...next.activeRooms.filter((r) => r.code !== code)].slice(0, ACTIVE_ROOMS_LIMIT);
+    current = sanitize(next);
+    writeStorage(current, storage);
+    emit();
+    return load();
+  }
+
+  function removeActiveRoom(code, storage) {
+    const cleanCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
+    if (!cleanCode) return load();
+    const next = clone(current);
+    const filtered = next.activeRooms.filter((r) => r.code !== cleanCode);
+    if (filtered.length === next.activeRooms.length) return load();
+    next.activeRooms = filtered;
+    current = sanitize(next);
+    writeStorage(current, storage);
+    emit();
+    return load();
+  }
+
+  function pruneActiveRooms(liveMap = {}, now = Date.now(), storage) {
+    const next = clone(current);
+    let changed = false;
+    const kept = [];
+    for (const room of next.activeRooms) {
+      const status = liveMap[room.code];
+      if (status && status.exists === false) {
+        changed = true;
+        continue;
+      }
+      if (status && status.exists) {
+        const players = Array.isArray(status.players) ? status.players : room.players;
+        const ready = Boolean(status.ready);
+        const roomName = cleanName(status.name || room.roomName, 40);
+        const updatedAt = cleanInt(status.updatedAt || room.updatedAt, 0, Number.MAX_SAFE_INTEGER);
+        if (JSON.stringify(players) !== JSON.stringify(room.players) || ready !== room.ready || roomName !== room.roomName) {
+          changed = true;
+        }
+        kept.push({ ...room, players, ready, roomName, updatedAt });
+        continue;
+      }
+      if (now - room.updatedAt > ROOM_TTL_MS) {
+        changed = true;
+        continue;
+      }
+      kept.push(room);
+    }
+    if (!changed) return load();
+    next.activeRooms = kept;
+    current = sanitize(next);
+    writeStorage(current, storage);
+    emit();
+    return load();
+  }
+
+  function getRoomToken(code) {
+    const cleanCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
+    if (!cleanCode) return '';
+    return current.activeRooms.find((r) => r.code === cleanCode)?.token || '';
+  }
+
+  function toggleFavoriteOpponent(name, storage) {
+    const key = cleanName(name, 24).toLowerCase();
+    if (!key || !current.opponents[key]) return load();
+    const next = clone(current);
+    next.opponents[key].favorite = !next.opponents[key].favorite;
+    current = sanitize(next);
+    writeStorage(current, storage);
+    emit();
+    return load();
+  }
+
+  function savePreset({ label, game, maxPlayers = 2, roomName = '' } = {}, storage) {
+    if (!GAME_META[game]) return load();
+    const next = clone(current);
+    const cleanLabel = cleanName(label || roomName || `${GAME_META[game].name} (${maxPlayers}p)`, 32);
+    const cleanRoomName = cleanName(roomName, 40);
+    const count = cleanInt(maxPlayers, 2, 4);
+    const id = `${game}-${count}-${cleanLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20)}`;
+    const entry = { id, label: cleanLabel, game, maxPlayers: count, roomName: cleanRoomName };
+    next.presets = [entry, ...next.presets.filter((p) => p.id !== id)].slice(0, PRESETS_LIMIT);
+    current = sanitize(next);
+    writeStorage(current, storage);
+    emit();
+    return load();
+  }
+
+  function removePreset(id, storage) {
+    if (typeof id !== 'string' || !id) return load();
+    const next = clone(current);
+    const filtered = next.presets.filter((p) => p.id !== id);
+    if (filtered.length === next.presets.length) return load();
+    next.presets = filtered;
+    current = sanitize(next);
     writeStorage(current, storage);
     emit();
     return load();
@@ -270,7 +435,9 @@
     }
 
     const opponents = Object.values(current.opponents)
-      .sort((a, b) => (b.wins + b.losses + b.draws) - (a.wins + a.losses + a.draws) || b.lastPlayed - a.lastPlayed);
+      .sort((a, b) => Number(b.favorite) - Number(a.favorite)
+        || (b.wins + b.losses + b.draws) - (a.wins + a.losses + a.draws)
+        || b.lastPlayed - a.lastPlayed);
 
     const winRate = played ? Math.round((wins / played) * 100) : 0;
 
@@ -286,6 +453,8 @@
       byGame,
       opponents,
       history: clone(current).history,
+      activeRooms: clone(current).activeRooms,
+      presets: clone(current).presets,
     };
   }
 
@@ -307,6 +476,13 @@
     recordMatch,
     clearStats,
     resetAll,
+    saveActiveRoom,
+    removeActiveRoom,
+    pruneActiveRooms,
+    getRoomToken,
+    toggleFavoriteOpponent,
+    savePreset,
+    removePreset,
     summary,
     subscribe,
   };
