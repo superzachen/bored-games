@@ -95,9 +95,19 @@ test('Chromium: fixed atlas, illustrated layout, local privacy, mobile taps, liv
     assert.equal(await run(`document.querySelectorAll('.trek-seat').length`), 5);
     for (const id of ['na', 'sa', 'eu', 'as', 'af']) { await select(id); await click('[data-act="route"]'); }
     assert.equal(await run(`document.querySelectorAll('[data-act="card"]').length`), 0);
-    await click('[data-act="reveal"]'); await click('[data-act="skip"]');
+    assert.match(await run(`document.querySelector('.trek-guide p[data-part="hint"]').textContent`), /Pass the screen/);
+    assert.equal(await run(`document.querySelectorAll('.trek-pip.marked').length`), 0);
+    await click('.trek-guide [data-act="reveal"]');
+    assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Fly/);
+    await click('.trek-guide [data-act="skip"]');
+    assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Move/);
+    await run(`(()=>{const c=document.querySelector('#trekking-stage canvas'), r=c.getBoundingClientRect(), n=TrekkingMap.nodes.na;
+      const {width:w,height:h}=TrekkingMap, sy=Math.min(r.width/w,r.height/h), sx=Math.min(r.width/w,sy*1.24);
+      c.dispatchEvent(new MouseEvent('click',{clientX:r.x+(r.width-w*sx)/2+n.x*sx,clientY:r.y+(r.height-h*sy)/2+n.y*sy}));})()`);
+    assert.match(await run(`document.querySelector('.trek-notice:not([hidden])')?.textContent`), /Select Trek cards/);
     assert.equal(await run(`document.querySelectorAll('.trek-itinerary .trek-face').length`), 3);
     await click('[data-act="card"]');
+    assert.match(await run(`document.querySelector('.trek-selection').textContent`), /Selected: \d+ legs? · \d+ reachable/);
     const goal = await run(`document.querySelector('#trek-stop').options[1].value`);
     await select(goal);
     assert.match(await run(`document.querySelector('.trek-mapkey').textContent`), /legs?: .* → /);
@@ -110,7 +120,13 @@ test('Chromium: fixed atlas, illustrated layout, local privacy, mobile taps, liv
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await wait(`document.querySelector('.trek-turn strong').textContent.includes('Choose an action')`);
-    await click('[data-act="blind"]'); await click('[data-act="blind"]');
+    assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Take 1 Action/);
+    assert.equal(await run(`document.querySelectorAll('.trek-itinerary [aria-pressed="true"]').length`), 0);
+    assert.match(await run(`document.querySelector('[data-part="hint"]').textContent`), /draw 2 Trek cards.*Tour.*Journey/);
+    await click('[data-act="blind"]');
+    assert.match(await run(`document.querySelector('[data-part="hint"]').textContent`), /Draw one more card/);
+    assert.ok(await run(`Array.from(document.querySelectorAll('.trek-journey button, .trek-tour button')).every(b=>b.disabled)`));
+    await click('[data-act="blind"]');
     assert.equal(await run(`document.querySelectorAll('[data-act="card"]').length`), 0);
     assert.ok(await run(`/Pass to Player 2/.test(document.querySelector('.trek-itinerary').textContent)`));
     await click('[data-act="help"]');
@@ -152,6 +168,31 @@ test('Chromium: fixed atlas, illustrated layout, local privacy, mobile taps, liv
     await guest.wait(`!!globalThis.TrekkingUI && !!document.querySelector('[data-game="6"]')`);
     await guest.click('[data-game="6"]');
     await guest.wait(`document.querySelector('.trek-turn strong')?.textContent.includes('Choose an airport')`);
+    // Deterministic payment cases without relying on the random market or hand.
+    assert.deepEqual(await run(`(()=>{
+      const root=document.createElement('div'); document.body.append(root);
+      const state=TrekkingRules.newTrekking(2,()=>.42);
+      state.phase='choose'; state.turnNumber=1; state.players[0].at='can'; state.players[1].at='as';
+      state.tourMarket=['ban','can','mac','fuj']; state.journeys=['exchange','catch'];
+      state.players[0].hand=[{id:'a',color:'y',value:1},{id:'b',color:'y',value:1}];
+      const ui=TrekkingUI.mount(root);
+      const ctx={state,notice:document.createElement('p'),seatDisplayName:i=>'Player '+i,rerender:()=>ui.update(ctx)};
+      const click=q=>root.querySelector(q).click();
+      ui.update(ctx); click('[data-act=reveal]');
+      const shortage=root.querySelector('#tour-reason-can').textContent;
+      state.players[0].hand.push({id:'c',color:'b',value:1}); state.revision++; ui.update(ctx);
+      const instruction=root.querySelector('#tour-reason-can').textContent;
+      click('[data-id=a]'); click('[data-id=b]');
+      const pairReady=!root.querySelector('[data-act=journey]').disabled;
+      click('[data-id=c]');
+      const tourReady=!root.querySelector('[data-id=can]').disabled;
+      const pairLocked=root.querySelector('[data-act=journey]').disabled;
+      click('[data-id=c]'); click('[data-id=exchange]');
+      const effect=root.querySelector('[data-part=hint]').textContent.startsWith('Effect 1 of 2');
+      const cleared=root.querySelectorAll('.trek-hand [aria-pressed=true]').length===0;
+      ui.destroy(); root.remove();
+      return {shortage,instruction,pairReady,tourReady,pairLocked,effect,cleared};
+    })()`), { shortage: 'Need 1 Water', instruction: 'Select 3 matching icons', pairReady: true, tourReady: true, pairLocked: true, effect: true, cleared: true });
   } finally {
     for (const t of tabs) t.close();
     if (chromium.exitCode === null) chromium.kill();

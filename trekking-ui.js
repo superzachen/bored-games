@@ -13,8 +13,11 @@
     y: '<circle cx="10" cy="4" r="2"/><path d="M7 8h6l1 6h-3l2 4m-4-6-2 6m0-10-3 5m12-7v12"/>',
   };
   const glyph = color => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${icons[color]}</svg>`;
-  const pip = color => `<span role="img" aria-label="${TREK[color].icon}" title="${TREK[color].icon}" class="trek-pip" style="--ink:${TREK[color].hex}">${glyph(color)}</span>`;
-  const trekFace = c => `<span class="trek-face" style="--ink:${TREK[c.color].hex}"><span class="trek-corner">${c.value}</span><span class="trek-emblem">${glyph(c.color)}</span><b>${c.value}</b><span class="trek-corner bottom">${c.value}</span></span>`;
+  const pip = (color, mark) => {
+    const title = TREK[color].icon + (mark ? ` · ${mark}` : '');
+    return `<span role="img" aria-label="${title}" title="${title}" class="trek-pip${mark ? ' marked' : ''}" style="--ink:${TREK[color].hex}">${glyph(color)}${mark ? `<i aria-hidden="true" class="${mark === 'Missing' ? 'missing' : ''}">${mark === 'Missing' ? '·' : '✓'}</i>` : ''}</span>`;
+  };
+  const trekFace = c => `<span class="trek-face" aria-hidden="true" style="--ink:${TREK[c.color].hex}"><span class="trek-corner">${c.value}</span><span class="trek-emblem">${glyph(c.color)}</span><b>${c.value}</b><span class="trek-ticket-type">${TREK[c.color].icon}</span></span>`;
   const cube = color => `<span class="trek-cube" aria-hidden="true" style="--cube:${SOUVENIRS[color].hex}"></span>`;
   const button = (label, act, { disabled = false, primary = false, data = '', aria = '', pressed } = {}) =>
     `<button type="button" class="button button-${primary ? 'primary' : 'outline'}" data-act="${act}"${data ? ' ' + data : ''}${aria ? ` aria-label="${esc(aria)}"` : ''}${pressed != null ? ` aria-pressed="${pressed}"` : ''}${disabled ? ' disabled' : ''}>${label}</button>`;
@@ -44,24 +47,33 @@
     wall: '<path fill="#597968" d="M0 97 64 40l34 24 53-43 69 78v11H0z"/><path stroke="#dab685" stroke-width="7" fill="none" d="m28 88 37-27 39 12 44-40 35 32"/><path fill="#bf9564" d="M58 52h14v15H58zm84-26h14v15h-14z"/>',
     sails: '<path fill="#697b88" d="M0 92h220v18H0z"/><path fill="#eee1d1" d="M27 89q23-35 45-31L61 89zm35 0q25-53 67-62l-27 62zm42 0q24-49 58-47l-14 47zm47 0q24-32 42-24l-8 24z"/>',
   };
+  const landmarks = {
+    ban: '<path fill="#4f6067" d="M0 89 35 51l21 19 38-50 30 24 19-8 34 43 43-21v52H0z"/><path fill="#f3e5cb" d="m70 51 24-31 30 24 19-8 24 31-24-14-15 9-32-26-15 17z"/><path fill="#408485" d="M0 89q34-10 74 0 32 8 68-1 36-10 78 0v22H0z"/><path fill="#e0ca94" d="M0 87q29-10 51-4l-27 8H0zm158-4q34-12 62-8v15z"/><path fill="#273f3a" d="m28 71-8 21h5v7h6v-7h6zm164-2-9 24h6v6h6v-6h6z"/>',
+    fuj: '<path fill="#6c668c" d="M0 96Q64 83 111 28q37 49 109 67v15H0z"/><path fill="#f9e9d5" d="M74 61q23-17 37-33 9 14 38 38l-22-8-4 9-13-15-10 8-8-5z"/><path fill="#397d75" d="M0 95q40-9 75-4t72-1 73-7v27H0z"/><path fill="none" stroke="#483938" stroke-width="3" d="M0 78Q20 62 35 32m-17 28L9 38m14 11 19-4"/><path fill="#d17679" d="M3 38q1-9 8-6 6 2 3 9zm24-8q-3-9 5-12 9-2 9 8l-6 8zm10 17q1-9 9-9 8 3 3 8l-8 5z"/>',
+    taj: '<path fill="#f4dfb6" d="M38 93V42h6v51zm143 0V42h6v51zM55 92V62h25v-5q0-12 30-32 30 20 30 32v5h25v30z"/><path fill="#8b6c61" d="M101 92V73q9-15 18 0v19zm-32-7V71h6v14zm76 0V71h6v14z"/><path fill="#59908a" d="M107 94h6l33 16H74z"/>',
+  };
   function poster(n) {
     const seed = [...n.id].reduce((a, c) => a + c.charCodeAt(0), 0);
     const sky = ['#b9cbcb', '#bacead', '#bac5d8', '#e8b481', '#d3afbf', '#95bec6'][n.region];
-    return `<svg viewBox="0 0 220 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="220" height="110" fill="${sky}"/><circle cx="${34 + seed % 150}" cy="29" r="${14 + seed % 10}" fill="#f9e3ae"/><path d="M0 76q40-24 75-11l48-13 36 19 61-19v58H0z" fill="#526b67" opacity=".36"/>${scenery[n.art]}<path d="M0 103q27-5 53 0t53-1 54 0 60-2v10H0z" fill="#253c41" opacity=".55"/></svg>`;
+    return `<svg viewBox="0 0 220 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky-${n.id}" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset="1" stop-color="#f4ce96"/></linearGradient></defs><rect width="220" height="110" fill="url(#sky-${n.id})"/><circle cx="${34 + seed % 150}" cy="29" r="${14 + seed % 10}" fill="#fff0b4"/><path d="M6 39h52m-30 4h48m99-14h51m-58 5h38" stroke="#fff5d4" opacity=".55" fill="none"/><path d="M0 76q40-24 75-11l48-13 36 19 61-19v58H0z" fill="#526b67" opacity=".45"/>${landmarks[n.id] || scenery[n.art]}<path d="M0 103q27-5 53 0t53-1 54 0 60-2v10H0z" fill="#253c41" opacity=".65"/><path d="M0 106h220M10 100h36m23 3h31m41-4h28m11 2h33" stroke="#ffe4ad" opacity=".26"/></svg>`;
   }
 
   function mount(root) {
     root.innerHTML = `<header class="trek-header">
       <div><p class="eyebrow">BORED GAMES · 2020 FIRST EDITION</p><h2>Trekking the World</h2></div>
       <div class="trek-tools"><span data-part="room"></span>${button('Rules', 'help')}${button('Sound', 'sound', { pressed: true })}${document.fullscreenEnabled ? button('⛶', 'fullscreen', { aria: 'Toggle fullscreen' }) : ''}${button('Exit', 'exit')}</div>
-    </header><div class="trek-turn"><strong data-part="turn" role="status" tabindex="-1"></strong><span data-part="activity"></span></div>
+    </header><section class="trek-guide" aria-label="What you can do">
+      <div class="trek-turn"><p class="eyebrow">WHAT YOU CAN DO</p><strong data-part="turn" role="status" tabindex="-1"></strong></div>
+      <div class="trek-guide-play"><ol class="trek-phases" data-part="phases" aria-label="Turn phases"></ol><p data-part="hint" role="status"></p></div>
+      <div class="trek-guide-links" data-part="shortcuts"></div>
+    </section>
     <p class="trek-notice" data-part="notice" role="status" hidden></p>
     <div class="trek-workspace">
       <aside class="trek-rail" aria-label="Player scorecards"><p class="eyebrow">TRAVELERS</p><div class="trek-seats" data-part="seats"></div></aside>
       <div class="trek-center">
         <section class="trek-market trek-panel" data-part="market" aria-label="Trek Card Display"></section>
         <section class="trek-atlas" aria-label="World Atlas">
-          <div class="trek-maphead"><span>WORLD ATLAS</span><span>54 stops · 6 regions</span></div>
+          <div class="trek-maphead"><span>✦ &nbsp; WORLD ATLAS</span><span data-part="activity"></span><span>54 STOPS · 6 REGIONS</span></div>
           <canvas aria-label="Fixed world map. Use the destination picker below the map to choose a stop by keyboard."></canvas>
           <div class="trek-mapkey" data-part="inspect"></div>
         </section>
@@ -104,8 +116,12 @@
     const setText = (el, str) => { if (el.textContent !== str) el.textContent = str; };
     const canSelect = () => mine() && (phase() === 'move' || phase() === 'choose' || step()?.tour);
     const canDraw = () => mine() && ['choose', 'draw'].includes(phase());
+    const guidedPhase = () => ({ fly: 1, move: 2, choose: 3, draw: 3, journey: 3 })[phase()];
     const roleOfStop = () => phase() === 'setup' ? 'Start' : phase() === 'fly' ? 'Fly' : step()?.swap ? 'Swap'
       : step()?.collect ? 'Collect' : 'Move';
+    const pairHint = () => R.journeyPayment(chosen()) ? 'Pair selected · ready to take a Journey' : !R.canJourney(hand()) ? 'No matching pair in hand' : 'Select exactly 2 cards with the same icon';
+    const matchingTour = () => ctx.state.tourMarket.includes(ctx.state.players[viewer()].at);
+    const moveLabel = () => `Selected: ${steps()} ${steps() === 1 ? 'leg' : 'legs'} · ${reachable.size} reachable ${reachable.size === 1 ? 'stop' : 'stops'}`;
 
     function reachableStops() {
       if (!mine()) return new Map();
@@ -122,7 +138,7 @@
       return routesCache;
     }
     function inspect() {
-      const s = ctx.state, site = nodes[inspectId];
+      const s = ctx.state, site = nodes[inspectId || routeValue];
       if (!site) {
         setText(parts.inspect, reachable.size ? `${reachable.size} legal ${reachable.size === 1 ? 'stop' : 'stops'} · choose a lit stop or use the picker below` : 'Numbered marker: traveler · Colored cube: souvenir · ✈: airport');
         return;
@@ -134,7 +150,7 @@
     }
     function activity() {
       const { last, finale } = ctx.state;
-      if (!last) return 'Choose different starting airports.';
+      if (!last) return ctx.state.phase === 'setup' ? 'Choose different starting airports.' : '';
       const prefix = finale ? `Final turn · ${finale.reason === 'regions' ? 'five regions stamped' : 'five Tours claimed'} · ` : '';
       if (last.region != null) return `${prefix}${name(last.player)} earned the ${regions[last.region].name} stamp.`;
       if (last.tour) return `${prefix}${name(last.player)} toured ${nodes[last.tour].name}.`;
@@ -147,8 +163,43 @@
       const s = ctx.state;
       if (!ready()) return !ctx.online.connection ? 'Waiting for travelers…' : ctx.online.connection === 'offline' ? 'Disconnected' : 'Reconnecting to the table…';
       if (s.over) return 'Expedition complete';
+      if (pending) return 'Updating the table…';
+      if (curtain()) return `Round ${s.round} · Pass to ${name(s.turn)}`;
       const titles = { setup: 'Choose an airport', fly: 'Optional flight', move: 'Plot your route', choose: 'Choose an action', draw: 'Draw one more Trek card', journey: JOURNEYS[s.journey?.id]?.name };
       return `${s.phase === 'setup' ? 'Departure' : `Round ${s.round}`} · ${name(s.turn)} · ${titles[s.phase]}`;
+    }
+    function guide() {
+      const s = ctx.state, j = step(), current = guidedPhase();
+      parts.phases.innerHTML = ['Fly <small>optional</small>', 'Move', 'Take 1 Action'].map((label, i) => `<li${current === i + 1 ? ' aria-current="step"' : ''}><b>${i + 1}</b> ${label}</li>`).join('') + '<li class="trek-no-discard" title="2020 first edition has no hand limit">No discard</li>';
+      let hint, shortcuts = '';
+      const jump = (label, target) => button(label, 'jump', { data: `data-id="${target}"` });
+      if (curtain()) {
+        hint = 'Pass the screen, then reveal your hand when you’re ready.';
+        shortcuts = button('Reveal hand', 'reveal', { primary: true });
+      } else if (s.over) {
+        hint = 'Check the final scores and stamps below the atlas.';
+        shortcuts = jump('Results ↓', 'hand');
+      } else if (!ready()) {
+        hint = s.players.some(p => !p.at) && !ctx.online.connection ? 'Share the room invite to bring in the other travelers.' : 'Play resumes when the table reconnects.';
+      } else if (pending) hint = 'Waiting for the table to confirm your play.';
+      else if (!mine()) hint = `Wait for ${name(s.turn)} to finish. Your cards are private.`;
+      else switch (phase()) {
+        case 'setup': hint = 'Choose any lit airport on the atlas, or use the list of open airports.'; shortcuts = jump('Airport list ↓', 'hand'); break;
+        case 'fly': hint = 'Fly free to another lit airport, or skip to move from here.'; shortcuts = button('Skip flight', 'skip', { primary: true }); break;
+        case 'move':
+          hint = steps() ? reachable.size ? `${moveLabel()}. Choose a glowing stop or use the list.` : `${steps()} legs has no legal stop. Change your card selection.` : 'Select Trek cards in your hand, then choose a glowing stop. Use exactly the number of legs shown.';
+          shortcuts = jump('Trek hand ↓', 'hand') + (reachable.size ? jump('Atlas ↑', 'atlas') : ''); break;
+        case 'choose':
+          hint = R.canPassAction(s) ? 'No action is available. End your turn to pass play.' : 'Choose one: draw 2 Trek cards, pay icons for a Tour at your stop, or pay a matching pair for a Journey.';
+          if (s.last?.kind !== 'move' && s.last) hint = `No legal move from here. ${hint}`;
+          shortcuts = R.canPassAction(s) ? button('End turn', 'end', { primary: true }) : jump('Draw ↑', 'market') + jump('Tour / Journey', 'tours') + jump('Hand ↓', 'hand'); break;
+        case 'draw': hint = 'Draw one more card from the display or the blind deck. This ends your turn.'; shortcuts = jump('Draw ↑', 'market'); break;
+        case 'journey':
+          hint = `Effect ${s.journey.step + 1} of ${JOURNEYS[s.journey.id].steps.length}: ${stepText(j)} ${j.tour ? matchingTour() ? 'Pay on the matching Tour card, or skip.' : 'No face-up Tour here. Skip this effect.' : (j.jump || j.walk || j.swap || j.collect) && !reachable.size ? 'No legal stops. Skip this effect.' : 'You may skip this effect.'}`;
+          shortcuts = jump(j.tour ? 'Tour cards' : 'Effect controls ↓', j.tour ? 'tours' : 'hand') + button('Skip effect', 'skip'); break;
+      }
+      setText(parts.hint, hint);
+      if (parts.shortcuts._markup !== shortcuts) { parts.shortcuts._markup = shortcuts; parts.shortcuts.innerHTML = shortcuts; }
     }
     function standings() {
       const { state: s, online } = ctx;
@@ -171,21 +222,21 @@
       const stamp = p.regions.map(r => !curtain() && s.regionTokens[r] != null ? `${regions[r].name} +${s.regionTokens[r]}` : `${regions[r].name} ◆`);
       return `<div class="trek-passport-title"><p class="eyebrow">PASSPORT / SUITCASE</p><h3>${esc(name(i))}</h3>
         <p>Fill a column with all four souvenir colors. Score the rightmost complete column.</p>
-        <div class="trek-stamps">${stamp.map(value => `<span>${value}</span>`).join('') || '<span>No regional stamps yet</span>'}</div>
+        <div class="trek-stamps">${stamp.map(value => `<span class="stamped">✦ ${value}</span>`).join('') || '<span>Awaiting first stamp</span>'}</div>
       </div><div class="trek-trays" aria-label="Souvenir rows and set points">
         ${p.suitcase.map((count, c) => `<div class="trek-tray" style="--cube:${SOUVENIRS[c].hex}"><b>${SOUVENIRS[c].name} <small>${count}</small></b>
           ${[1, 2, 3, 4].map(slot => `<span class="trek-slot" ${slot === 2 ? 'title="At least two for Most Souvenirs"' : ''}>${count >= slot ? cube(c) : slot === 2 ? '✦' : ''}</span>`).join('')}
           <span class="trek-overflow-cubes">${count > 4 ? `${cube(c)} +${count - 4}` : ''}</span>
-          <small class="trek-majority" title="Most ${SOUVENIRS[c].name}">${s.majorities[c] === i ? '✦ ' : ''}${R.majorityVP(s, c)} VP</small></div>`).join('')}
+          <small class="trek-majority" title="Most ${SOUVENIRS[c].name}: ${s.majorities[c] == null ? 'unclaimed' : esc(name(s.majorities[c]))}. ${SOUVENIRS[c].vp.join(' / ')} VP for 2 / 3–5 players.">${s.majorities[c] == null ? '–' : `♛ ${s.majorities[c] + 1} · `}${R.majorityVP(s, c)} VP</small></div>`).join('')}
         <div class="trek-tray gifts"><b>SET VP</b>${wins.slice(1).map(v => `<span>${v}</span>`).join('')}<span></span><small>Most tiles</small></div>
       </div>`;
     }
     function market() {
       const s = ctx.state, can = canDraw();
-      return `<div class="trek-shelf-title"><p class="eyebrow">DEPARTURE DESK</p><h3>Trek Card Display</h3><small>${discardCount()} discarded</small></div>
+      return `<div class="trek-shelf-title"><p class="eyebrow">DEPARTURE DESK</p><h3>Trek Card Display</h3><small>${can ? `${s.phase === 'draw' ? '1 draw left' : 'Draw 2 as your action'}` : `Draw during your action · ${discardCount()} discarded`}</small></div>
         <div class="trek-hand trek-stock">${s.market.map((c, i) => button(trekFace(c), 'draw', {
           data: `data-id="${c.id}" data-slot="${i}"`, aria: `Draw ${actionLabel(c)}`, disabled: !can,
-        })).join('')}${button(`<span class="trek-cardback">✥</span><span>Blind · ${deckCount()}</span>`, 'blind', { disabled: !can || !R.blindAvailable(s) })}</div>`;
+        })).join('')}${button(`<span class="trek-cardback" aria-hidden="true">✥</span><span>Blind · ${deckCount() || discardCount()}</span>`, 'blind', { aria: `Blind draw${!deckCount() && discardCount() ? ' from reshuffled discards' : ''}`, disabled: !can || !R.blindAvailable(s) })}</div>`;
     }
     function picker() {
       if (!reachable.size) return '';
@@ -204,9 +255,11 @@
     function journeyControls(j) {
       if (!j || !mine()) return '';
       const p = ctx.state.players[viewer()];
+      const left = deckCount() + discardCount();
       const controls = j.recolor ? `<label>From <select id="trek-from">${SOUVENIRS.map((v, i) => p.suitcase[i] ? `<option value="${i}">${v.name}</option>` : '').join('')}</select></label>
         <label>To <select id="trek-to">${SOUVENIRS.map((v, i) => `<option value="${i}">${v.name}</option>`).join('')}</select></label>${button('Change row', 'recolor', { disabled: !p.suitcase.some(Boolean) })}`
-        : j.blind || j.token ? button(j.blind ? `Draw ${j.blind} blind` : `Take ${j.token} VP`, 'effect', { primary: true, disabled: j.blind ? !R.blindAvailable(ctx.state) : !ctx.state.tokens[j.token] }) : '';
+        : j.blind ? left ? button(`Draw ${Math.min(j.blind, left)} blind`, 'effect', { primary: true }) : '<small>No blind cards left.</small>'
+          : j.token ? ctx.state.tokens[j.token] ? button(`Take ${j.token} VP`, 'effect', { primary: true }) : '<small>No matching VP tokens left.</small>' : '';
       return `<div class="trek-tools"><b>${stepText(j)}</b>${controls}${button('Skip this effect', 'skip')}</div>`;
     }
     function itinerary() {
@@ -225,35 +278,43 @@
         return `<div class="trek-panel-top"><div><p class="eyebrow">CHECK-IN</p><h3>Choose a starting airport</h3></div>${counts}</div>${first}${picker()}`;
       }
       const p = s.players[viewer()];
-      const caption = !mine() ? 'Only you can see your Trek cards.' : phase() === 'move' ? `${chosen().length ? `${steps()} legs · ${reachable.size} reachable stops` : 'Select cards to plot an exact-distance move.'}`
-        : phase() === 'choose' ? 'Draw two above, or select matching icons and choose a Tour or Journey.'
-          : phase() === 'draw' ? 'Draw the second card from the display or the deck.'
-            : phase() === 'fly' ? 'Fly to an empty airport or move from here.' : 'Resolve the Journey in order. Each effect may be skipped.';
-      const canEnd = phase() === 'choose' && mine() && !R.blindAvailable(s) && !s.market.length && !R.canJourney(p.hand) && !(s.tourMarket.includes(p.at) && R.tourPayment(p.hand, p.at));
-      return `<div class="trek-panel-top"><div><p class="eyebrow">PRIVATE HAND · ${esc(nodes[p.at].name)}</p><h3>Your Trek cards</h3></div>
-        <div class="trek-tools">${mine() && phase() === 'fly' ? button('Skip flight', 'skip') : ''}${canEnd ? button('End turn', 'end', { primary: true }) : ''}${selected.size ? button('Clear', 'clear') : ''}</div></div>
-        <p class="trek-caption" role="status">${caption}</p>${picker()}${journeyControls(j)}
-        <div class="trek-hand">${hand().map(c => button(trekFace(c), 'card', { data: `data-id="${c.id}"`, disabled: !canSelect(), pressed: selected.has(c.id), aria: actionLabel(c) })).join('') || '<small>No Trek cards in hand.</small>'}</div>`;
+      const caption = !mine() ? 'Private · only you can see these cards' : phase() === 'move' ? steps() ? moveLabel() : 'Select cards for exact legs'
+        : phase() === 'choose' || j?.tour ? `${chosen().length} selected · ${phase() === 'choose' && R.journeyPayment(chosen()) ? 'Matching pair' : 'Select icons to pay'}`
+          : phase() === 'draw' ? 'Finish drawing above' : phase() === 'fly' ? 'Fly or skip before selecting cards' : 'Resolve your Journey';
+      return `<div class="trek-panel-top"><div><p class="eyebrow">PRIVATE HAND · ${esc(nodes[p.at].name)}</p><h3>Your Trek cards <small>· ${hand().length}</small></h3></div>
+        <div class="trek-tools"><output class="trek-selection">${caption}</output>${selected.size ? button('Clear', 'clear') : ''}</div></div>
+        <div class="trek-handrow"><div class="trek-hand">${hand().map(c => button(trekFace(c), 'card', { data: `data-id="${c.id}"`, disabled: !canSelect(), pressed: selected.has(c.id), aria: actionLabel(c) })).join('') || '<small>No Trek cards in hand.</small>'}</div>${picker()}</div>${journeyControls(j)}`;
     }
     function tours() {
       const { state: s } = ctx, p = s.players[viewer()], discount = step()?.tour || 0;
-      return `<div class="trek-panel-top"><div><p class="eyebrow">TRAVEL POSTCARDS</p><h3>Tour Cards</h3></div><small>${s.tourDeckCount ?? s.tourDeck.length} in deck</small></div>
-        <div class="trek-tour-stock"><span>3 VP × ${s.tokens[3]}</span><span>5 VP × ${s.tokens[5]}</span></div>
-        <div class="trek-tours">${s.tourMarket.map((id, slot) => {
-          const t = TOURS[id], n = nodes[id], bonus = R.tourSlotBonus(s, slot);
+      const priv = !curtain() && phase() !== 'setup' && !s.over;
+      return `<div class="trek-panel-top"><div><p class="eyebrow">TRAVEL POSTCARDS</p><h3>Tour Cards</h3></div><div class="trek-tour-stock"><span>+3 × ${s.tokens[3]}</span><span>+5 × ${s.tokens[5]}</span></div></div>
+        <div class="trek-tours">${Array.from({ length: 4 - s.tourMarket.length }, () => '<div class="trek-tour-empty" aria-hidden="true">✦</div>').join('')}${s.tourMarket.map((id, index) => {
+          const t = TOURS[id], n = nodes[id], bonus = R.tourSlotBonus(s, index);
           const here = mine() && p.at === id && (phase() === 'choose' || discount > 0);
-          const affordable = here && R.tourPayment(hand(), id, discount);
-          const paid = here && R.tourPayment(chosen(), id, discount, true);
+          const cut = p.at === id ? discount : 0, cost = Math.max(0, t.cost.length - cut);
+          const affordable = here && R.tourPayment(hand(), id, cut);
+          const paid = here && R.tourPayment(chosen(), id, cut, true);
+          const bag = hand().map(c => c.color), missing = [];
+          const pips = t.cost.map(color => {
+            const i = bag.indexOf(color);
+            if (i >= 0) bag.splice(i, 1); else missing.push(color);
+            return pip(color, priv ? i >= 0 ? 'In hand' : 'Missing' : '');
+          }).join('');
+          const needs = [...new Set(missing)].map(c => `${missing.filter(k => k === c).length} ${TREK[c].icon}`).join(', ');
+          const reason = !priv ? 'Visit to take this Tour' : p.at !== id ? 'Move here to tour' : !here ? phase() === 'draw' ? 'Finish your draw action' : 'Available during a Tour action'
+            : paid ? 'Ready to tour' : !affordable ? cut ? `Need ${missing.length - cut} more matching ${missing.length - cut === 1 ? 'icon' : 'icons'}` : `Need ${needs}` : `Select ${cost} matching ${cost === 1 ? 'icon' : 'icons'}`;
           return `<article class="trek-tour${affordable ? ' affordable' : ''}" style="--stamp:${regions[n.region].land}">
             <div class="trek-poster">${poster(n)}<small>${regions[n.region].name}</small></div><div class="trek-tour-body">
-            <h4>${n.name}</h4><div class="trek-tour-cost" aria-label="Tour cost">${t.cost.map(pip).join('')}<strong title="Tour points">${t.vp}<small>VP</small></strong></div>
-            <div class="trek-panel-top"><small>${bonus ? `+${bonus} VP token` : '\u00a0'}</small>${button('Tour', 'tour', { data: `data-id="${id}"`, disabled: !paid, primary: paid, aria: `Tour ${n.name}` })}</div>
-            ${here && !paid ? `<small>${affordable ? `Select ${Math.max(0, t.cost.length - discount)} matching icons` : 'Need matching icons'}</small>` : ''}</div></article>`;
+            <h4>${n.name}</h4><div class="trek-tour-cost" aria-label="Tour cost">${pips}${cut ? `<small title="Journey discount">−${cut}</small>` : ''}<strong title="Tour points">${t.vp}<small>VP</small></strong></div>
+            <small class="trek-tour-reason" id="tour-reason-${id}">${reason}</small>
+            <div class="trek-panel-top"><small>${bonus ? `+${bonus} VP bonus` : ''}</small>${button('Tour', 'tour', { data: `data-id="${id}" aria-describedby="tour-reason-${id}"`, disabled: !paid, primary: paid, aria: `Tour ${n.name}` })}</div></div></article>`;
         }).join('')}</div>`;
     }
     function journeys() {
       const { state: s } = ctx;
-      return `<p class="eyebrow">SIDE TRIPS</p><h3>Journeys</h3><p>Pay two cards with the same icon. Both Journeys remain available all game.</p>
+      return `<div class="trek-panel-top"><div><p class="eyebrow">SIDE TRIPS</p><h3>Journeys</h3></div><small>Reusable · 2 matching icons</small></div>
+        ${mine() && phase() === 'choose' ? `<p class="trek-pair-hint">${pairHint()}</p>` : ''}
         ${s.journeys.map(id => {
           const j = JOURNEYS[id], can = mine() && phase() === 'choose' && R.journeyPayment(chosen());
           return `<article class="trek-journey${s.journey?.id === id ? ' active' : ''}" data-face="${j.face}"><b><span>${j.face}</span> ${esc(j.name)}</b>
@@ -274,7 +335,8 @@
       const restore = [parts.hand, parts.market, parts.tours, parts.journeys].some(el => el.contains(active));
       const from = root.querySelector('#trek-from')?.value, to = root.querySelector('#trek-to')?.value;
       reachable = reachableStops();
-      setText(parts.turn, status()); setText(parts.activity, activity());
+      if (routeValue && !reachable.has(routeValue)) { routeValue = ''; atlas.inspect(null); }
+      setText(parts.turn, status()); setText(parts.activity, activity()); guide();
       parts.notice.hidden = !ctx.notice.textContent; setText(parts.notice, ctx.notice.textContent);
       if (online && parts.room.dataset.code !== online.code) {
         parts.room.dataset.code = online.code;
@@ -285,7 +347,7 @@
       parts.seats.innerHTML = standings(); parts.market.innerHTML = market(); parts.passport.innerHTML = passport();
       parts.hand.innerHTML = itinerary(); parts.tours.innerHTML = tours(); parts.journeys.innerHTML = journeys();
       recolorOptions(from, to);
-      atlas.update({ state, reachable }); inspect();
+      atlas.update({ state, reachable, pulse: ['move', 'journey'].includes(phase()), origin: phase() === 'fly' ? state.players[viewer()].at : null }); inspect();
       if (focus || restore) {
         const target = focus ? root.querySelector(`[data-act="${focus}"]:not(:disabled)`) : selector && root.querySelector(selector + ':not(:disabled)');
         (target || (restore && root.querySelector('#trek-stop')) || parts.turn).focus({ preventScroll: true });
@@ -305,7 +367,16 @@
       }
     }
     function chooseStop(to) {
-      if (!mine() || !reachable.has(to)) return;
+      if (!mine()) return;
+      if (!reachable.has(to)) {
+        const s = ctx.state;
+        ctx.notice.textContent = phase() === 'move' && !steps() ? 'Select Trek cards before choosing a stop.'
+          : ['setup', 'fly'].includes(phase()) ? 'Choose a lit, unoccupied airport.'
+            : s.players.some((p, i) => i !== viewer() && p.at === to) ? `${nodes[to].name} is occupied.`
+              : phase() === 'move' ? `${nodes[to].name} isn’t reachable in exactly ${steps()} ${steps() === 1 ? 'leg' : 'legs'}.`
+                : reachable.size ? 'Choose one of the lit stops.' : 'No map move is available now. Check the turn guide.';
+        setText(parts.notice, ctx.notice.textContent); parts.notice.hidden = false; sfx('invalid'); return;
+      }
       const path = reachable.get(to);
       if (phase() === 'setup') return submit({ kind: 'start', to });
       if (phase() === 'fly') return submit({ kind: 'fly', to });
@@ -322,6 +393,13 @@
         case 'fullscreen': ctx.toggleFullscreen(); return;
         case 'sound': GameSfx.toggleMute(); b.setAttribute('aria-pressed', String(!GameSfx.isMuted())); setText(b, GameSfx.isMuted() ? 'Muted' : 'Sound'); return;
         case 'help': help.showModal(); return;
+        case 'jump': {
+          const section = id === 'atlas' ? root.querySelector('.trek-atlas') : parts[id];
+          section.scrollIntoView({ block: 'nearest' });
+          const target = section.querySelector('select, button:not(:disabled)') || section;
+          if (target === section) section.tabIndex = -1;
+          target.focus({ preventScroll: true }); return;
+        }
         case 'invite': {
           let msg = 'Invite copied.';
           const { code } = ctx.online;
@@ -332,7 +410,8 @@
         }
         case 'retry': ctx.retry(); return;
         case 'players': ctx.changePlayers(Number(id)); return;
-        case 'reveal': revealed = ctx.state.turnNumber; sfx('tileSwish'); paint({ focus: 'card' }); return;
+        case 'reveal':
+          revealed = ctx.state.turnNumber; sfx('tileSwish'); paint({ focus: canSelect() ? 'card' : 'skip' }); return;
         case 'rematch': pending = Boolean(ctx.online); ctx.restartGame(); if (pending) paint(); return;
       }
       if (!mine()) return;
@@ -371,8 +450,9 @@
           sfx(state.over ? 'win' : last.tour ? 'meldSuccess' : last.cube != null ? 'tilePlace' : effects[last.kind] || 'turnEnd');
         }
       }
-      previous = { revision: state.revision, turn: state.turnNumber };
-      paint({ focus: curtain() && before?.turn !== state.turnNumber && before ? 'reveal' : null });
+      previous = { revision: state.revision, turn: state.turnNumber, phase: state.phase };
+      const transition = before && before.phase !== state.phase;
+      paint({ focus: curtain() && before?.turn !== state.turnNumber && before ? 'reveal' : transition && mine() && phase() === 'move' ? 'card' : null });
     }
     return {
       update,

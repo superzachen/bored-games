@@ -179,9 +179,17 @@
   const journeyPayment = cards => cards.length === 2 && cards[0].color === cards[1].color;
   const canJourney = hand => hand.some((c, i) => hand.findIndex(d => d.color === c.color) !== i);
   const currentStep = s => s.journey ? JOURNEYS[s.journey.id].steps[s.journey.step] : null;
+  const canPassAction = (s, actor = s.turn) => {
+    const p = s.players[actor];
+    return s.phase === 'choose' && !blindAvailable(s) && !s.market.length && !canJourney(p.hand) &&
+      !(s.tourMarket.includes(p.at) && tourPayment(p.hand, p.at));
+  };
   const setsVP = (s, p) => SET_POINTS[s.players.length === 2 ? 0 : 1][Math.min(4, ...p.suitcase)];
   const majorityVP = (s, color) => SOUVENIRS[color].vp[s.players.length === 2 ? 0 : 1];
-  const tourSlotBonus = (s, slot) => slot === 3 ? s.tokens[5] ? 5 : s.tokens[3] ? 3 : 0 : slot === 2 && s.tokens[3] && s.tokens[5] ? 3 : 0;
+  const tourSlotBonus = (s, index) => {
+    const slot = index + 4 - s.tourMarket.length; // Remaining cards still slide towards the right edge.
+    return slot === 3 ? s.tokens[5] ? 5 : s.tokens[3] ? 3 : 0 : slot === 2 && s.tokens[3] && s.tokens[5] ? 3 : 0;
+  };
   function scoreGame(s) {
     const scores = s.players.map((p, i) => {
       const tours = sum(p.tours.map(id => TOURS[id].vp));
@@ -285,9 +293,13 @@
       if (step.tour) {
         const err = claimTour(s, p, selectedCards(p.hand, action.cards), step.tour, event, random);
         if (err) return err;
-      } else if (step.blind) takeFromDeck(s, p, random, step.blind);
-      else if (step.token) takeToken(s, p, step.token);
-      else if (step.swap) {
+      } else if (step.blind) {
+        if (!blindAvailable(s)) return 'No blind cards remain. Skip this effect.';
+        takeFromDeck(s, p, random, step.blind);
+      } else if (step.token) {
+        if (!s.tokens[step.token]) return 'No matching VP tokens remain. Skip this effect.';
+        takeToken(s, p, step.token);
+      } else if (step.swap) {
         const other = action.player;
         if (!Number.isInteger(other) || other === actor || !s.players[other]) return 'Choose another traveler to swap with.';
         [p.at, s.players[other].at] = [s.players[other].at, p.at];
@@ -382,8 +394,7 @@
           s.journey = { id: action.journey, step: 0 };
           s.phase = 'journey';
           event.journey = action.journey;
-        } else if (action.kind === 'end' && !blindAvailable(s) && s.market.length === 0 && !canJourney(p.hand) &&
-                   !(s.tourMarket.includes(p.at) && tourPayment(p.hand, p.at))) finishTurn(s);
+        } else if (action.kind === 'end' && canPassAction(s)) finishTurn(s);
         else return 'Choose Draw Two, Take a Tour or a Journey.';
         break;
       case 'journey': {
@@ -409,7 +420,7 @@
   }
   const api = { TREK, SOUVENIRS, TOURS, JOURNEYS, SET_POINTS, newTrekking, openAirports, mustMove, routesFrom,
     jumpOptions, tourPayment, journeyPayment, canJourney, currentStep, setsVP, majorityVP, tourSlotBonus,
-    blindAvailable, scoreGame, trekkingAction, sanitizeTrekkingState };
+    blindAvailable, canPassAction, scoreGame, trekkingAction, sanitizeTrekkingState };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else globalThis.TrekkingRules = api;
 })();

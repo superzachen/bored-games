@@ -207,6 +207,29 @@ test('Tours spend chosen pips, slide older cards right and take the exact slot t
   assert.equal(R.tourSlotBonus(other, 3), 3);
 });
 
+test('Tours stay in the rightmost slots when the deck runs out', () => {
+  const s = active('teo');
+  s.tourMarket = ['ban', 'can', 'teo']; s.tourDeck = [];
+  assert.deepEqual(s.tourMarket.map((_, i) => R.tourSlotBonus(s, i)), [0, 3, 5]);
+  pay(s, 'teo');
+  assert.equal(s.players[0].tokens, 5);
+  assert.deepEqual(s.tourMarket, ['ban', 'can']);
+  s.tokens[5] = 0;
+  assert.deepEqual(s.tourMarket.map((_, i) => R.tourSlotBonus(s, i)), [0, 3]);
+});
+
+test('An exhausted Journey effect must be explicitly skipped and does not advance on rejection', () => {
+  for (const [id, step, error] of [['exchange', 1, /No matching VP tokens/], ['stay', 0, /No blind cards/]]) {
+    const s = active('teo', 2, 'journey'); s.journey = { id, step };
+    s.tokens[3] = 0; s.deck = []; s.discard = [];
+    assert.match(turn(s, 'effect'), error);
+    assert.equal(s.journey.step, step);
+    assert.equal(s.revision, 0);
+    ok(s, 'skip');
+    assert.equal(s.revision, 1);
+  }
+});
+
 test('The fifth Tour and fifth emptied region end only after the triggering seat completes its turn', () => {
   const tour = active('fuj', 4);
   tour.tourMarket = ['ban', 'can', 'mac', 'fuj'];

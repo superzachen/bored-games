@@ -2,6 +2,8 @@
 // including Petra (Africa) and several Southeast Asian stops (Oceania).
 (() => {
   const width = 1440, height = 865;
+  // Engraving ink is intentionally softer than destination and movement layers.
+  const oceanNames = [['PACIFIC OCEAN', 116, 467], ['NORTH ATLANTIC', 446, 311], ['SOUTH ATLANTIC', 475, 696], ['INDIAN OCEAN', 943, 622], ['PACIFIC OCEAN', 1290, 417]];
   const regions = [
     { name: 'North America', x: 212, y: 121, land: '#dcaa83', outline: '63,156 80,121 108,119 133,96 174,87 206,73 246,81 268,63 307,76 339,61 380,86 423,81 455,106 449,146 432,157 450,171 427,189 433,208 399,229 383,249 353,267 327,315 307,329 289,359 277,380 248,376 231,355 211,370 191,362 180,335 162,322 157,299 130,282 122,250 127,230 110,219 115,196 88,182 44,175' },
     { name: 'South America', x: 335, y: 480, land: '#a7bf97', outline: '302,444 327,445 350,428 380,445 408,461 441,478 467,479 499,503 494,527 470,550 473,572 460,593 439,626 404,648 383,668 377,692 362,713 359,742 342,772 328,757 324,722 312,685 313,649 296,606 283,588 288,564 263,539 245,517 255,489 277,479' },
@@ -105,7 +107,7 @@
     return stops.slice(1).map((next, i) => [stops[i], next]);
   }), ...wraps];
   for (const [a, b] of edges) { nodes[a].neighbors.push(b); nodes[b].neighbors.push(a); }
-  const api = { width, height, regions, islands, nodes, edges, wraps };
+  const api = { width, height, regions, islands, nodes, edges, wraps, oceanNames };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else globalThis.TrekkingMap = api;
 })();
