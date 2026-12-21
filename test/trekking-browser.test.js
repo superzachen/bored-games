@@ -52,7 +52,7 @@ async function tab(debugUrl, url, errors) {
   return { run, wait, click, send, close: () => socket.close() };
 }
 
-test('Chromium: fixed atlas, illustrated layout, local privacy, mobile taps, live sync and offline play', {
+test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, live sync and offline play', {
   skip: !process.env.CHROMIUM_BIN && 'Set CHROMIUM_BIN to run the browser smoke test', timeout: 30_000,
 }, async () => {
   const app = createAppServer();
@@ -72,18 +72,52 @@ test('Chromium: fixed atlas, illustrated layout, local privacy, mobile taps, liv
     for (let i = 0; i < 2; i++) tabs.push(await tab(`http://127.0.0.1:${port}`, url, errors));
     const [host, guest] = tabs;
     const { run, wait, click, send } = host;
-    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 2, mobile: false });
+    const viewport = (width, height, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile });
+    await viewport(1440, 900);
+    // Record actual canvas lettering, not just the DOM index, on each resize.
+    await run(`(()=>{const draw=CanvasRenderingContext2D.prototype.fillText;
+      window.atlasText=new Set(); CanvasRenderingContext2D.prototype.fillText=function(t,...args){
+        if(this.canvas.closest('.trek-board')) atlasText.add(t); return draw.call(this,t,...args);
+      };})()`);
     const select = async id => run(`(()=>{const p=document.querySelector('#trek-stop');p.value=${JSON.stringify(id)};p.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await click('[data-game="6"]');
     await wait(`document.querySelector('#trekking-stage canvas')?.width === 2*document.querySelector('#trekking-stage canvas')?.clientWidth && document.querySelector('#trekking-stage canvas')?.width > 1200`);
-    const layout = await run(`(()=>{
-      const areas=['.trek-rail','.trek-market','.trek-atlas','.trek-passport','.trek-itinerary','.trek-desk','.trek-desk section+section'];
-      return areas.map(q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.x,r.y,r.right,r.bottom];});
-    })()`);
-    const [rail, market, atlas, passport, hand, desk, journey] = layout;
-    assert.ok(rail[2] < atlas[0] && desk[0] > atlas[2]);
-    assert.ok(market[3] < atlas[1] && atlas[3] < passport[1] && passport[3] < hand[1] && journey[1] > desk[1]);
-    assert.ok(await run(`document.querySelectorAll('.trek-market .trek-face').length===4 && document.querySelectorAll('.trek-tray:not(.gifts)').length===4 && document.querySelectorAll('.trek-poster svg').length===4`));
+    const rects = `()=>Object.fromEntries(['rail','market','atlas','passport','itinerary','tour-shelf','log','turn-pad','finish-pad','board canvas'].map(q=>{
+      const {x,y,right,bottom,width,height}=document.querySelector('.trek-'+q).getBoundingClientRect();
+      return [q,{x,y,right,bottom,width,height}];
+    }))`;
+    const labels = `Object.values(TrekkingMap.nodes).every(n=>atlasText.has(n.airport ? n.label.replace(' ✈','') : n.name))`;
+    const checkLayout = async (width, height, mobile = false) => {
+      const l = await run(`(${rects})()`), board = l['board canvas'];
+      assert.ok(Math.abs(board.width / board.height - 1440 / 836) < .006);
+      assert.ok(board.width > width - (mobile ? 24 : 225), `board uses the available width (${board.width}px of ${width}px)`);
+      assert.ok(l['tour-shelf'].bottom < board.y && l.atlas.bottom < l.passport.y && l.atlas.bottom < l.market.y);
+      assert.ok(Math.max(l.passport.bottom, l.market.bottom) < l.itinerary.y);
+      assert.ok(await run(`(()=>{const scroller=document.querySelector('#canvas-stage');return scroller.scrollWidth<=${width} && scroller.scrollHeight>${height};})()`));
+      if (mobile) {
+        assert.ok(l.log.y >= board.bottom && l.rail.y > l.atlas.bottom);
+        assert.ok(await run(`document.querySelector('.trek-index').textContent.includes('Sydney Opera House')`));
+      } else {
+        assert.ok(l.rail.right < board.x && l.rail.y < board.bottom);
+        assert.ok(l.log.x > board.x + board.width / 2 && l.log.bottom < board.y + board.height / 2);
+        const panels = [l.log, l['turn-pad'], l['finish-pad']];
+        assert.ok(panels.slice(1).every(p => p.y > board.y + board.height / 2 && p.bottom < board.bottom));
+        const obscured = await run(`(()=>{
+          const board=${JSON.stringify(board)}, panels=${JSON.stringify(panels)}, k=board.width/TrekkingMap.width;
+          return Object.values(TrekkingMap.nodes).filter(n=>panels.some(p=>
+            p.x<board.x+(n.x+10)*k && p.right>board.x+(n.x-10)*k && p.y<board.y+(n.y+10)*k && p.bottom>board.y+(n.y-10)*k
+          )).map(n=>n.name);
+        })()`);
+        assert.deepEqual(obscured, [], 'on-board panels do not cover stops');
+      }
+      assert.ok(await run(labels), 'all 48 destinations and 6 airport labels are drawn');
+    };
+    await checkLayout(1440, 900);
+    await run('atlasText.clear()');
+    await viewport(1280, 800);
+    await wait(labels);
+    await checkLayout(1280, 800);
+    assert.ok(await run(`document.querySelectorAll('.trek-market .trek-face').length===4 && document.querySelectorAll('.trek-tray:not(.gifts)').length===4 && document.querySelectorAll('.trek-poster svg').length===4 && document.querySelectorAll('.trek-award').length===4 && document.querySelectorAll('.trek-bonus').length===2 && document.querySelector('.trek-tour-deck').textContent.includes('44 cards')`));
     assert.equal(await run(`!!document.querySelector('#trekking-stage :is([data-act="fit"],[data-act="in"],[data-act="out"],[data-act="locate"])')`), false);
     // Wheel and synthetic drag do not affect the fixed chart's rendered pixels.
     assert.equal(await run(`(()=>{const c=document.querySelector('#trekking-stage canvas'), a=c.toDataURL();
@@ -102,8 +136,8 @@ test('Chromium: fixed atlas, illustrated layout, local privacy, mobile taps, liv
     await click('.trek-guide [data-act="skip"]');
     assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Move/);
     await run(`(()=>{const c=document.querySelector('#trekking-stage canvas'), r=c.getBoundingClientRect(), n=TrekkingMap.nodes.na;
-      const {width:w,height:h}=TrekkingMap, sy=Math.min(r.width/w,r.height/h), sx=Math.min(r.width/w,sy*1.24);
-      c.dispatchEvent(new MouseEvent('click',{clientX:r.x+(r.width-w*sx)/2+n.x*sx,clientY:r.y+(r.height-h*sy)/2+n.y*sy}));})()`);
+      const {width:w,height:h}=TrekkingMap, s=Math.min(r.width/w,r.height/h);
+      c.dispatchEvent(new MouseEvent('click',{clientX:r.x+(r.width-w*s)/2+n.x*s,clientY:r.y+(r.height-h*s)/2+n.y*s}));})()`);
     assert.match(await run(`document.querySelector('.trek-notice:not([hidden])')?.textContent`), /Select Trek cards/);
     assert.equal(await run(`document.querySelectorAll('.trek-itinerary .trek-face').length`), 3);
     await click('[data-act="card"]');
@@ -111,16 +145,19 @@ test('Chromium: fixed atlas, illustrated layout, local privacy, mobile taps, liv
     const goal = await run(`document.querySelector('#trek-stop').options[1].value`);
     await select(goal);
     assert.match(await run(`document.querySelector('.trek-mapkey').textContent`), /legs?: .* → /);
-    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await run('atlasText.clear()');
+    await viewport(390, 844, true);
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
-    await wait(`innerWidth===390 && document.querySelector('#trekking-stage canvas').clientWidth < 390`);
-    const point = await run(`(()=>{const c=document.querySelector('#trekking-stage canvas');c.scrollIntoView({block:'center'});
+    await wait(`innerWidth===390 && (${labels})`);
+    await checkLayout(390, 844, true);
+    const point = await run(`(()=>{const c=document.querySelector('#trekking-stage canvas');c.scrollIntoView({block:'center',behavior:'instant'});
       const a=TrekkingMap.nodes[${JSON.stringify(goal)}], r=c.getBoundingClientRect(), w=TrekkingMap.width, h=TrekkingMap.height, s=Math.min(r.width/w,r.height/h);
       return {x:r.x+(r.width-w*s)/2+a.x*s, y:r.y+(r.height-h*s)/2+a.y*s};})()`);
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await wait(`document.querySelector('.trek-turn strong').textContent.includes('Choose an action')`);
     assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Take 1 Action/);
+    assert.match(await run(`document.querySelector('.trek-turn-pad [aria-current]').textContent`), /Choose one/);
     assert.equal(await run(`document.querySelectorAll('.trek-itinerary [aria-pressed="true"]').length`), 0);
     assert.match(await run(`document.querySelector('[data-part="hint"]').textContent`), /draw 2 Trek cards.*Tour.*Journey/);
     await click('[data-act="blind"]');
@@ -183,7 +220,7 @@ test('Chromium: fixed atlas, illustrated layout, local privacy, mobile taps, liv
       state.players[0].hand.push({id:'c',color:'b',value:1}); state.revision++; ui.update(ctx);
       const instruction=root.querySelector('#tour-reason-can').textContent;
       click('[data-id=a]'); click('[data-id=b]');
-      const pairReady=!root.querySelector('[data-act=journey]').disabled;
+      const pairReady=!root.querySelector('.trek-log [data-act=journey]').disabled && root.querySelector('.trek-pair-hint').textContent === 'Matching pair ready';
       click('[data-id=c]');
       const tourReady=!root.querySelector('[data-id=can]').disabled;
       const pairLocked=root.querySelector('[data-act=journey]').disabled;

@@ -18,15 +18,40 @@
   const edgeKey = (a, b) => [a, b].sort().join('-');
   const wrapKeys = new Set(wraps.map(ab => edgeKey(...ab)));
   const bows = { 'moh-nia': -66, 'chr-tim': 65, 'kru-ulu': 61, 'kre-wal': 60, 'cap-mys': -44, 'hal-ree': 43, 'bor-wat': 37, 'ang-hav': -22, 'ang-gal': -26, 'fuj-ter': 29, 'mil-syd': -46, 'bor-ulu': 26, 'moh-pre': -35 };
-  const sea = new Set(['moh-nia', 'chr-tim', 'kru-ulu', 'hal-ree', 'bor-wat', 'ang-hav', 'ang-gal', 'fuj-ter', 'mil-syd', 'bor-ulu', 'moh-pre', ...wrapKeys]);
 
-  function mount(canvas, onInspect, onChoose) {
+  // Flattened poles and curved meridians echo the printed Robinson chart.
+  const oval = new Path2D('M302 7H1138C1266 7 1433 158 1433 418S1266 829 1138 829H302C174 829 7 678 7 418S174 7 302 7Z');
+  const tabs = [
+    ['can', '← Mount Fuji', 31, 317], ['sal', '← Sydney Opera House', 48, 588],
+    ['fuj', 'Grand Canyon →', 1406, 317], ['syd', 'Salar de Uyuni →', 1377, 656],
+  ];
+  const tilePositions = [[268,143],[417,574],[672,94],[650,481],[935,148],[1149,694]];
+  const regionNames = [[241,104],[392,475],[612,76],[620,448],[915,108],[1155,801]];
+  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  // Small screen-printed motifs. All are original paths, with no runtime art dependencies.
+  const motifs = {
+    whale: 'M0 21Q23 2 58 14Q68 16 79 10L90 0L91 12L106 6Q103 20 86 24Q73 43 36 41Q13 40 0 21Z M45 32L63 44L62 31Z',
+    ship: 'M0 44H85L71 57H15Z M17 40H68V33H54V25H45V33H17Z M29 28V0H33V28Z M35 3L54 19H35Z',
+    penguin: 'M12 50Q0 45 9 24Q12 21 17 18Q14 4 25 2Q37 0 39 11L50 16L40 19Q34 23 39 30Q47 48 36 52L42 57L32 57L28 53H18L17 57H7Z',
+    elk: 'M0 21Q18 13 40 21L50 6L59 8L61 18L54 24L50 20L46 40H40L41 27L21 29L14 40H9L12 28Z M51 9L44 2L45 0L53 5L57 0L60 1L56 10Z',
+    palm: 'M36 55Q40 27 34 15Q24 18 10 35Q7 18 25 12Q9 8 0 15Q9 0 27 6Q36 0 47 5Q56 7 64 19Q54 14 44 14Q55 23 55 38Q43 20 38 18Q46 29 46 55Z',
+    castle: 'M0 49V11H8V5H14V11H21V26H35V13H39L47 0L55 13H59V25H72V11H79V5H85V11H93V49H53V38Q47 31 41 38V49Z',
+    elephant: 'M0 37L4 16Q9 4 33 6Q47 4 55 14Q72 7 79 18L79 39Q83 45 90 36Q91 46 80 49Q71 50 70 39L66 29L59 32L59 51H51L48 34H25L22 50H14L14 30L8 32L4 39Z',
+    pagoda: 'M0 50H86L63 40L57 30H73L55 21L51 14H64L48 8L43 0L38 8L22 14H35L30 21L13 30H29L23 40Z',
+    roo: 'M0 38Q31 38 39 26Q37 18 46 14L57 6L57 0L62 6L66 2L66 11L76 17L71 22L60 18L54 31L64 39L61 43L49 39L43 47L55 49L55 53H30L35 42Q20 44 0 38Z',
+  };
+  const silhouette = Object.fromEntries(Object.entries(motifs).map(([key, d]) => [key, new Path2D(d)]));
+
+  function mount(canvas, insets, onInspect, onChoose) {
     const land = [...regions.map(r => [coastline(r.outline), r.land]), ...islands.map(([shape, i]) => [coastline(shape), regions[i].land])];
     const events = new AbortController();
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const paper = document.createElement('canvas');
-    let c = paper.getContext('2d');
-    let model, preview, picked, frame = 0, s = 1, sx = 1, x = 0, y = 0, layout, lastDraw = 0;
+    const atlasContext = paper.getContext('2d');
+    let c = atlasContext;
+    let model, preview, picked, frame = 0, s = 1, x = 0, y = 0, layout, lastDraw = 0;
+    const ports = tabs.map(([id, label, x, y]) => ({ id, label, x, y, w: 0 }));
+    const radius = 10;
     const on = (target, name, fn) => target.addEventListener(name, fn, { signal: events.signal });
     function request() { if (!frame) frame = requestAnimationFrame(paint); }
     function disk(x, y, r, fill, outline, w = 1) {
@@ -39,8 +64,8 @@
       c.beginPath(); c.moveTo(n.x, n.y);
       if (wrapKeys.has(key)) {
         for (const p of [n, m]) {
-          const left = p.x < W / 2, end = left ? 13 : W - 13;
-          c.moveTo(p.x, p.y); c.quadraticCurveTo((p.x + end) / 2, p.y + (left ? 40 : -42), end, p.y + (left ? 18 : -18));
+          const port = ports.find(t => t.id === p.id), exit = port.x < W / 2 ? port.x + port.w : port.x - port.w;
+          c.moveTo(p.x, p.y); c.quadraticCurveTo((p.x + exit) / 2, p.y, exit, port.y);
         }
       } else if (bows[key]) c.quadraticCurveTo((n.x + m.x) / 2, (n.y + m.y) / 2 + bows[key], m.x, m.y);
       else c.lineTo(m.x, m.y);
@@ -70,19 +95,19 @@
       for (const [letter, dx, dy] of [['N',0,-75], ['E',75,0], ['S',0,75], ['W',-75,0]]) text(letter, cx + dx, cy + dy, 'bold 16px Georgia', '#274b57');
     }
     function paintAtlas() {
-      const water = c.createRadialGradient(W * .48, 0, 140, W * .49, H * .25, W * .79);
-      water.addColorStop(0, '#cfdbbe'); water.addColorStop(.6, '#9abbb0'); water.addColorStop(1, '#669090');
+      c.save(); c.clip(oval);
+      const water = c.createRadialGradient(W * .48, H * .38, 125, W * .49, H * .42, W * .61);
+      water.addColorStop(0, '#64b7cc'); water.addColorStop(.54, '#4aa3be'); water.addColorStop(1, '#2d7d99');
       c.fillStyle = water; c.fillRect(0, 0, W, H);
       // Graticule and fine offset shoreline strokes add depth without obscuring routes.
       for (let i = 32; i < W; i += 64) {
         c.beginPath(); c.moveTo(W / 2 + (i - W / 2) * .82, 12); c.quadraticCurveTo(i, H / 2, W / 2 + (i - W / 2) * .91, H - 12);
-        ink('#305f682e', 1);
+        ink('#194a712d', 1);
       }
       for (let i = 38; i < H; i += 60) {
         c.beginPath(); c.moveTo(12, i); c.quadraticCurveTo(W / 2, i + (i - H / 2) * .09, W - 12, i); ink('#305f682e', 1);
       }
-      c.save(); c.beginPath(); c.roundRect(10, 10, W - 20, H - 20, 16); c.clip();
-      for (const [width, color] of [[33,'#5d897c36'], [23,'#deebc345'], [13,'#e2e6b073'], [5,'#f4e5b9b0']]) {
+      for (const [width, color] of [[40,'#a0dfd728'], [25,'#a0dfd733'], [13,'#aadfd74d'], [4,'#ffeab18a']]) {
         c.lineWidth = width; c.strokeStyle = color;
         for (const [shape] of land) c.stroke(shape);
       }
@@ -90,7 +115,7 @@
         c.fillStyle = fill; c.fill(shape);
         c.save(); c.clip(shape);
         const wash = c.createLinearGradient(0, 22, W * .22, H * .62);
-        wash.addColorStop(0, '#fff5c881'); wash.addColorStop(.65, '#fbebc024'); wash.addColorStop(1, '#85613430');
+        wash.addColorStop(0, '#fff5c841'); wash.addColorStop(.65, '#fbebc010'); wash.addColorStop(1, '#461f481d');
         c.fillStyle = wash; c.fillRect(0, 0, W, H);
         c.lineWidth = 7; c.strokeStyle = '#faf0cb7c'; c.stroke(shape); c.restore();
         c.lineWidth = 1.45; c.strokeStyle = '#685e42bd'; c.stroke(shape);
@@ -106,65 +131,98 @@
         c.beginPath(); c.moveTo(wx - 9, wy); c.quadraticCurveTo(wx - 4, wy - 4, wx, wy);
         c.quadraticCurveTo(wx + 4, wy + 4, wx + 9, wy); ink('#38656050', 1.2);
       }
-      compass(109, 682);
-      for (const [title, lx, ly] of M.oceanNames) text([...title].join(' '), lx, ly, 'italic 16px Georgia', '#2d575d');
-      for (const r of regions) text([...r.name.toUpperCase()].join(' '), r.x, r.y, 'bold 19px Georgia', '#504832a8');
-      text('✦   T H E   W O R L D   ✦', 700, 810, 'bold 30px Georgia', '#214943');
-      text('EXPEDITION CHART   /   FIRST EDITION', 700, 840, 'bold 12px system-ui', '#315462');
+      for (const [key, x, y, k] of [['elk',121,148,1.2], ['palm',387,521,.8], ['castle',661,155,.68], ['elephant',608,545,1], ['pagoda',875,226,1], ['roo',1212,647,.92], ['ship',454,353,.66], ['ship',1280,443,.9], ['whale',83,522,1.05], ['whale',871,638,.8], ['penguin',776,767,.72], ['penguin',813,779,.48]]) {
+        c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = '#133e5747'; c.fill(silhouette[key]); c.restore();
+      }
+      compass(199, 655);
+      for (const [title, lx, ly] of M.oceanNames) text([...title].join(' '), lx, ly, 'italic 16px Georgia', '#143c53');
+      for (const [i, r] of regions.entries()) {
+        const [x, y] = regionNames[i];
+        text(r.name.toUpperCase(), x, y, 'bold 23px Georgia', i === 4 ? '#5c4314' : '#fff2cb');
+      }
+      text('✦  T H E   W O R L D  ✦', 719, 813, 'bold 20px Georgia', '#edf5da');
+      c.lineWidth = 8; c.strokeStyle = '#ecda9bd9'; c.stroke(oval);
       c.restore();
-      c.beginPath(); c.roundRect(10, 10, W - 20, H - 20, 16); ink('#244b5780', 1.6);
-      c.beginPath(); c.roundRect(15, 15, W - 30, H - 30, 13); ink('#e7e9d4a6', 1.1);
+      c.lineWidth = 2; c.strokeStyle = '#173c48'; c.stroke(oval);
+      c.font = 'bold 14px system-ui';
+      for (const port of ports) port.w = Math.ceil(c.measureText(port.label).width) + 16;
     }
     paper.width = W; paper.height = H; paintAtlas();
     c = canvas.getContext('2d');
-    function labels(state, reachable, radius, active, path) {
-      // Work in atlas units, but impose a CSS-pixel readability floor. At narrow widths
-      // chart labels yield to the reachable stops and the inspector's full names.
-      const font = Math.max(14, 10 / s), pad = Math.max(4, 2 / s);
-      const type = `650 ${font}px system-ui`;
-      c.font = type;
-      const blocked = Object.values(nodes).map(n => ({ x: n.x - radius - 2, y: n.y - radius - 2, w: (radius + 2) * 2, h: (radius + 2) * 2 }));
-      for (const p of state.players) if (p.at) {
-        const n = nodes[p.at]; blocked.push({ x: n.x + radius * .35, y: n.y - radius * 2.8, w: radius * 2.5, h: radius * 2.8 });
+    function innerBoard({ x, y, w, h }) {
+      return [[x - 4, y - 4], [x + w + 4, y - 4], [x - 4, y + h + 4], [x + w + 4, y + h + 4]]
+        .every(([px, py]) => atlasContext.isPointInPath(oval, px, py));
+    }
+    function banner(str, x, y, w, h, fill) {
+      c.fillStyle = '#15364070'; c.beginPath(); c.roundRect(x, y + 2, w, h, 3); c.fill();
+      c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, 3); c.fill();
+      text(str, x + w / 2, y + h / 2, '650 15px system-ui', '#1d3039');
+    }
+    function portBox(port) {
+      return { x: port.x - (port.x > W / 2 ? port.w : 0), y: port.y - 11, w: port.w, h: 22 };
+    }
+    function labelLayout() {
+      // Keep space for pawns, setup badges, step numbers, tabs and live HTML overprints.
+      const blocked = Object.values(nodes).flatMap(n => [
+        {x:n.x - 13, y:n.y - 13, w:26, h:26},
+        {x:n.x + 4, y:n.y - 27, w:23, h:29},
+        {x:n.x - 24, y:n.y - 22, w:18, h:18},
+        ...(n.cubesAt > 2 ? [{x:n.x + 4, y:n.y + 8, w:22, h:16}] : []),
+      ]);
+      blocked.push(...ports.map(portBox), ...tilePositions.map(([x, y]) => ({ x: x - 44, y: y - 12, w: 88, h: 49 })));
+      c.font = 'bold 23px Georgia';
+      for (const [i, [x, y]] of regionNames.entries()) {
+        const w = c.measureText(regions[i].name.toUpperCase()).width;
+        blocked.push({ x: x - w / 2, y: y - 11, w, h: 22 });
       }
-      if (path) for (const id of path.slice(1)) {
-        const n = nodes[id]; blocked.push({ x: n.x + radius * .3, y: n.y - radius * 2.25, w: radius * 2, h: radius * 2.1 });
+      const rect = canvas.getBoundingClientRect();
+      for (const el of insets) {
+        const r = el.getBoundingClientRect();
+        if (r.top < rect.bottom) blocked.push({ x: (r.left - rect.left - x) / s - 5, y: (r.top - rect.top - y) / s - 5, w: r.width / s + 10, h: r.height / s + 10 });
       }
-      const rank = n => n.id === preview ? 6 : n.id === active ? 5 : reachable.has(n.id) ? 4 : n.airport ? 3 : 1;
-      const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-      if (!layout) {
-        layout = [];
-        for (const n of Object.values(nodes).sort((a, b) => rank(b) - rank(a))) {
-          if (s < .32 && rank(n) === 1) continue; // Full names remain available in the inspector and legal-stop picker.
-          const str = n.label, w = (c.measureText(str).width + pad * 2) * s / sx, h = font + pad;
-          const candidates = [];
-          for (const extra of [0, 9, 20, 35, 53, 75, 100]) {
-            const g = radius + pad * 1.5 + extra;
-            candidates.push([-w / 2, g], [-w / 2, -g - h], [g, -h / 2], [-w - g, -h / 2]);
-            for (const dx of [pad, -w - pad, -w * .25, -w * .75, g / 2, -w - g / 2]) candidates.push([dx, g], [dx, -g - h]);
-            if (s < .32 && extra >= 20 && rank(n) <= 4) break;
-          }
-          const box = candidates.map(([dx, dy]) => ({ x: n.x + dx, y: n.y + dy, w, h }))
-            .find(r => r.x > 16 && r.x + r.w < W - 16 && r.y > 16 && r.y + r.h < H - 16 && !blocked.some(b => overlap(b, r)));
-          if (!box) continue;
-          blocked.push({ x: box.x - 2, y: box.y - 2, w: box.w + 4, h: box.h + 4 });
-          layout.push({ n, box, str });
+      const result = [];
+      c.font = '650 15px system-ui';
+      // Place the longest names first; near a hub, leader lines can carry the banner further out.
+      const order = n => n.id === 'mil' ? 100 : n.name.length;
+      for (const n of Object.values(nodes).sort((a, b) => order(b) - order(a))) {
+        const str = n.airport ? n.label.replace(' ✈', '') : n.name;
+        const w = Math.ceil(c.measureText(str).width) + 12, h = 21;
+        const candidates = n.id === 'mil' ? [[-w - 27, -h / 2]] : [];
+        for (const extra of [0, 10, 22, 39, 59, 88, 123, 155]) {
+          const g = radius + 6 + extra;
+          candidates.push([-w / 2, g], [-w / 2, -g - h], [g, -h / 2], [-w - g, -h / 2]);
+          for (const dx of [10, -w - 10, -w * .25, -w * .75, g / 2, -w - g / 2]) candidates.push([dx, g], [dx, -g - h]);
         }
+        const box = candidates.map(([dx, dy]) => ({ x: n.x + dx, y: n.y + dy, w, h }))
+          .find(r => innerBoard(r) && !blocked.some(b => overlap(b, r)));
+        if (!box) continue;
+        blocked.push({ x: box.x - 3, y: box.y - 3, w: box.w + 6, h: box.h + 6 });
+        result.push({ n, box, str });
       }
+      return result;
+    }
+    function labels(reachable) {
+      layout ??= labelLayout();
       for (const { n, box: {x, y, w, h} } of layout) {
         const bx = Math.max(x, Math.min(n.x, x + w)), by = Math.max(y, Math.min(n.y, y + h));
-        if (Math.hypot(bx - n.x, by - n.y) > radius + 6) {
-          c.beginPath(); c.moveTo(n.x, n.y); c.lineTo(bx, by); ink('#fff0d389', 3); ink('#444a3cb0', 1.35);
-        }
+        const d = Math.hypot(bx - n.x, by - n.y);
+        c.beginPath(); c.moveTo(n.x + (bx - n.x) * 11 / d, n.y + (by - n.y) * 11 / d);
+        c.lineTo(bx, by); ink('#163748a0', 2.5); ink('#eff7e8c9', 1);
       }
       for (const { n, box: {x, y, w, h}, str } of layout) {
-        const legal = reachable.has(n.id), focused = n.id === preview;
-        c.globalAlpha = reachable.size && rank(n) <= 3 ? .68 : 1;
-        c.fillStyle = focused ? '#fff4bd' : legal ? '#e8f6ca' : '#fcf0d7ec';
-        c.beginPath(); c.roundRect(x, y, w, h, Math.min(4, pad)); c.fill();
-        c.save(); c.translate(x + w / 2, y + h / 2); c.scale(s / sx, 1);
-        text(str, 0, 0, type, '#233b34'); c.restore();
-        c.globalAlpha = 1;
+        banner(str, x, y, w, h, preview === n.id ? '#fff3a6' : reachable.has(n.id) ? '#efffb8' : '#fffefa');
+      }
+    }
+    function regionTiles(state) {
+      for (const [i, [tx, ty]] of tilePositions.entries()) {
+        const owner = state.regionOwners[i], fill = owner == null ? '#f5dd9b' : '#a7cb9c';
+        c.save(); c.translate(tx, ty); c.rotate(i % 2 ? .1 : -.1);
+        c.beginPath(); c.moveTo(-26, 1); c.lineTo(-10, -4); c.lineTo(8, 1); c.lineTo(25, -4); c.lineTo(25, 19); c.lineTo(8, 24); c.lineTo(-10, 19); c.lineTo(-26, 24); c.closePath();
+        c.fillStyle = fill; c.fill(); ink('#775435', 1.5);
+        c.beginPath(); c.moveTo(-10, -4); c.lineTo(-10, 19); c.moveTo(8, 1); c.lineTo(8, 24); ink('#8c6949', 1.1);
+        text('✦', 0, 10, 'bold 15px Georgia', '#825026');
+        c.restore();
+        text(owner == null ? 'REGION BONUS' : `PLAYER ${owner + 1} ✓`, tx, ty + 30, '800 10px system-ui', '#fff8dd');
       }
     }
     function paint(time) {
@@ -174,45 +232,24 @@
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
       if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+      // Uniform scale in atlas units. The backing-store rounding is device-pixel only.
       const scale = Math.min(w / W, h / H);
-      // Wider displays use a slightly broader atlas projection, never a zoom or pan.
-      const across = Math.min(w / W, scale * 1.24);
-      if (scale !== s || across !== sx) layout = null;
-      s = scale; sx = across; x = (w - W * sx) / 2; y = (h - H * s) / 2;
+      if (scale !== s) layout = null;
+      s = scale; x = (w - W * s) / 2; y = (h - H * s) / 2;
       const { state, reachable, pulse, origin } = model;
       const animate = pulse && reachable.size && !motion.matches;
       if (animate && layout && time - lastDraw < 32) { request(); return; }
       lastDraw = time;
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const mat = c.createLinearGradient(0, 0, w, h);
-      mat.addColorStop(0, '#294b43'); mat.addColorStop(1, '#173632');
-      c.fillStyle = mat; c.fillRect(0, 0, w, h);
-      if (x > 38) {
-        // Bind the inset chart with a quiet engraved folio pattern instead of empty sidebars.
-        c.save(); c.strokeStyle = '#a9b28c35'; c.lineWidth = 1;
-        for (const cx of [x / 2, w - x / 2]) {
-          for (let iy = 15; iy < h; iy += 28) {
-            c.beginPath(); c.moveTo(cx - 17, iy); c.quadraticCurveTo(cx - 8, iy - 7, cx, iy);
-            c.quadraticCurveTo(cx + 8, iy + 7, cx + 17, iy); c.stroke();
-          }
-          c.strokeRect(cx - x * .34, 7, x * .68, h - 14);
-        }
-        c.restore();
-      }
-      c.translate(x, y); c.scale(sx, s);
+      c.clearRect(0, 0, w, h);
+      c.translate(x, y); c.scale(s, s);
       c.lineJoin = c.lineCap = 'round';
       c.drawImage(paper, 0, 0);
-      for (const [i, r] of regions.entries()) {
-        if (state.regionOwners[i] !== null) text('✦ STAMP CLAIMED', r.x, r.y + 21, 'bold 11px system-ui', '#66513d');
-      }
+      c.save(); c.clip(oval);
+      regionTiles(state);
       for (const [a, b] of edges) {
-        const crossing = sea.has(edgeKey(a, b));
-        edge(a, b, '#fff0c8ad', crossing ? 5 : 4.5);
-        edge(a, b, crossing ? '#2e6265' : '#6e6450', crossing ? 2.2 : 2, crossing ? [7, 6] : []);
-      }
-      for (const [a, b] of wraps) {
-        text(`↤ ${nodes[b].label}`, 25, nodes[a].y - 14, 'bold 13px Georgia', '#254a57', 'left');
-        text(`${nodes[a].label} ↦`, W - 23, nodes[b].y - 22, 'bold 13px Georgia', '#254a57', 'right');
+        edge(a, b, '#163c50', 6);
+        edge(a, b, '#fff9e9', 3.2);
       }
       const trails = new Set();
       for (const path of reachable.values()) {
@@ -235,10 +272,13 @@
         edge(path[i - 1], path[i], '#174a51', 10);
         edge(path[i - 1], path[i], chosen ? '#fff6a4' : '#b9e0da', 5);
       }
-      const radius = Math.max(9, 4 / s), active = state.players[state.turn]?.at;
+      for (const port of ports) {
+        const b = portBox(port);
+        banner(port.label, b.x, b.y, b.w, b.h, '#fffefa');
+      }
+      labels(reachable);
       for (const n of Object.values(nodes)) {
         const legal = reachable.has(n.id), focus = preview === n.id;
-        c.globalAlpha = reachable.size && !legal && n.id !== active && !focus ? .5 : 1;
         if (legal) {
           const wave = animate ? (Math.sin(time / 245) + 1) / 2 : .45;
           const glow = c.createRadialGradient(n.x, n.y, radius, n.x, n.y, radius + 13 + wave * 6);
@@ -248,9 +288,19 @@
         }
         if (focus) disk(n.x, n.y, radius + 7, '#fff7bd', '#29454e', 2);
         disk(n.x + 1, n.y + 3, radius + 1, '#20373154');
-        disk(n.x, n.y, radius, n.airport ? '#244f60' : '#ffefc8', n.airport ? '#fff2cd' : '#574f3e', 2);
-        if (n.airport) text('✈', n.x, n.y + .5, `bold ${radius * 1.45}px system-ui`, '#fff9e3');
-        else if (Object.hasOwn(state.souvenirs, n.id)) {
+        if (n.airport) {
+          c.beginPath(); c.roundRect(n.x - 10, n.y - 10, 20, 20, 3);
+          c.fillStyle = '#087ab7'; c.fill(); ink('#fffef0', 2);
+          text('✈', n.x, n.y + .5, 'bold 16px system-ui', '#fffef0');
+          continue;
+        }
+        disk(n.x, n.y, radius, '#fff5d7', '#253846', 2);
+        if (n.cubesAt > 2) {
+          c.beginPath(); c.roundRect(n.x + 5, n.y + 9, 20, 13, 4);
+          c.fillStyle = '#294458'; c.fill(); ink('#fff0ca', 1);
+          text(n.cubesAt + '+', n.x + 15, n.y + 15.5, '800 10px system-ui', '#fff8e1');
+        }
+        if (Object.hasOwn(state.souvenirs, n.id)) {
           const {hex} = SOUVENIRS[state.souvenirs[n.id]], r = radius * .64;
           c.save(); c.translate(n.x, n.y + 1);
           c.fillStyle = '#34291758'; c.fillRect(-r + 2, -r + 3, r * 2, r * 2);
@@ -259,15 +309,13 @@
           c.fillStyle = '#fff3bc9c'; c.fillRect(-r, -r, r * 2, r * .54);
           c.strokeStyle = '#503e2e87'; c.lineWidth = 1; c.strokeRect(-r, -r, r * 2, r * 2); c.restore();
         } else disk(n.x, n.y, radius * .24, '#856c53');
-        c.globalAlpha = 1;
       }
-      labels(state, reachable, radius, active, chosen);
       if (chosen) chosen.slice(1).forEach((id, index) => {
         const n = nodes[id], r = radius * .82;
         // If a trail revisits a stop, show the final visit's step number there.
         if (chosen.lastIndexOf(id) !== index + 1) return;
-        disk(n.x + r * 1.6, n.y - r * 1.6, r, '#215346', '#fff6ba', 2);
-        text(index + 1, n.x + r * 1.6, n.y - r * 1.6, `bold ${r * 1.2}px system-ui`, '#fffada');
+        disk(n.x - r * 1.8, n.y - r * 1.7, r, '#215346', '#fff6ba', 2);
+        text(index + 1, n.x - r * 1.8, n.y - r * 1.7, `bold ${r * 1.2}px system-ui`, '#fffada');
       });
       state.players.forEach((p, i) => {
         if (!p.at) return;
@@ -283,18 +331,20 @@
         disk(0, -r * 1.55, r * .63, lacquer, trim, 1.5);
         text(i + 1, 0, -r * .54, `bold ${r * 1.04}px system-ui`, '#fff'); c.restore();
       });
+      c.restore();
       if (animate) request();
     }
-    function inspect(id) { preview = id; layout = null; onInspect(id); request(); }
+    function inspect(id) { preview = id; onInspect(id); request(); }
     function hit(e) {
       const r = canvas.getBoundingClientRect(), localX = e.clientX - r.left, localY = e.clientY - r.top;
-      const px = (localX - x) / sx, py = (localY - y) / s;
+      const px = (localX - x) / s, py = (localY - y) / s;
+      if (!atlasContext.isPointInPath(oval, px, py)) return null;
       const label = layout?.find(({ box: b }) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
       if (label) return label.n.id;
-      const max = e.pointerType === 'touch' ? 23 : 17;
+      const max = Math.min(e.pointerType === 'touch' ? 23 : 17, Math.max(9, s * 24));
       let best = max, id = null;
       for (const n of Object.values(nodes)) {
-        const d = Math.hypot(x + n.x * sx - localX, y + n.y * s - localY);
+        const d = Math.hypot(x + n.x * s - localX, y + n.y * s - localY);
         if (d < best) { best = d; id = n.id; }
       }
       return id;
@@ -310,12 +360,12 @@
       const id = hit(e);
       if (id) { inspect(id); if (model) onChoose(id); }
     });
-    const observer = new ResizeObserver(request);
-    observer.observe(canvas);
+    const observer = new ResizeObserver(() => { layout = null; request(); });
+    for (const el of [canvas, ...insets]) observer.observe(el);
     on(window, 'resize', request);
     on(motion, 'change', request);
     return {
-      update(next) { model = next; layout = null; request(); },
+      update(next) { model = next; request(); },
       inspect(id) { picked = id; inspect(id); },
       destroy() { events.abort(); observer.disconnect(); cancelAnimationFrame(frame); },
     };

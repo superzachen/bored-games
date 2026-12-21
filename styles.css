@@ -130,8 +130,10 @@ dialog::backdrop{background:#05070bcc;backdrop-filter:blur(6px)}
 }
 html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;height:100%}
 
-/* Trekking: a fixed chart, leather folio and illustrated card stock. */
-#trekking-stage{height:100%;display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));color:#f5e8cf;--trek-gold:#edc995;--trek-muted:#d9c5a8;--trek-serif:Georgia,'Times New Roman',serif;background:radial-gradient(ellipse at 48% -35%,#6a4b33,transparent 69%),repeating-linear-gradient(4deg,#ce8a5110 0 1px,transparent 1px 5px),linear-gradient(150deg,#2c211b,#171713 78%)}
+/* Trekking: the dialog scrolls as one table, never as a viewport-sized board. */
+.canvas-stage:has(#trekking-stage:not([hidden])){overflow:auto;overscroll-behavior:contain;scrollbar-color:#9a734d #2e1e19}
+#trekking-stage{min-height:100%;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));color:#f5e8cf;--trek-gold:#edc995;--trek-muted:#d9c5a8;--trek-serif:Georgia,'Times New Roman',serif;background:radial-gradient(ellipse at 46% 8%,#b16d3a30,transparent 66%),repeating-linear-gradient(1deg,#d7804212 0 1px,transparent 1px 6px),repeating-linear-gradient(0deg,#3b281f 0 120px,#211611 122px,#4e3224 124px,#422a20 245px)}
+#trekking-stage> :not(dialog){width:100%;max-width:1680px;margin-inline:auto}
 .trek-header,.trek-panel-top,.trek-maphead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .trek-header h2,.trek-panel h3,.trek-passport h3{font:700 19px/1.05 var(--trek-serif);margin:0}.trek-header h2{font-size:29px;letter-spacing:-.025em}
 #trekking-stage .eyebrow{color:var(--trek-gold);margin:0 0 3px;font-size:9px;letter-spacing:.16em;line-height:1.15}
@@ -154,9 +156,17 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-guide-links{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 .trek-seat small,.trek-panel small{color:var(--trek-muted);font-size:10px}
 .trek-notice{margin:0;border:1px solid #806445;border-radius:8px;background:#302516;color:#ffe5b1;padding:4px 10px}
-.trek-workspace{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:clamp(122px,10.6%,161px) minmax(0,1fr) clamp(250px,24%,350px);gap:9px;align-items:start;padding:1px 2px 9px;scrollbar-width:thin;scrollbar-color:#896749 transparent}
-.trek-center,.trek-desk,.trek-seats{display:grid;gap:7px;min-width:0}
-.trek-rail{position:sticky;top:2px}
+.trek-workspace{display:grid;grid-template-columns:148px minmax(0,1fr);grid-template-areas:"tours tours" "rail board" ". bottom";gap:14px;align-items:start}
+.trek-rail{grid-area:rail;min-width:0}
+.trek-seats,.trek-awards{display:grid;gap:7px}
+.trek-awards{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:15px}
+.trek-award{overflow:hidden;text-align:center;border-radius:6px;background:#f6e4bd;color:#402b22;box-shadow:0 3px 4px #1a100d;border:1px solid #d6a971}
+.trek-award-art{background:radial-gradient(ellipse,#fff0bf77,transparent 72%),color-mix(in srgb,var(--award) 72%,#281c21);height:49px}
+.trek-award-art svg{width:100%;height:100%}
+.trek-award>div+div{padding:3px 2px 4px}
+.trek-award h3{margin:0;font:700 11px/1.05 var(--trek-serif)}
+.trek-award b{font-size:9px;border-radius:20px;background:#dbb366;padding:1px 3px}
+.trek-award small{display:block;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trek-seat{min-width:0;padding:7px;background:linear-gradient(135deg,#3e3128,#262019);border:1px solid #806047;border-left:3px solid var(--pawn);border-radius:8px;box-shadow:0 2px 4px #110e0b66;line-height:1.29;font-size:12px}
 #trekking-stage .trek-rail .eyebrow{margin:4px 0 8px 3px}.trek-seat b{color:#ffdc9d}
 .trek-seat.active{border-color:#c19964;border-left-color:var(--pawn);background:linear-gradient(130deg,#624832,#35291e);box-shadow:inset 0 0 0 1px #dbb47b36}
@@ -167,43 +177,57 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-cube{display:inline-block;width:11px;height:11px;flex:none;border-radius:2px;background:linear-gradient(#fff5c78c 0 20%,transparent 24%),linear-gradient(to left,#38211673 0 21%,transparent 25%),var(--cube);border:1px solid #51362399;box-shadow:inset 1px 0 #fff5d570,1px 2px 2px #31281f9c;vertical-align:middle}
 .trek-panel{min-width:0;padding:7px 9px;border:1px solid #775940;border-radius:9px;background:linear-gradient(150deg,#3c3025,#26231c);box-shadow:0 2px 5px #120e0a80,inset 0 1px #ffe3ad13}
 .trek-panel p:not(.eyebrow){margin:4px 0;color:#ead9be;font-size:12px}
-.trek-market{display:flex;align-items:center;gap:5px 12px;justify-content:space-between;background:linear-gradient(105deg,#503a29,#352e23 63%,#29332b)}
-.trek-shelf-title{min-width:98px}
-.trek-market .trek-stock{flex-wrap:nowrap}
+.trek-bottom{grid-area:bottom;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;min-width:0}
+.trek-itinerary{grid-column:1/-1}
+.trek-market{display:grid;gap:12px;justify-items:center;text-align:center;padding-block:12px;background:linear-gradient(105deg,#503a29,#352e23 63%,#29332b)}
+.trek-stock{justify-content:center}
 #trekking-stage .trek-hand :is([data-act="card"],[data-act="draw"]){padding:0;border:0;background:none;border-radius:6px;min-height:0;transition:transform .14s;flex:none}
 #trekking-stage .trek-hand :is([data-act="card"],[data-act="draw"]):not(:disabled):hover{transform:translateY(-2px)}
 #trekking-stage .trek-hand .button:disabled{opacity:.84}
 #trekking-stage .trek-hand .button[aria-pressed="true"]{outline:2px solid #f5d17e;outline-offset:2px;transform:translateY(-3px)}
-.trek-face{position:relative;isolation:isolate;display:grid;grid-template-columns:1fr auto;align-content:center;align-items:center;justify-items:center;gap:0 2px;width:53px;height:57px;padding:7px 4px 3px;color:#24312a;border:1px solid #f7d89b;border-radius:6px;background:repeating-linear-gradient(-24deg,#f8efe823 0 1px,transparent 1px 4px),linear-gradient(151deg,#fff2b980,transparent 50%,#18251c3c),var(--ink);box-shadow:inset 0 0 0 2px #fff0c360,0 3px #181512,0 4px 4px #18151299}
-.trek-face::before{content:"";position:absolute;inset:3px;border:1px solid #4339288c;border-radius:4px;z-index:-1}.trek-face::after{content:"";position:absolute;inset:auto 7px 14px;border-bottom:1px dashed #47361e72}
-.trek-corner{position:absolute;top:3px;left:6px;font:800 8px system-ui}
-.trek-ticket-type{grid-column:1/-1;margin-top:7px;text-transform:uppercase;letter-spacing:.035em;font:800 6.5px/1 system-ui}
-.trek-face b{font:900 23px/.95 var(--trek-serif);color:#162723;text-shadow:0 1px #fff0ba}
-.trek-emblem{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#fff3d8;border:1px solid #684b36a6;box-shadow:0 0 0 2px #f7e3bb66}
+.trek-face,.trek-cardback{--card-w:clamp(50px,6vw,68px);position:relative;display:grid;place-items:center;width:var(--card-w);aspect-ratio:2/3;border:2px solid #ffefc8;border-radius:7px;box-shadow:0 3px #1b120e,0 5px 5px #1b120e85}
+.trek-face{color:#231c27;background:radial-gradient(ellipse at 80% 22%,#fff9de8c,transparent 58%),radial-gradient(ellipse at 5% 85%,#fff9de6f,transparent 56%),repeating-linear-gradient(155deg,#f8efe829 0 1px,transparent 1px 5px),linear-gradient(145deg,transparent,#1e243c77),var(--ink)}
+.trek-face::before{content:"";position:absolute;inset:3px;border:1px solid #fff6d68c;border-radius:4px;pointer-events:none}
+.trek-corner{position:absolute;top:3px;left:5px;font:900 19px/1 var(--trek-serif);color:#25202a;text-shadow:0 1px #fff5d8}
+.trek-corner.opposite{inset:auto 5px 3px auto;transform:rotate(180deg)}
+.trek-ticket-type{position:absolute;bottom:14px;text-transform:uppercase;color:#fff8de;text-shadow:0 1px 2px #21171b,0 0 2px #21171b;letter-spacing:.08em;font:800 7px/1 system-ui}
+.trek-emblem{display:grid;place-items:center;width:62%;aspect-ratio:1;border-radius:50%;background:#fff9e7;border:3px double #88735e;box-shadow:0 0 0 2px #fff7e56e}
 .trek-emblem svg,.trek-pip svg{width:75%;height:75%}
-#trekking-stage [data-act="blind"]{display:grid;place-items:center;padding:1px 4px;background:none;border:0;white-space:nowrap}
-.trek-cardback{display:grid;place-items:center;width:39px;height:37px;font:700 24px var(--trek-serif);color:#efce91;border:3px double #dfb876;border-radius:5px;background:repeating-conic-gradient(#2c5045 0 25%,#355d4c 0 50%) 0/8px 8px;box-shadow:inset 0 0 0 2px #183c33,2px 2px #191613}
-#trekking-stage [data-act="blind"]{border:0;background:transparent;font-size:10px}
-.trek-atlas{display:grid;min-width:0;background:#26392f;border:1px solid #a78357;border-radius:9px;overflow:hidden;box-shadow:0 3px 7px #130c08a6}
-.trek-maphead{padding:4px 9px;color:#f3d29a;font-size:10px;letter-spacing:.11em;font-weight:800;background:linear-gradient(90deg,#402e22,#24372e)}
-.trek-maphead span:is(:first-child,:last-child){flex:none}.trek-maphead span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#eddfc3;font-size:10px;letter-spacing:0;font-weight:500}.trek-maphead span:last-child{color:#deccb0;font-size:9px;letter-spacing:.06em}
-.trek-atlas canvas{width:100%;height:clamp(304px,calc(100dvh - 487px),560px);touch-action:pan-y;cursor:default}
-.trek-mapkey{min-height:23px;padding:4px 8px;font-size:11px;line-height:1.35;color:#eee1c5}
-.trek-passport{position:relative;display:grid;grid-template-columns:minmax(125px,1fr) minmax(0,1.85fr);gap:10px;padding:6px;color:#392c22;border:1px solid #ba8754;border-radius:9px;background:repeating-linear-gradient(138deg,#926c4b30 0 1px,transparent 1px 4px),linear-gradient(125deg,#714a32,#3c261d);box-shadow:0 2px 4px #140e09aa}
-.trek-passport::before{content:"";position:absolute;inset:2px;border:1px dashed #cc9a60a1;border-radius:7px;pointer-events:none}
-.trek-passport-title{padding:5px 7px;border-radius:4px;background:linear-gradient(130deg,#fae6bd,#ddba85);box-shadow:inset 0 0 0 2px #fff0ce55}
+#trekking-stage [data-act="blind"]{padding:0;background:none;border:0}
+.trek-cardback{overflow:hidden;border:0;padding:5px;color:#244a50;background:repeating-linear-gradient(135deg,#a43e40 0 5px,#eee0b6 5px 10px,#367287 10px 15px,#eee0b6 15px 20px)}
+.trek-cardback::before{content:"";position:absolute;inset:4px;border:1px solid #695d4c;background:repeating-linear-gradient(0deg,#f7e7be,#f7e7be 3px,#f3e1b8 4px);border-radius:4px}
+.trek-cardback>*{position:relative}
+.trek-cardback small{color:#315360;font:800 8px system-ui;letter-spacing:.1em}
+.trek-cardback b{display:grid;place-items:center;font:700 24px/1 var(--trek-serif);width:72%;aspect-ratio:1;border:2px dashed #b17659;border-radius:50%}
+.trek-atlas{grid-area:board;min-width:0;background:#2a3029;border:1px solid #b28b58;border-radius:13px;box-shadow:0 5px 12px #130c08a6;container-type:inline-size}
+.trek-maphead{padding:5px 12px;color:#f4d29a;font-size:10px;letter-spacing:.12em;font-weight:800;background:linear-gradient(90deg,#4b3224,#30372d);border-radius:12px 12px 0 0}
+.trek-maphead span:last-child{color:#e6d5b9;font-size:9px}
+.trek-board{position:relative;background:radial-gradient(ellipse,#254c4b,#1b3232);overflow:hidden}
+.trek-board canvas{width:100%;height:auto;aspect-ratio:1440/836;touch-action:pan-y;cursor:default}
+.trek-mapfoot{display:flex;justify-content:space-between;align-items:center;gap:4px 12px;flex-wrap:wrap;padding:5px 10px;font-size:12px}
+.trek-mapfoot p{margin:0;color:#fff2d6;font-size:12px}
+.trek-mapfoot .trek-activity{font-size:10px;color:#e6cbab}
+.trek-mapfoot .trek-picker{margin:0}
+.trek-index{padding:4px 10px 8px;color:#f5ddad;font-size:11px}
+.trek-index summary{cursor:pointer;width:fit-content}
+.trek-index div{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:9px;margin-top:8px}
+.trek-index ul{padding-left:14px;margin:3px 0 0;color:#fff1db}
+.trek-passport{position:relative;display:grid;grid-template-columns:1fr auto;gap:9px;padding:13px 10px;margin-top:12px;color:#392c22;border:2px solid #582e20;border-radius:17px;background:repeating-linear-gradient(138deg,#956b421e 0 1px,transparent 1px 4px),linear-gradient(130deg,#d4a260,#ae7544 65%,#855134);box-shadow:0 4px 7px #160e0baa,inset 0 0 0 4px #75472155}
+.trek-passport::before{content:"";position:absolute;inset:5px;border:1px dashed #ffe3ab8c;border-radius:11px;pointer-events:none}
+.trek-passport::after{content:"";position:absolute;top:-15px;left:50%;translate:-50% 0;width:86px;height:16px;border:5px solid #a56d40;border-bottom:0;border-radius:10px 10px 0 0;box-shadow:0 -2px #e1ae71,inset 0 2px #442919;pointer-events:none}
+.trek-passport-title{padding:6px;border-radius:5px;background:linear-gradient(135deg,#fae6bd,#ddba85);align-self:start}
 #trekking-stage .trek-passport .eyebrow{color:#74482d}
-.trek-passport p:not(.eyebrow){font-size:10px;color:#553c2c;line-height:1.24;margin:3px 0}
+.trek-passport p:not(.eyebrow){font-size:11px;color:#553c2c;line-height:1.24;margin:4px 0}
 .trek-stamps{display:flex;flex-wrap:wrap;gap:3px}
-.trek-stamps span{display:inline-block;padding:2px 5px;color:#63432b;font-size:9px;border:1px dashed #825338;border-radius:5px;background:#fff5d854}
-.trek-stamps .stamped{color:#7f2c24;border:2px double #9b4638;font-weight:800;text-transform:uppercase;letter-spacing:.035em}.trek-trays{display:grid;gap:2px;align-content:center;padding:1px 4px 1px 0}
-.trek-tray{display:grid;grid-template-columns:minmax(55px,1.45fr) repeat(4,minmax(15px,.62fr)) minmax(21px,.85fr) minmax(56px,1.2fr);gap:3px;align-items:center;color:#fae6bf;font-size:10px}
-.trek-tray>b{font-size:10px;line-height:1.1}
-.trek-tray>b small{display:inline-block;font:800 10px system-ui;color:#ffe2a9}
-.trek-slot,.trek-overflow-cubes{height:15px;display:grid;place-items:center;background:color-mix(in srgb,var(--cube) 33%,#3b2c25);border:1px solid #1c1413;border-radius:3px;box-shadow:inset 0 1px 3px #271c1599;font-size:9px}
-.trek-overflow-cubes{display:flex;justify-content:center;gap:2px}
-.trek-majority,.trek-tray.gifts small{font-size:9px;color:#f6dbaa;text-align:center;white-space:nowrap}
-.trek-tray.gifts>span{text-align:center;font:900 11px var(--trek-serif);color:#fbe4bb}
+.trek-stamps span{padding:2px 5px;color:#63432b;font-size:9px;border:1px dashed #825338;border-radius:5px;background:#fff5d854}
+.trek-stamps .stamped{color:#7f2c24;border:2px double #9b4638;font-weight:800}
+.trek-trays{display:grid;gap:3px;align-content:center}
+.trek-tray{display:grid;grid-template-columns:58px repeat(4,22px) 33px;gap:3px;align-items:center;color:#fff1d2;font-size:10px;padding:2px 4px;border-radius:4px;background:color-mix(in srgb,var(--cube,#a14327) 44%,#3b291c)}
+.trek-tray>b{line-height:1.1}
+.trek-tray>b small{font-size:9px}
+.trek-slot,.trek-overflow-cubes{height:22px;display:grid;place-items:center;background:color-mix(in srgb,var(--cube) 29%,#2b211e);border:1px solid #1c1413;border-radius:3px;box-shadow:inset 0 1px 3px #271c1599;font-size:9px}
+.trek-overflow-cubes{background:none;border:0;box-shadow:none;display:flex;justify-content:center;gap:2px}
+.trek-tray.gifts>span{width:22px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:1px solid #f1c981;background:#6f3825;font:900 12px var(--trek-serif)}
 .trek-picker{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:5px;font-size:11px}
 .trek-picker select{flex:1}
 .trek-picker select,.trek-itinerary select{min-width:0;color:#fff2d4;font:inherit;background:#25261e;border:1px solid #97764e;border-radius:5px;min-height:28px;padding:3px 5px}
@@ -211,32 +235,59 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-handrow{display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap}
 .trek-handrow .trek-picker{flex:1 0 235px;max-width:360px}
 .trek-handoff{padding:4px 5px;border-left:2px solid #d6a765}
-.trek-tour-stock{display:flex;gap:4px;color:#f5d7a1;font-size:10px;white-space:nowrap}
-.trek-tour-stock span{background:#54412d;padding:2px 4px;border:1px solid #947249;border-radius:4px}
-.trek-tours{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.trek-tour-shelf{grid-area:tours;justify-self:center;width:min(100%,730px)}
+.trek-shelf-heading{display:flex;align-items:baseline;justify-content:center;gap:10px;margin-bottom:5px}
+.trek-shelf-heading h3{margin:0;font:700 19px var(--trek-serif)}
+.trek-shelf-heading span{color:#ebca99;font-size:9px;letter-spacing:.14em}
+.trek-tours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,1vw,14px)}
 .trek-tour-empty{display:grid;place-items:center;border:1px dashed #a8855a88;color:#c09359;border-radius:7px}
-.trek-tour{display:flex;flex-direction:column;background:linear-gradient(128deg,#fff1cf,#ebd1a4);color:#362719;border:1px solid #c49c65;border-radius:7px;overflow:hidden;box-shadow:0 2px 3px #130e0a}
-.trek-tour.affordable{border-color:#8be4b5}
-.trek-poster{display:block;position:relative;height:clamp(52px,8.2dvh,105px);margin:3px 3px 0;border:1px solid #917556;border-radius:4px 4px 0 0;overflow:hidden}
-.trek-poster::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#633d2715 0 1px,transparent 1px 3px);pointer-events:none}
-.trek-poster svg{display:block;width:100%;height:100%}
-.trek-poster small{position:absolute;top:2px;left:2px;color:#2b2b27;background:var(--stamp);font-size:9px;font-weight:800;padding:1px 4px;border-radius:2px;border:1px solid #fff0d090}
-.trek-tour-body{padding:3px 5px;display:flex;flex-direction:column;flex:1;border:1px double #b68b55;margin:2px 3px 3px;border-radius:0 0 4px 4px}
-.trek-tour h4{font:800 15px/1.03 var(--trek-serif);margin:0 0 1px;min-height:2.06em}
-.trek-tour-cost{display:flex;align-items:center;gap:2px;margin-top:auto}
+.trek-tour-deck{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;min-width:0;border:4px double #f0c07c;border-radius:9px;background:radial-gradient(ellipse,#477470,#264b51 65%,#223b42);color:#ffebb8;box-shadow:-2px 3px #c3a079,-3px 5px #382115,-4px 7px #9e734d,-5px 9px 8px #1a100d}
+.trek-tour-deck::before{content:"";position:absolute;inset:5px;border:1px solid #eac68a83;border-radius:4px;pointer-events:none}
+.trek-tour-deck span{font:700 clamp(8px,1.35vw,18px)/1 var(--trek-serif);letter-spacing:.04em}
+.trek-tour-deck b{font:700 clamp(21px,5vw,58px)/1 var(--trek-serif);text-shadow:0 0 10px #fada88a0}
+.trek-tour-deck strong{font-size:clamp(7px,.8vw,11px);letter-spacing:.09em}
+.trek-tour-deck small{font-size:clamp(8px,.8vw,11px)}
+.trek-tour{position:relative;display:flex;flex-direction:column;min-width:0;min-height:clamp(120px,15vw,184px);background:#f7e6bd;color:#362719;border:1px solid #c79b62;border-radius:8px;overflow:hidden;box-shadow:0 4px 6px #1c100d}
+.trek-tour.affordable{outline:2px solid #8be4b5}
+.trek-poster{position:relative;flex:1;min-height:65px;overflow:hidden;background:var(--stamp)}
+.trek-poster svg{display:block;position:absolute;width:100%;height:100%;inset:0}
+.trek-poster h4{position:absolute;inset:0 0 auto;margin:0;padding:5px 25px 6px 5px;font:800 clamp(8px,1.3vw,16px)/1.02 var(--trek-serif);color:#fffbe4;background:linear-gradient(90deg,#20292de6,#20292d94)}
+.trek-region-badge{position:absolute;top:4px;right:4px;width:18px;aspect-ratio:1;display:grid;place-items:center;color:#fff7da;background:color-mix(in srgb,var(--stamp) 72%,#1c2630);border:1px solid #fff0c5;border-radius:50%;font-size:11px}
+.trek-bonus{position:absolute;right:5px;bottom:5px;width:29px;aspect-ratio:1;display:grid;place-content:center;text-align:center;border:3px double #ffe6a0;border-radius:50%;background:radial-gradient(at 30% 20%,#f9b368,#aa4434);box-shadow:0 3px 4px #221716b5;color:#fff9cd;font:800 14px/.9 var(--trek-serif)}
+.trek-bonus small{font:700 7px/1 system-ui}
+.trek-tour-body{padding:3px 5px}
+.trek-tour-cost{display:flex;align-items:center;gap:3px}
 .trek-pip{position:relative;display:grid;place-items:center;width:19px;height:19px;background:linear-gradient(140deg,#fff8cc60,transparent),var(--ink);color:#24362e;border:1px solid #5c5547b3;border-radius:50%;flex:none}
 .trek-pip i{display:grid;place-items:center;position:absolute;right:-3px;bottom:-2px;width:10px;height:10px;border-radius:50%;background:#285739;color:white;font:800 8px/1 system-ui}.trek-pip i.missing{background:#795637}
-.trek-tour-cost strong{display:flex;flex-direction:column;align-items:center;justify-content:center;margin-left:auto;border:2px double #f0cc8a;box-shadow:0 1px 2px #5d3b29;width:29px;height:29px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#ba634b,#833322);color:#fff0bc;font:800 12px/1 var(--trek-serif);flex:none}
-.trek-tour-body small{font-size:9px;color:#62452d}.trek-tour-cost strong small{font-size:7px;color:#fff0bc}.trek-tour-reason{display:block;line-height:1.16;margin:3px 0 2px;font-weight:650}.trek-tour.affordable .trek-tour-reason{color:#215537}
-.trek-tour-body .trek-panel-top{gap:3px}
-#trekking-stage .trek-tour .button{min-height:23px;padding:1px 6px;font-size:10px;margin-left:auto}
-.trek-journey{margin-top:5px;padding:5px 7px;border:1px solid #8d6c4d;border-radius:6px;background:linear-gradient(155deg,#4c392a,#342820);font-size:11px}
-.trek-journey b{font:700 15px/1 var(--trek-serif)}
-#trekking-stage .trek-journey .button{min-height:23px}
-.trek-journey[data-face="B"]{background:linear-gradient(155deg,#384b39,#29372c)}
-.trek-journey.active{border-color:#efcc83}
-.trek-journey b span{display:inline-block;padding:1px 4px;border:1px solid #af8964;color:var(--trek-gold);margin-right:3px;border-radius:3px}
-.trek-journey ol{padding-left:17px;color:#ead8bf;margin:3px 0;line-height:1.22}
+.trek-tour-cost strong{display:grid;place-content:center;text-align:center;margin-left:auto;width:30px;aspect-ratio:1;clip-path:polygon(50% 0%,61% 6%,75% 6%,82% 17%,94% 25%,94% 39%,100% 50%,94% 61%,94% 75%,82% 83%,75% 94%,61% 94%,50% 100%,39% 94%,25% 94%,18% 83%,6% 75%,6% 61%,0% 50%,6% 39%,6% 25%,18% 17%,25% 6%,39% 6%);background:radial-gradient(circle,#ffeaab 50%,#e4b54e 52%,#b87626);color:#55361a;font:800 13px/.95 var(--trek-serif);flex:none}
+.trek-tour-cost strong small{font:800 7px/1 system-ui}
+.trek-tour-reason{display:block;line-height:1.15;margin:3px 0 0;font-size:10px;font-weight:650;color:#654728}
+.trek-tour.affordable .trek-tour-reason{color:#215537}
+#trekking-stage .trek-tour .button{min-height:21px;padding:1px 4px;font-size:10px;border-radius:0}
+.trek-inset{position:absolute;z-index:1;font-size:1cqw;line-height:1.16}
+.trek-log{top:2.6%;right:6%;width:26%;padding:3px;font-size:.88cqw;color:#203c37;background:#f7ead0;border:1px solid #285953;border-radius:8px;box-shadow:0 3px 6px #0e404b7a}
+.trek-inset h3{margin:0;font:800 1.6cqw/1 var(--trek-serif)}
+.trek-log h3{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:.36em .52em;color:#fef1cd;border-radius:5px 5px 1px 1px;background:#136a68}
+.trek-log h3 span{font:650 .64em system-ui}
+.trek-log-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin-top:3px}
+.trek-journey{display:flex;flex-direction:column;gap:.2em;min-width:0;padding:.35em;border:1px solid #bc925c;border-radius:4px;background:linear-gradient(145deg,#fff5da,#ead3a2)}
+.trek-journey[data-face="B"]{background:linear-gradient(145deg,#f7f3cc,#c5d7ac)}
+.trek-journey.active{border:2px solid #08736c}
+.trek-journey b span{display:inline-grid;place-items:center;width:1.3em;height:1.3em;color:white;background:#286b66;border-radius:50%}
+.trek-journey ol{padding-left:1.15em;margin:.15em 0 .2em}
+.trek-journey-pay{display:flex;align-items:center;justify-content:space-between;gap:2px;margin-top:auto}
+.trek-journey-pay>span{white-space:nowrap;color:#286b66;font-weight:900}
+#trekking-stage .trek-journey .button{min-height:0;padding:.24em .4em;font-size:inherit}
+.trek-pair-hint{margin:0;text-align:center;padding:.3em .2em .1em;font-weight:650}
+.trek-notepad{padding:.6em .8em;border-radius:4px;color:#3d3024;border:1px solid #c39665;background:repeating-linear-gradient(#fbebbf 0 15px,#dccba8 16px,#fbebbf 17px);box-shadow:0 3px 5px #153b4899}
+.trek-turn-pad{left:29%;bottom:5.3%;width:16%}
+.trek-finish-pad{right:23.5%;bottom:5.3%;width:17.5%}
+.trek-notepad h3{border-bottom:1px solid #aa7d53;padding-bottom:.25em}
+.trek-notepad p,.trek-notepad ol{margin:.25em 0 0;padding:0;list-style:none;color:inherit;font-size:inherit}
+.trek-board .trek-pair-hint{color:#32564d;font-size:inherit}
+.trek-notepad li{padding:.1em .25em;border-radius:3px}
+.trek-notepad li[aria-current]{color:#113b2a;background:#b9dc9f}
+#trekking-stage .trek-notepad .button{min-height:0;padding:.09em 0;color:inherit;background:none;border:0;font-size:inherit;text-align:left;text-decoration:underline;text-underline-offset:2px}
 .trek-results{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));margin-top:6px}
 .trek-results>div{border:1px solid var(--line-strong);border-radius:6px;padding:5px;font-size:12px}
 .trek-results small{display:block}
@@ -244,44 +295,51 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-help ol{padding-left:20px;font-size:14px}
 .trek-help li{margin:6px 0}
 @media(prefers-reduced-motion:reduce){#trekking-stage .trek-hand .button{transition:none}}
-@media(max-width:980px){
-  .trek-guide{grid-template-columns:1fr auto;gap:3px 8px}
-  .trek-turn{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;border:0}
-  .trek-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-inline:0}
-  .trek-rail,.trek-center{grid-column:1/-1}
-  .trek-rail{position:static}
-  .trek-seats{grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:3px}
-  .trek-desk{grid-column:1/-1;grid-template-columns:1.3fr 1fr}
-  .trek-atlas canvas{height:clamp(210px,56vw,460px)}
+@container (max-width:940px){
+  .trek-board{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-bottom:6px}
+  .trek-board canvas,.trek-log{grid-column:1/-1}
+  .trek-inset{position:relative;inset:auto;width:auto;font-size:12px;margin-inline:6px}
+  .trek-log{margin-top:0}
+  .trek-inset h3{font-size:16px}
+  .trek-finish-pad{margin-left:0}.trek-turn-pad{margin-right:0}
+  #trekking-stage .trek-journey .button{min-height:29px}
 }
-@media(max-width:600px){
-  .trek-guide{grid-template-columns:1fr;padding:5px 7px}
-  .trek-guide-play p{font-size:11px;margin-block:2px}
+@media(max-width:900px){
+  .trek-workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"tours" "board" "rail" "bottom"}
+  .trek-awards{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:8px}
+  .trek-seats{grid-template-columns:repeat(auto-fit,minmax(63px,1fr))}
+}
+@media(max-width:680px){
+  #trekking-stage{gap:8px;padding-inline:max(7px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-right))}
+  .trek-header{flex-wrap:wrap;gap:5px}
+  .trek-header h2{font-size:23px}
+  #trekking-stage .trek-header .button{min-height:29px}
+  .trek-guide{grid-template-columns:1fr;gap:4px;padding:6px 7px}
+  .trek-turn{border:0;padding:0}
   .trek-guide-links:empty{display:none}
-  #trekking-stage .trek-guide-links .button{min-height:32px}
-  #trekking-stage .trek-tour .button,#trekking-stage .trek-journey .button{min-height:30px}
-  .trek-handrow .trek-picker{max-width:none}
-  .trek-phases{gap:2px;font-size:10px}
+  .trek-phases{font-size:10px}
   .trek-phases li{padding:1px 4px}
-  .trek-header{flex-wrap:wrap;gap:4px}
-  .trek-poster{height:78px}
-  #trekking-stage{gap:5px;padding-inline:max(6px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right))}
-  .trek-header h2{font-size:17px}
-  #trekking-stage .trek-header .eyebrow{display:none}
-  #trekking-stage .trek-header .button{padding:3px 6px;min-height:28px;font-size:11px}
-  .trek-seat{padding:4px 3px;font-size:10px;border-left-width:2px}
-  .trek-seat small{font-size:9px}.trek-pawn{width:13px;height:13px;font-size:9px}
-  .trek-seats .trek-cube{width:7px;height:7px}.trek-seat .trek-cubes{font-size:9px;gap:2px}
-  .trek-desk{grid-template-columns:1fr}
-  .trek-market{gap:4px;flex-wrap:wrap;justify-content:center}
-  .trek-shelf-title{width:100%;display:flex;gap:7px;align-items:baseline;justify-content:center}
-  #trekking-stage .trek-shelf-title .eyebrow{display:none}
-  .trek-market .trek-stock{max-width:100%;justify-content:center}
-  .trek-face{width:46px;height:53px}.trek-face b{font-size:20px}.trek-emblem{width:19px;height:19px}
-  .trek-passport{grid-template-columns:1fr;gap:5px}
-  .trek-passport-title p:not(.eyebrow){margin:2px 0}
-  .trek-atlas canvas{height:max(185px,60vw)}
+  .trek-workspace{gap:10px}
+  .trek-tour-shelf{padding-left:3px}
+  .trek-poster h4{padding:3px 2px 3px 3px;font-size:10px}
+  .trek-region-badge{top:auto;bottom:3px;right:auto;left:3px;width:15px;font-size:9px}
+  .trek-bonus{right:3px;bottom:3px;width:23px;font-size:11px}
+  .trek-poster{min-height:72px}
+  .trek-tour-body{padding:3px 2px}
+  .trek-tour-cost{gap:1px;flex-wrap:wrap}
+  .trek-tour-cost strong{width:20px;font-size:9px}
+  .trek-tour-cost strong small{font-size:5px}
+  .trek-pip{width:12px;height:12px}
+  .trek-pip i{width:7px;height:7px;font-size:6px;right:-1px}
+  .trek-tour-reason{font-size:9px}
+  #trekking-stage .trek-tour .button{min-height:27px}
+  .trek-bottom{grid-template-columns:minmax(0,1fr)}
+  .trek-mapfoot .trek-picker select{max-width:100%}
+  .trek-seat .trek-cubes{gap:2px}
+  .trek-seats .trek-cube{width:8px;height:8px}
+  .trek-face,.trek-cardback{--card-w:55px}
 }
+@media(max-width:420px){.trek-passport{grid-template-columns:minmax(0,1fr)}.trek-tray{grid-template-columns:minmax(62px,1fr) repeat(4,1fr) 33px}.trek-tray.gifts>span,.trek-slot{justify-self:center}.trek-slot{width:24px;height:24px}.trek-slot .trek-cube{width:15px;height:15px}}
 
 #game-dialog.is-fullscreen{position:fixed;inset:0;width:100%!important;max-width:100%!important;height:100vh!important;height:100dvh!important;max-height:100vh!important;max-height:100dvh!important;margin:0;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));border:0;border-radius:0;background:radial-gradient(ellipse at 50% 0%,#1a2235 0%,#090b10 55%,#05070a 100%);display:flex;flex-direction:column;gap:4px;overflow:hidden;box-sizing:border-box}
 #game-dialog.is-fullscreen .dialog-heading{align-items:center;gap:10px;min-height:30px}

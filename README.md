@@ -54,8 +54,12 @@ tap the player count before placing tiles to deal for 2–4 players.
 **Trekking the World:** Choose an open airport. On your turn, fly if eligible,
 then pay Trek numbers for an exact-distance route and choose one action: draw
 **two** Trek cards from the four-card row or the blind deck, take a Tour, or use
-a Journey. Tap a lit stop on the fixed atlas or use the destination picker under
-your suitcase; hovering a stop or selecting it in the picker previews its route.
+a Journey. Tap a lit stop on the fixed-ratio world board or use the destination
+picker just below it; hovering a stop or selecting it in the picker previews its
+route. The Tour deck and four destinations sit above the board, with souvenir
+awards to the left and your suitcase, Trek display, and private hand below. The
+Journey Log and turn notes move just below the map on narrow screens, where the
+expandable destination index also gives each stop a readable full name.
 The in-game **Rules** guide covers bonus slots, private region stamps, suitcase
 sets and the immediate end after the triggering traveler finishes their turn.
 
