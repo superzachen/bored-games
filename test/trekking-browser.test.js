@@ -131,7 +131,25 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     assert.equal(await run(`document.querySelectorAll('[data-act="card"]').length`), 0);
     assert.match(await run(`document.querySelector('.trek-guide p[data-part="hint"]').textContent`), /Pass the screen/);
     assert.equal(await run(`document.querySelectorAll('.trek-pip.marked').length`), 0);
+    await wait(`atlasText.has('P1 HERE')`);
+    assert.equal(await run(`document.querySelector('[data-act="ping-self"]').hidden`), true);
     await click('.trek-guide [data-act="reveal"]');
+    await wait(`atlasText.has('YOU')`);
+    const startingAt = 'At: North America Airport (North America)';
+    assert.equal(await run(`document.querySelector('.trek-turn [data-part="selfPosition"]').textContent`), startingAt);
+    assert.equal(await run(`document.querySelector('.trek-seat.active .trek-seat-position').textContent`), startingAt);
+    // With reduced motion, the beacon is stationary but a self-ping still adds a brief bright ring.
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await wait(`matchMedia('(prefers-reduced-motion: reduce)').matches`);
+    const pixels = `document.querySelector('.trek-board canvas').toDataURL()`;
+    const afterPaint = js => run(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(${js}))))`);
+    await afterPaint(`void (window.beforePing = ${pixels})`);
+    const legalBefore = await run(`document.querySelector('#trek-stop').innerHTML`);
+    await click('.trek-guide [data-act="ping-self"]');
+    assert.equal(await afterPaint(`${pixels} !== beforePing`), true);
+    await wait(`${pixels} === beforePing`);
+    assert.equal(await run(`document.querySelector('#trek-stop').innerHTML`), legalBefore);
+    await send('Emulation.setEmulatedMedia', { features: [] });
     assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Fly/);
     await click('.trek-guide [data-act="skip"]');
     assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Move/);
@@ -148,7 +166,7 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     await run('atlasText.clear()');
     await viewport(390, 844, true);
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
-    await wait(`innerWidth===390 && (${labels})`);
+    await wait(`innerWidth===390 && (${labels}) && atlasText.has('YOU')`);
     await checkLayout(390, 844, true);
     const point = await run(`(()=>{const c=document.querySelector('#trekking-stage canvas');c.scrollIntoView({block:'center',behavior:'instant'});
       const a=TrekkingMap.nodes[${JSON.stringify(goal)}], r=c.getBoundingClientRect(), w=TrekkingMap.width, h=TrekkingMap.height, s=Math.min(r.width/w,r.height/h);
@@ -156,6 +174,7 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await wait(`document.querySelector('.trek-turn strong').textContent.includes('Choose an action')`);
+    assert.equal(await run(`(()=>{const n=TrekkingMap.nodes[${JSON.stringify(goal)}];return document.querySelector('.trek-seat.active .trek-seat-position').textContent === 'At: '+n.name+' ('+TrekkingMap.regions[n.region].name+')';})()`), true);
     assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Take 1 Action/);
     assert.match(await run(`document.querySelector('.trek-turn-pad [aria-current]').textContent`), /Choose one/);
     assert.equal(await run(`document.querySelectorAll('.trek-itinerary [aria-pressed="true"]').length`), 0);
@@ -196,6 +215,9 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     await click('[data-act="blind"]');
     await guest.wait(`document.querySelector('.trek-turn strong').textContent.includes('Bert · Optional flight')`);
     assert.equal(await guest.run(`document.querySelectorAll('[data-act="card"]').length`), 3);
+    await wait(`document.querySelector('[data-act="ping-self"]').hidden`);
+    assert.equal(await run(`document.querySelector('[data-part="otherPosition"]').textContent`), 'At: Asia Airport (Asia)');
+    assert.equal(await guest.run(`document.querySelector('[data-act="ping-self"]').hidden`), false);
     assert.deepEqual(errors, []);
     await guest.click('[data-act="exit"]');
     await guest.wait(`!document.querySelector('#trekking-stage').firstChild && !!navigator.serviceWorker.controller`);

@@ -66,7 +66,12 @@
       <div><p class="eyebrow">BORED GAMES · 2020 FIRST EDITION</p><h2>Trekking the World</h2></div>
       <div class="trek-tools"><span data-part="room"></span>${button('Rules', 'help')}${button('Sound', 'sound', { pressed: true })}${document.fullscreenEnabled ? button('⛶', 'fullscreen', { aria: 'Toggle fullscreen' }) : ''}${button('Exit', 'exit')}</div>
     </header><section class="trek-guide" aria-label="What you can do">
-      <div class="trek-turn"><p class="eyebrow">WHAT YOU CAN DO</p><strong data-part="turn" role="status" tabindex="-1"></strong></div>
+      <div class="trek-turn"><p class="eyebrow">WHAT YOU CAN DO</p><strong data-part="turn" role="status" tabindex="-1"></strong>
+        <div class="trek-position" data-part="position" role="status" hidden>
+          <button type="button" class="trek-self-ping" data-act="ping-self" title="Ping your pawn on the map"><span aria-hidden="true">◎</span> <span data-part="selfPosition"></span></button>
+          <span data-part="otherPosition"></span>
+        </div>
+      </div>
       <div class="trek-guide-play"><ol class="trek-phases" data-part="phases" aria-label="Turn phases"></ol><p data-part="hint" role="status"></p></div>
       <div class="trek-guide-links" data-part="shortcuts"></div>
     </section>
@@ -117,6 +122,8 @@
     const viewer = () => ctx.online ? ctx.online.seat - 1 : ctx.state.turn;
     const curtain = () => !ctx.online && !ctx.state.over && ctx.state.phase !== 'setup' && revealed !== ctx.state.turnNumber;
     const ready = () => !ctx.online || (!ctx.online.connection && ctx.online.room.ready);
+    const viewingOwnTurn = () => !ctx.state.over && ctx.state.turn === viewer() && !curtain();
+    const locationText = n => `At: ${n.name} (${regions[n.region].name})`;
     const mine = () => ready() && !curtain() && !pending && !ctx.state.over && ctx.state.turn === viewer();
     const hand = () => curtain() || ctx.state.phase === 'setup' || ctx.state.over ? [] : ctx.state.players[viewer()].hand;
     const chosen = () => hand().filter(c => selected.has(c.id));
@@ -240,8 +247,10 @@
         const who = !online ? name(i) : !entry ? 'Open seat' : `${name(i)}${viewer() === i ? ' (you)' : ''}${entry.connected ? '' : ' · offline'}`;
         const score = s.scores?.[i]?.total ?? p.tokens + R.setsVP(s, p) + p.tours.reduce((sum, id) => sum + TOURS[id].vp, 0)
           + s.majorities.reduce((sum, owner, c) => sum + (owner === i ? R.majorityVP(s, c) : 0), 0);
-        return `<article class="trek-seat${i === s.turn && !s.over ? ' active' : ''}" style="--pawn:${PAWNS[i]}">
+        const active = i === s.turn && !s.over, site = nodes[p.at];
+        return `<article class="trek-seat${active ? ' active' : ''}" style="--pawn:${PAWNS[i]}">
           <div class="trek-seat-name" title="${esc(who)}"><span class="trek-pawn">${i + 1}</span> ${esc(who)}</div>
+          ${active && site ? `<div class="trek-seat-position">${esc(locationText(site))}</div>` : ''}
           <div><b>${score} VP</b>${!s.over && p.regions.length ? ` <span title="Hidden region VP">+ ${p.regions.length} ◆</span>` : ''}</div>
           <small>${p.tours.length} Tours · ${p.handCount ?? p.hand.length} Trek</small>
           <div class="trek-cubes">${p.suitcase.map((n, c) => `<span title="${SOUVENIRS[c].name}" aria-label="${n} ${SOUVENIRS[c].name}">${cube(c)}${n}</span>`).join('')}</div>
@@ -373,6 +382,17 @@
       reachable = reachableStops();
       if (routeValue && !reachable.has(routeValue)) { routeValue = ''; atlas.inspect(null); }
       setText(parts.turn, status()); setText(parts.activity, activity()); guide();
+      const site = !state.over && nodes[state.players[state.turn].at];
+      const own = viewingOwnTurn();
+      const ping = parts.selfPosition.parentElement;
+      parts.position.hidden = !site;
+      ping.hidden = !own;
+      parts.otherPosition.hidden = own;
+      if (site) {
+        const location = locationText(site);
+        setText(own ? parts.selfPosition : parts.otherPosition, location);
+        if (own) ping.setAttribute('aria-label', `${location}. Ping your pawn on the map.`);
+      }
       parts.notice.hidden = !ctx.notice.textContent; setText(parts.notice, ctx.notice.textContent);
       if (online && parts.room.dataset.code !== online.code) {
         parts.room.dataset.code = online.code;
@@ -386,7 +406,7 @@
       if (parts.turnpad._markup !== pad) { parts.turnpad._markup = pad; parts.turnpad.innerHTML = pad; }
       parts.hand.innerHTML = itinerary(); parts.tours.innerHTML = tours(); parts.journeys.innerHTML = journeys();
       recolorOptions(from, to);
-      atlas.update({ state, reachable, pulse: ['move', 'journey'].includes(phase()), origin: phase() === 'fly' ? state.players[viewer()].at : null }); inspect();
+      atlas.update({ state, reachable, own, pulse: ['move', 'journey'].includes(phase()), origin: phase() === 'fly' ? state.players[viewer()].at : null }); inspect();
       if (focus || restore) {
         const target = focus ? root.querySelector(`[data-act="${focus}"]:not(:disabled)`) : selector && root.querySelector(selector + ':not(:disabled)');
         (target || (restore && root.querySelector('#trek-stop')) || parts.turn).focus({ preventScroll: true });
@@ -432,6 +452,9 @@
         case 'fullscreen': ctx.toggleFullscreen(); return;
         case 'sound': GameSfx.toggleMute(); b.setAttribute('aria-pressed', String(!GameSfx.isMuted())); setText(b, GameSfx.isMuted() ? 'Muted' : 'Sound'); return;
         case 'help': help.showModal(); return;
+        case 'ping-self':
+          if (viewingOwnTurn()) atlas.pingSelf();
+          return;
         case 'jump': {
           const section = id === 'atlas' ? root.querySelector('.trek-atlas') : parts[id];
           section.scrollIntoView({ block: 'start' });

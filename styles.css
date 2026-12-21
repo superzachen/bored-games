@@ -146,6 +146,11 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-guide{display:grid;grid-template-columns:minmax(155px,auto) minmax(0,1fr) auto;gap:9px;align-items:center;padding:6px 9px;border:1px solid #97724c;border-radius:8px;background:linear-gradient(105deg,#4d3727,#2e271e 60%,#22342a);box-shadow:inset 0 0 0 2px #1e171360,0 2px 4px #120c0a88}
 .trek-turn{border-right:1px solid #a57e5575;padding-right:9px}
 .trek-turn strong{display:block;font:700 15px/1.15 var(--trek-serif)}
+.trek-position{margin-top:5px;color:#ffdda5;font-size:12px;font-weight:750;line-height:1.25}
+.trek-self-ping{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 9px;border:1px solid #ffdc88;border-radius:18px;background:#ffe9a9;color:#312319;text-align:left;font:inherit;box-shadow:0 2px 4px #21170f8c}
+.trek-self-ping:hover,.trek-self-ping:focus-visible{background:#fff7d4}
+.trek-self-ping>span[aria-hidden]{font-size:16px;font-weight:900;line-height:1}
+.trek-seat-position{margin:4px 0;padding-left:5px;border-left:2px solid #ffda83;color:#fff0bb;font-size:11px;font-weight:700;overflow-wrap:anywhere}
 .trek-guide-play p{margin:2px 0 0;color:#f7ebd2;font-size:12px;line-height:1.26}
 .trek-phases{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:3px;color:#dbc8a8;font-size:11px;font-weight:650;line-height:1.2;flex-wrap:wrap}
 .trek-phases li{padding:2px 5px;border-radius:5px;border:1px solid transparent;white-space:nowrap}
@@ -316,6 +321,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
   #trekking-stage .trek-header .button{min-height:29px}
   .trek-guide{grid-template-columns:1fr;gap:4px;padding:6px 7px}
   .trek-turn{border:0;padding:0}
+  .trek-self-ping{min-height:32px}
   .trek-guide-links:empty{display:none}
   .trek-phases{font-size:10px}
   .trek-phases li{padding:1px 4px}
