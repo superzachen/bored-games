@@ -1,6 +1,6 @@
 # Bored Games
 
-A responsive board-game site with six games playable both locally (pass-and-play) and online in live private rooms.
+A responsive board-game site with seven games playable both locally (pass-and-play) and online in live private rooms.
 
 - **Chess (2 players, online & local):** Legal moves, castling, en passant, promotion, checkmate, and draws. Board flips automatically for Black in online rooms.
 - **Checkers (2 players, online & local):** American rules with mandatory captures, multi-jumps, and kings. Board flips automatically for Black in online rooms.
@@ -8,6 +8,8 @@ A responsive board-game site with six games playable both locally (pass-and-play
 - **Word Tiles (2–4 players, online & local):** Make words from a shared letter rack, one turn per player per round. Score one point per letter over four rounds.
 - **City Tycoon (2–4 players, online & local):** Monopoly-style property game with dice, doubles, Chance & Community cards, Jail, Free Parking pot, color-set monopolies, houses, and bankruptcy.
 - **Rummikub (2–4 players, online & local):** Classic 106-tile rummy game with 30-point initial melds, runs & groups, jokers, full table rearrangement with undo/reset, private online racks, and pass-and-play handoff screens.
+
+- **Trekking the World (2–4 players, online & local):** A 36-stop atlas with exact-distance travel, color-matched Tours, souvenir majorities, regional bonuses, and shared Journey opportunities. Local turns use a private handoff, and online rooms only send each traveler their own Trek cards.
 
 ## Run locally (with live multiplayer)
 
@@ -18,7 +20,7 @@ npm install
 npm start
 ```
 
-Then open <http://localhost:3000>. To test online multiplayer by yourself, open a second browser tab, click **Create a room** in the first tab, and either paste the invite link or enter the 6-character room code in the second tab.
+Then open <http://localhost:3000>. To test online multiplayer by yourself, click **Create a room**, then open the invite link or enter the six-character room code in a private window or a separate browser profile. A regular tab may resume the first seat using its saved room token.
 
 You can still open `index.html` directly for local pass-and-play, though live rooms require running `npm start`.
 
@@ -32,9 +34,9 @@ Updates install in the background and take effect after all old tabs and app
 windows close. Restart the Node server after changing assets so it generates
 a new offline manifest and integrity checks.
 
-Chess, Checkers, Four in a Row, City Tycoon and Rummikub use full-window,
-high-DPI Canvas boards. Word Tiles and room forms use HTML for keyboard input.
-Use Tab or the arrow keys to cycle controls, Enter to choose, and Escape to exit.
+Chess, Checkers, Four in a Row, City Tycoon, Rummikub and Trekking the World use full-window,
+high-DPI Canvas boards. Word Tiles, room forms and Trekking’s card controls use native HTML inputs.
+Use Tab to reach controls, Enter to choose, and Escape to exit.
 
 - **Chess and Checkers:** Drag a piece or tap it and then a highlighted square.
   Choose a promotion piece below the chessboard. Forced jumps stay selected.
@@ -48,6 +50,12 @@ a tile and then a set, or drag to a set's left/right edge. Drop on empty felt
 to make a new set. On touchscreens, swipe to scroll crowded tables or racks;
 hold a tile briefly before dragging. Pinch the table to resize tiles. In local play,
 tap the player count before placing tiles to deal for 2–4 players.
+
+**Trekking the World:** Select one or more Trek cards, then tap a highlighted
+stop or use the keyboard-accessible route picker. Drag to pan, pinch or use +/−
+to zoom, and tap **Fit** to see the whole atlas. The in-game **Rules** guide covers
+this archive’s two-action adaptation of [Trekking the World (BGG #300442)](https://boardgamegeek.com/boardgame/300442/trekking-the-world),
+including Journey effects, the equal-turn finale, and souvenir scoring.
 
 ## Deploy online (free on Render)
 

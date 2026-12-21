@@ -53,6 +53,15 @@ const games = [
     accent: '#fbbf24',
     emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6" font-family="system-ui,sans-serif" font-weight="800" font-size="12" text-anchor="middle"><rect x="6" y="12" width="16" height="24" rx="3" transform="rotate(-7 14 24)"/><text x="14" y="28" fill="currentColor" stroke="none" transform="rotate(-7 14 24)">10</text><rect x="22" y="11" width="17" height="25" rx="3" fill="#10131c" transform="rotate(6 30 23)"/><text x="30" y="28" fill="currentColor" stroke="none" transform="rotate(6 30 23)">11</text></g>`,
   },
+  {
+    name: 'Trekking the World',
+    tagline: 'Plot exact routes, collect souvenirs & tour iconic destinations.',
+    categories: ['Strategy'],
+    players: '2–4',
+    time: '30–60m',
+    accent: '#e8bc80',
+    emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="24" cy="24" r="16"/><ellipse cx="24" cy="24" rx="8" ry="16"/><path d="M8 24h32M12 15h24M12 33h24"/><path d="m16 31 5-9 11-5-5 10z" fill="#e8bc80" stroke="#10131c"/></g>`,
+  },
 ];
 
 const icon = (name) => `<svg aria-hidden="true"><use href="#icon-${name}"/></svg>`;
@@ -182,13 +191,13 @@ function openRoomModal(action, prefill = {}) {
   document.querySelector('#room-submit').textContent = joining ? 'Join room' : 'Create room';
   fields.innerHTML = joining
     ? `<label for="room-code">Room code</label><input id="room-code" name="code" type="text" required pattern="[A-Za-z0-9]{6}" title="Enter 6 letters or numbers" placeholder="ABC123" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 2">`
-    : `<label for="room-game">Game</label><select id="room-game" name="game" autofocus><option value="rummikub">Rummikub (2–4 players)</option><option value="tycoon">City Tycoon (2–4 players)</option><option value="four">Four in a Row (2 players)</option><option value="chess">Chess (2 players)</option><option value="checkers">Checkers (2 players)</option><option value="words">Word Tiles (2–4 players)</option></select><div id="room-players-wrap"><label for="room-players">Players</label><select id="room-players" name="maxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></div><label for="room-name">Room name (optional)</label><input id="room-name" name="name" type="text" maxlength="40" placeholder="Friday game night"><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 1"><label class="room-preset-check"><input type="checkbox" name="savePreset" value="1"> Save as quick room preset</label>`;
+    : `<label for="room-game">Game</label><select id="room-game" name="game" autofocus><option value="rummikub">Rummikub (2–4 players)</option><option value="tycoon">City Tycoon (2–4 players)</option><option value="trekking">Trekking the World (2–4 players)</option><option value="four">Four in a Row (2 players)</option><option value="chess">Chess (2 players)</option><option value="checkers">Checkers (2 players)</option><option value="words">Word Tiles (2–4 players)</option></select><div id="room-players-wrap"><label for="room-players">Players</label><select id="room-players" name="maxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></div><label for="room-name">Room name (optional)</label><input id="room-name" name="name" type="text" maxlength="40" placeholder="Friday game night"><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 1"><label class="room-preset-check"><input type="checkbox" name="savePreset" value="1"> Save as quick room preset</label>`;
   if (!joining) {
     const gameSelect = fields.querySelector('#room-game');
     const playersWrap = fields.querySelector('#room-players-wrap');
     if (prefill.game) gameSelect.value = prefill.game;
     const syncPlayers = () => {
-      playersWrap.hidden = !['words', 'tycoon', 'rummikub'].includes(gameSelect.value);
+      playersWrap.hidden = !['words', 'tycoon', 'rummikub', 'trekking'].includes(gameSelect.value);
     };
     gameSelect.addEventListener('change', syncPlayers);
     syncPlayers();
@@ -229,7 +238,7 @@ roomForm.addEventListener('submit', async (event) => {
       await multiplayer.joinRoom({ code, playerName });
     } else {
       const game = String(data.get('game') || 'rummikub');
-      const maxPlayers = ['words', 'tycoon', 'rummikub'].includes(game) ? Number(data.get('maxPlayers') || 2) : 2;
+      const maxPlayers = ['words', 'tycoon', 'rummikub', 'trekking'].includes(game) ? Number(data.get('maxPlayers') || 2) : 2;
       const name = String(data.get('name') || '').trim();
       if (data.get('savePreset')) {
         globalThis.GameProfile?.savePreset({ game, maxPlayers, roomName: name });
@@ -342,7 +351,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       } else {
         bentoEyebrow.textContent = profile.name ? `WELCOME, ${profile.name.toUpperCase()}` : 'THE LOUNGE';
         bentoStatRow.innerHTML = `
-          <div class="stat-item"><strong>6</strong><span>Classic games</span></div>
+          <div class="stat-item"><strong>7</strong><span>Games</span></div>
           <div class="stat-item"><strong>2–4</strong><span>Players live</span></div>
           <div class="stat-item"><strong>0s</strong><span>Account setup</span></div>`;
       }

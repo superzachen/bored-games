@@ -479,6 +479,61 @@ test('Rummikub online room hides opponent racks, validates commits, and syncs dr
   }
 });
 
+test('Trekking room enforces turns and redacts every other hand on join, broadcast and reconnect', async () => {
+  const app = await startTestServer();
+  try {
+    const a = await connectClient(app.wsUrl);
+    const b = await connectClient(app.wsUrl);
+    const c = await connectClient(app.wsUrl);
+    const joined = client => client.next(m => m.type === 'joined');
+    const revision = (client, value) => client.next(m => m.type === 'state' && m.room.state.revision === value);
+    const privateView = (room, seat, counts) => {
+      assert.equal(room.game, 'trekking');
+      assert.deepEqual(room.state.players.map(p => p.handCount), counts);
+      assert.deepEqual(room.state.players.map(p => p.hand.length), counts.map((n, i) => i === seat ? n : 0));
+      assert.equal(room.state.deck, undefined);
+      assert.equal(room.state.tourDeck, undefined);
+      assert.equal(room.state.discard, undefined);
+    };
+    a.send({ type: 'create', game: 'trekking', maxPlayers: 3, playerName: 'Ada' });
+    const host = await joined(a);
+    const { code } = host;
+    assert.equal(host.room.ready, false);
+    privateView(host.room, 0, [3, 3, 3]);
+    a.send({ type: 'move', kind: 'draw', card: 'blind' });
+    assert.match((await a.next(m => m.type === 'error')).message, /Waiting/);
+    b.send({ type: 'join', code, playerName: 'Bert' });
+    const guest = await joined(b);
+    assert.equal(guest.room.ready, false);
+    privateView(guest.room, 1, [3, 3, 3]);
+    c.send({ type: 'join', code, playerName: 'Cora' });
+    const last = await joined(c);
+    assert.equal(last.room.ready, true);
+    privateView(last.room, 2, [3, 3, 3]);
+    b.send({ type: 'move', kind: 'draw', card: 'blind' });
+    assert.match((await b.next(m => m.type === 'error')).message, /not your turn/);
+    a.send({ type: 'move', kind: 'draw', card: 'blind', revision: 0 });
+    const [hostDraw, guestDraw, lastDraw] = await Promise.all([a, b, c].map(client => revision(client, 1)));
+    for (const [seat, message] of [hostDraw, guestDraw, lastDraw].entries()) privateView(message.room, seat, [4, 3, 3]);
+    const secret = hostDraw.room.state.players[0].hand.at(-1).id;
+    assert.ok(!JSON.stringify(guestDraw.room.state).includes(`"${secret}"`));
+    assert.deepEqual(guestDraw.room.state.last, { kind: 'draw', player: 0 });
+    a.send({ type: 'move', kind: 'draw', card: 'blind', revision: 0 });
+    assert.match((await a.next(m => m.type === 'error')).message, /changed/);
+    a.send({ type: 'move', kind: 'end', revision: 1 });
+    assert.equal((await revision(b, 2)).room.state.turn, 1);
+    await b.close();
+    const reconnect = await connectClient(app.wsUrl);
+    reconnect.send({ type: 'join', code, token: guest.token });
+    const resumed = await joined(reconnect);
+    assert.equal(resumed.seat, 2);
+    privateView(resumed.room, 1, [4, 3, 3]);
+    assert.deepEqual(resumed.room.state.players[1].hand, guest.room.state.players[1].hand);
+  } finally {
+    await app.close();
+  }
+});
+
 test('GET /api/rooms/status reports live room metadata without leaking tokens', async () => {
   const app = await startTestServer();
   try {

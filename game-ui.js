@@ -2,6 +2,7 @@
   const { newCheckers, newFour, newWords, playWord } = BoardGameRules;
   const { newTycoon } = TycoonRules;
   const { newRummikub } = RummikubRules;
+  const { newTrekking } = TrekkingRules;
   const dialog = document.querySelector('#game-dialog');
   const title = document.querySelector('#play-title');
   const help = document.querySelector('#play-help');
@@ -14,9 +15,10 @@
   const soundBtn = document.querySelector('#play-sound');
   const canvasStage = document.querySelector('#canvas-stage');
   const gameCanvas = document.querySelector('#game-canvas');
+  const trekkingStage = document.querySelector('#trekking-stage');
   const dictionary = new Set(WORD_TILES_DICTIONARY);
-  const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon', 'rummikub'];
-  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon', 'Rummikub'];
+  const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon', 'rummikub', 'trekking'];
+  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon', 'Rummikub', 'Trekking the World'];
   const instructions = [
     'Select a piece, then a highlighted square. White moves first.',
     'Red moves first. Captures are mandatory. Keep jumping with the same piece when possible.',
@@ -24,6 +26,7 @@
     'Take turns making one word from the shared rack. Each letter is worth one point. Highest score after four rounds wins.',
     'Roll dice, buy properties, complete color sets to build houses, and be the last player standing.',
     'Form runs (same color, consecutive numbers) and groups (same number, distinct colors) of 3+ tiles. Open with 30+ points, then rearrange the table and clear your rack first.',
+    'Plot exact routes, collect souvenirs, and claim Tours at iconic destinations.',
   ];
   let game, state, boardView, players = 2;
   let online = null;
@@ -101,6 +104,7 @@
       () => newWords(players),
       () => newTycoon(players, { phase: 'lobby' }),
       () => newRummikub(players),
+      () => newTrekking(players),
     ][game]();
     title.textContent = names[game];
     help.textContent = instructions[game];
@@ -204,6 +208,12 @@
       };
     }
 
+    if (game === 6) {
+      if (!state.over) return null;
+      const outcome = state.winners.includes(myIndex) ? (state.winners.length > 1 ? 'draw' : 'win') : 'loss';
+      return { outcome, summary: `${state.scores[myIndex].total} VP`, players: playerNames, opponents };
+    }
+
     if (game === 5) {
       if (!state.over) return null;
       const winners = state.winners || [];
@@ -278,6 +288,11 @@
       toggleFullscreen: toggleCanvasFullscreen,
       changePlayers: (n) => { players = n; start(); },
     };
+    if (game === 6) {
+      boardView ??= TrekkingUI.mount(trekkingStage);
+      boardView.update(ctx);
+      return;
+    }
     if (game === 5) return RummikubUI.render(ctx);
     boardView ??= BoardCanvas.mount(gameCanvas, game === 4 ? TycoonUI.create() : ClassicCanvas.create(gameKeys[game]));
     boardView.update(ctx);
@@ -350,6 +365,8 @@
     if (game !== 3) {
       canvasStage.setAttribute('aria-label', names[game]);
       gameCanvas.setAttribute('aria-label', names[game] + ' board');
+      gameCanvas.hidden = game === 6;
+      trekkingStage.hidden = game !== 6;
       if (!canvasStage.open) canvasStage.showModal();
       document.documentElement.classList.add('bg-fs-lock');
     } else if (!dialog.open) dialog.showModal();
@@ -438,6 +455,7 @@
           rememberActiveRoom(msg.code, msg.seat, msg.token, msg.room);
           setRoomParam(msg.code);
           online = { ws, code: msg.code, seat: msg.seat, token: msg.token, room: msg.room, manualClose: false, reconnectTimer: null };
+          if (!reconnect) resetCanvas();
           syncOnlineState(msg.room);
           if (!reconnect) matchRecorded = Boolean(evaluateMatchResult());
           notice.textContent = '';

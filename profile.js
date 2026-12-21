@@ -9,6 +9,7 @@
   const GAME_META = {
     rummikub: { name: 'Rummikub' },
     tycoon: { name: 'City Tycoon' },
+    trekking: { name: 'Trekking the World' },
     chess: { name: 'Chess' },
     checkers: { name: 'Checkers' },
     four: { name: 'Four in a Row' },

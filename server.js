@@ -6,6 +6,7 @@ const { WebSocketServer } = require('ws');
 const { newCheckers, moveChecker, newFour, dropFour, newWords, playWord } = require('./game-rules.js');
 const { newTycoon, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('./tycoon-rules.js');
 const { newRummikub, commitTurn: commitRummikubTurn, drawTile: drawRummikubTile, nudgeLuckyRack, sanitizeRummikubState } = require('./rummikub-rules.js');
+const { newTrekking, trekkingAction, sanitizeTrekkingState } = require('./trekking-rules.js');
 require('./vendor/chess.js');
 require('./vendor/word-tiles-words.js');
 
@@ -23,6 +24,7 @@ const GAME_DEFAULTS = {
   words: { title: 'Word Tiles', minPlayers: 2, maxPlayers: 4 },
   tycoon: { title: 'City Tycoon', minPlayers: 2, maxPlayers: 4 },
   rummikub: { title: 'Rummikub', minPlayers: 2, maxPlayers: 4 },
+  trekking: { title: 'Trekking the World', minPlayers: 2, maxPlayers: 4 },
 };
 
 const STATIC_FILES = new Map([
@@ -40,6 +42,10 @@ const STATIC_FILES = new Map([
   ['/tycoon-ui.js', { file: 'tycoon-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/rummikub-canvas.js', { file: 'rummikub-canvas.js', type: 'application/javascript; charset=utf-8' }],
   ['/rummikub-ui.js', { file: 'rummikub-ui.js', type: 'application/javascript; charset=utf-8' }],
+  ['/trekking-map.js', { file: 'trekking-map.js', type: 'application/javascript; charset=utf-8' }],
+  ['/trekking-rules.js', { file: 'trekking-rules.js', type: 'application/javascript; charset=utf-8' }],
+  ['/trekking-canvas.js', { file: 'trekking-canvas.js', type: 'application/javascript; charset=utf-8' }],
+  ['/trekking-ui.js', { file: 'trekking-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/game-ui.js', { file: 'game-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],
   ['/manifest.webmanifest', { file: 'manifest.webmanifest', type: 'application/manifest+json; charset=utf-8' }],
@@ -96,6 +102,7 @@ function createInitialGame(game, maxPlayers) {
   if (game === 'words') return newWords(maxPlayers);
   if (game === 'tycoon') return newTycoon(maxPlayers, { phase: 'lobby' });
   if (game === 'rummikub') return newRummikub(maxPlayers);
+  if (game === 'trekking') return newTrekking(maxPlayers);
   return newFour();
 }
 
@@ -110,6 +117,7 @@ function serializeState(room, viewerSeat = null) {
   if (room.game === 'rummikub') {
     return sanitizeRummikubState(room.state, viewerSeat ? viewerSeat - 1 : -1);
   }
+  if (room.game === 'trekking') return sanitizeTrekkingState(room.state, viewerSeat ? viewerSeat - 1 : -1);
   return room.state;
 }
 
@@ -159,7 +167,7 @@ function roomSnapshot(room, viewerSeat = null) {
 }
 
 function broadcast(room, excludeWs = null) {
-  const sharedPayload = room.game === 'rummikub' ? null : { type: 'state', room: roomSnapshot(room) };
+  const sharedPayload = ['rummikub', 'trekking'].includes(room.game) ? null : { type: 'state', room: roomSnapshot(room) };
   for (const seat of seatNumbers(room)) {
     const client = room.seats[seat]?.ws;
     if (client && client !== excludeWs) {
@@ -236,6 +244,7 @@ function applyMove(room, seat, msg) {
     return 'Unknown Rummikub action.';
   }
 
+  if (room.game === 'trekking') return trekkingAction(room.state, msg, seat - 1);
   return 'Unsupported game.';
 }
 

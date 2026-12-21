@@ -117,6 +117,19 @@ test('recordMatch tracks per-game records, streaks, head-to-head opponents, and 
   assert.equal(GameProfile.summary().history.length, 40);
 });
 
+test('Trekking results and multiplayer presets are retained in the profile', () => {
+  const storage = memoryStorage();
+  GameProfile.reload(storage);
+  GameProfile.recordMatch({ game: 'trekking', mode: 'online', outcome: 'win', summary: '37 VP', players: ['A', 'B'], opponents: ['B'] }, storage);
+  GameProfile.savePreset({ game: 'trekking', maxPlayers: 4 }, storage);
+  const loaded = GameProfile.reload(storage);
+  assert.equal(loaded.stats.trekking.wins, 1);
+  assert.equal(loaded.history[0].game, 'trekking');
+  assert.equal(loaded.history[0].summary, '37 VP');
+  assert.equal(loaded.presets[0].game, 'trekking');
+  assert.equal(loaded.presets[0].maxPlayers, 4);
+});
+
 test('clearStats keeps identity and notifies subscribers', () => {
   const store = memoryStorage();
   GameProfile.reload(store);
