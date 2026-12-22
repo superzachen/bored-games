@@ -8,8 +8,15 @@
   const wrapKeys = new Set(wraps.map(ab => edgeKey(...ab)));
   const bows = { 'moh-nia': -66, 'chr-tim': 65, 'kru-ulu': 61, 'kre-wal': 60, 'cap-mys': -44, 'hal-ree': 43, 'bor-wat': 37, 'ang-hav': -22, 'ang-gal': -26, 'fuj-ter': 29, 'mil-syd': -46, 'bor-ulu': 26, 'moh-pre': -35 };
 
-  // Flattened poles and curved meridians echo the printed Robinson chart.
-  const oval = new Path2D('M302 7H1138C1266 7 1433 158 1433 418S1266 829 1138 829H302C174 829 7 678 7 418S174 7 302 7Z');
+  // The print stays square to the viewer. Reserve the front margin for an extruded
+  // edge and shadow, not a transform of the chart or its hit targets.
+  const oval = new Path2D('M302 9H1138C1266 9 1428 157 1428 410S1266 808 1138 808H302C174 808 10 663 10 410S174 9 302 9Z');
+  const depth = 15;
+  const foot = new Path2D('M-12 -3C-12 -10 12 -10 12 -3V1C12 8 -12 8 -12 1Z');
+  const body = new Path2D('M-10 -5C-10 -10 -6 -13 -5.5 -18C-5 -21 -8 -22 -6 -24Q-4.5 -26 -3 -26L-3 -29H3V-26Q4.5 -26 6 -24C8 -22 5 -21 5.5 -18C6 -13 10 -10 10 -5Q0 1 -10 -5Z');
+  const trekkerShape = new Path2D();
+  trekkerShape.addPath(foot); trekkerShape.addPath(body);
+  trekkerShape.moveTo(7.5, -33); trekkerShape.arc(0, -33, 7.5, 0, 2 * Math.PI);
   const tabs = [
     ['can', '← Mount Fuji', 31, 317], ['sal', '← Sydney Opera House', 48, 588],
     ['fuj', 'Grand Canyon →', 1406, 317], ['syd', 'Salar de Uyuni →', 1377, 656],
@@ -34,10 +41,11 @@
   };
   const silhouette = Object.fromEntries(Object.entries(motifs).map(([key, d]) => [key, new Path2D(d)]));
   const cubeFaces = [
-    ['M-1 -.52L0 -.11V1.04L-1 .59Z', '#7c3f0928'],
-    ['M0 -.11L1 -.52V.59L0 1.04Z', '#291c3c72'],
-    ['M-1 -.52L0 -1.01L1 -.52L0 -.11Z', '#fff1c7aa'],
+    ['M-7.5 -8L0 -4V5L-7.5 1Z', '#78401c23'],
+    ['M0 -4L7.5 -8V1L0 5Z', '#351e3f75'],
+    ['M-7.5 -8L0 -12L7.5 -8L0 -4Z', '#fff0c69c'],
   ].map(([d, shade]) => [new Path2D(d), shade]);
+  const depthOrder = Object.values(nodes).sort((a, b) => a.y - b.y);
 
   function mount(canvas, onInspect, onChoose) {
     if (!backdrop) {
@@ -103,7 +111,9 @@
     function paintAtlas() {
       // Composite the immutable print once at 2×, then reuse it under the live pieces.
       const live = c; c = atlasContext;
-      c.save(); c.scale(2, 2); c.clip(oval);
+      c.save(); c.scale(2, 2);
+      paintBoardEdge();
+      c.clip(oval);
       c.fillStyle = '#297f91'; c.fillRect(0, 0, W, H);
       if (backdrop.naturalWidth) c.drawImage(backdrop, 0, 0, W, H);
       for (const [key, x, y, k] of [
@@ -124,13 +134,24 @@
         text(r.name.toUpperCase(), x, y - 1, 'bold 23px Georgia', '#fff2cb');
       }
       text('A N T A R C T I C A', 685, 721, 'bold 17px Georgia', '#456166');
-      text('✦   T H E   W O R L D   ✦', 720, 775, 'bold 23px Georgia', '#fff2cb');
-      text('R O B I N S O N   P R O J E C T I O N', 720, 801, '600 10px system-ui', '#f1e2bf');
+      text('✦   T H E   W O R L D   ✦', 720, 770, 'bold 23px Georgia', '#fff2cb');
+      text('R O B I N S O N   P R O J E C T I O N', 720, 791, '600 10px system-ui', '#f1e2bf');
       for (const [w, color] of [[20,'#224b58'], [13,'#f6d58f'], [7,'#8d573a'], [3,'#f4ddab']]) {
         c.lineWidth = w; c.strokeStyle = color; c.stroke(oval);
       }
       c.restore();
       c = live;
+    }
+    function paintBoardEdge() {
+      c.save(); c.translate(5, depth);
+      c.shadowColor = '#24140eda'; c.shadowBlur = 18; c.shadowOffsetX = 8; c.shadowOffsetY = 7;
+      c.fillStyle = '#4f3021'; c.fill(oval); c.restore();
+      // Successive strata read as the exposed fibres of pressed chipboard.
+      const strata = ['#613821', '#8a5536', '#a67545', '#bc8b58', '#986339', '#d2a571'];
+      for (const [i, color] of strata.entries()) {
+        const y = depth * (1 - i / strata.length);
+        c.save(); c.translate(y / 3, y); c.fillStyle = color; c.fill(oval); c.restore();
+      }
     }
     paper.width = W * 2; paper.height = H * 2; paintAtlas();
     on(backdrop, 'load', () => { paintAtlas(); request(); });
@@ -159,33 +180,34 @@
       }
       return true;
     }
-    function beaconLayout(markers, reserved, occupied) {
-      if (!beacon) return null;
-      const { node: n, label } = beacon, r = Math.max(13, 4.5 / s);
-      const pawnBox = (x, y) => ({ x:x - r - 3, y:y - r * 2.2 - 3, w:2 * r + 6, h:r * 2.65 + 6 });
-      // Pieces stay upright, but can sit to the left or below the stop at an edge or an inset.
-      const pawn = [[1.35,-.35],[-1.35,-.35],[1.35,1.5],[-1.35,1.5],[0,2.8]].map(([dx, dy]) => ({ x:n.x + r * dx, y:n.y + r * dy, r }))
-        .find(p => {
-          const box = pawnBox(p.x, p.y);
-          return innerBoard(box) && !reserved.some(b => overlap(box, b)) && !Object.values(nodes).some(other =>
-            other !== n && overlap(box, {x:other.x - 11, y:other.y - 11, w:22, h:22}));
-        }) ?? { x:n.x, y:n.y + r * .45, r };
-      const pawnBounds = pawnBox(pawn.x, pawn.y);
-      const blocked = [...markers, ...reserved, ...occupied, pawnBounds];
-      // Fit the tag at a readable screen size on phones without covering neighbors or the cutout.
+    function standingPawns() {
+      return model.state.players.flatMap(({ at }, seat) => {
+        const n = nodes[at];
+        if (!n) return [];
+        const active = beacon?.seat === seat;
+        // Keep the active silhouette and its badge legible even on the phone atlas.
+        const scale = Math.max(active ? 1.13 : 1, (active ? 19 : 12) / (46 * s));
+        const bounds = { x:n.x - 12 * scale - 3, y:n.y - 40.5 * scale - 3, w:24 * scale + 6, h:47 * scale + 6 };
+        return [{ n, seat, active, scale, bounds }];
+      }).sort((a, b) => a.n.y - b.n.y);
+    }
+    function beaconLayout(pawn, blocked) {
+      if (!pawn) return null;
+      const { n, scale } = pawn, { label } = beacon;
       const caption = s < .38 && label !== 'YOU' ? `P${beacon.seat + 1}` : label;
-      const size = Math.max(16, 10 / s), type = `850 ${size}px system-ui`;
+      const size = Math.max(17, 10 / s), type = `850 ${size}px system-ui`;
       c.font = type;
-      const w = Math.ceil(c.measureText(caption).width + size * .82), h = size * 1.38;
-      const hx = pawn.x, hy = pawn.y - r * 1.6;
-      const angles = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8];
-      const candidates = [4, 11, 20, 32, 46, 65, 86, 114, 150].flatMap(extra => angles.map(a => {
+      const w = Math.ceil(c.measureText(caption).width + size * 1.02), h = size * 1.40;
+      const hx = n.x, hy = n.y - 36 * scale;
+      const offsets = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8];
+      const candidates = [8, 16, 27, 42, 63, 90, 126].flatMap(extra => offsets.map(a => {
         const theta = a * Math.PI / 8 - Math.PI / 2, dx = Math.cos(theta), dy = Math.sin(theta);
-        const gap = r * .78 + extra + Math.min(w / (2 * Math.abs(dx)), h / (2 * Math.abs(dy)));
+        const gap = scale * 8 + extra + Math.min(w / (2 * Math.abs(dx)), h / (2 * Math.abs(dy)));
         return {x:hx + dx * gap - w / 2, y:hy + dy * gap - h / 2, w, h};
       })).filter(box => innerBoard(box) && !blocked.some(b => overlap(box, b)));
-      const box = candidates.find(avoidsRoutes) ?? candidates[0];
-      return { pawn, pawnBounds, tag: box && { box, type, caption, hx, hy } };
+      const above = candidates.filter(box => box.y + h <= pawn.bounds.y && Math.abs(box.x + w / 2 - hx) <= 55);
+      const box = above.find(avoidsRoutes) ?? above[0] ?? candidates.find(avoidsRoutes) ?? candidates[0];
+      return { tag: box && { box, type, caption, hx, hy } };
     }
     function labelLayout() {
       // Keep space for pawns, setup badges, step numbers, tabs and live HTML overprints.
@@ -201,13 +223,9 @@
         const w = c.measureText(regions[i].name.toUpperCase()).width;
         reserved.push({ x: x - w / 2, y: y - 11, w, h: 22 });
       }
-      const occupied = model.state.players.flatMap((p, i) => {
-        const n = nodes[p.at];
-        return n && i !== beacon?.seat ? [{x:n.x + 4, y:n.y - 27, w:23, h:29}] : [];
-      });
-      const active = beaconLayout(markers, reserved, occupied);
-      const fixed = [...markers, ...reserved, ...occupied];
-      if (active) fixed.push(active.pawnBounds);
+      const pawns = standingPawns();
+      const fixed = [...markers, ...reserved, ...pawns.map(p => p.bounds)];
+      const active = beaconLayout(pawns.find(p => p.active), fixed);
       if (active?.tag) {
         const { x, y, w, h } = active.tag.box;
         fixed.push({x:x - 3, y:y - 3, w:w + 6, h:h + 6});
@@ -240,7 +258,7 @@
           const first = placeLabels(order);
           const retry = placeLabels([...first.trouble, ...order.filter(a => !first.trouble.includes(a))]);
           for (const attempt of [first, retry]) {
-            if (!best || attempt.cost < best.cost) best = { entries: [...pinned, ...attempt.entries], cost: attempt.cost, type, active };
+            if (!best || attempt.cost < best.cost) best = { entries: [...pinned, ...attempt.entries], cost: attempt.cost, type, active, pawns };
           }
         }
         if (best.entries.length === stops.length) return best;
@@ -316,14 +334,15 @@
         text(owner == null ? 'REGION BONUS' : `PLAYER ${owner + 1} ✓`, tx, ty + 30, '800 10px system-ui', '#fff8dd');
       }
     }
-    function radar(time) {
-      const { x, y } = beacon.node, base = Math.max(radius + 7, 5.8 / s);
+    function radar(time, pawn) {
+      const { x, y } = pawn.n, base = Math.max(20 * pawn.scale, 7 / s);
       const pinging = time - pingAt < pingDuration;
-      const ring = (r, color, width) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); ink(color, width); };
+      const ring = (r, color, width) => { c.beginPath(); c.ellipse(x, y, r, r * .55, 0, 0, 2 * Math.PI); ink(color, width); };
       const glow = c.createRadialGradient(x, y, radius * .65, x, y, base * 2.2);
       glow.addColorStop(0, pinging ? '#fffad3ee' : '#fef2a8b0');
       glow.addColorStop(.55, '#ffcf6b58'); glow.addColorStop(1, '#ffcf6b00');
-      disk(x, y, base * 2.2, glow);
+      c.save(); c.translate(0, y); c.scale(1, .66); c.translate(0, -y);
+      disk(x, y, base * 2.2, glow); c.restore();
       ring(base, '#52321f', 5); ring(base, '#fff3b5', 2.5);
       const phase = motion.matches ? .38 : (time % 1650) / 1650;
       ring(base * (1.13 + phase * .85), `rgba(255,222,122,${.75 * (1 - phase)})`, 3);
@@ -348,48 +367,68 @@
       c.fillStyle = '#18292e'; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill(); ink('#ffe29c', Math.max(2.2, .85 / s));
       text(caption, x + w / 2, y + h / 2, type, '#fff1ba');
     }
-    function pawn(node, i, active) {
-      const { x, y, r } = active || { x:node.x + radius * 1.4, y:node.y - radius * .37, r:radius * .97 };
+    function castShadow(x, y, height, width) {
       c.save(); c.translate(x, y);
-      c.save();
-      c.shadowColor = '#162a33b0'; c.shadowBlur = 4; c.shadowOffsetY = 2;
-      c.beginPath(); c.ellipse(2, 2, r * 1.12, r * .35, 0, 0, Math.PI * 2);
-      c.fillStyle = '#1727278f'; c.fill(); c.restore();
-      const tint = PAWNS[i], body = new Path2D();
-      body.moveTo(-.97*r, -.07*r);
-      body.bezierCurveTo(-1.04*r, -.48*r, -.49*r, -.83*r, -.39*r, -1.32*r);
-      body.quadraticCurveTo(0, -1.54*r, .39*r, -1.32*r);
-      body.bezierCurveTo(.49*r, -.83*r, 1.04*r, -.48*r, .97*r, -.07*r);
-      body.bezierCurveTo(.8*r, .35*r, -.8*r, .35*r, -.97*r, -.07*r);
-      body.closePath();
-      const lacquer = c.createLinearGradient(-r, -.56*r, r, -.24*r);
-      lacquer.addColorStop(0, '#403036'); lacquer.addColorStop(.22, tint);
-      lacquer.addColorStop(.37, '#eac49f'); lacquer.addColorStop(.52, tint);
-      lacquer.addColorStop(.75, tint); lacquer.addColorStop(1, '#302430');
-      c.fillStyle = lacquer; c.fill(body);
-      c.lineWidth = active ? 1.8 : 1.2; c.strokeStyle = '#3b2224'; c.stroke(body);
+      // Top-left light: every piece throws its shadow down and right on the print.
+      c.rotate(.49);
+      const reach = height * .83;
+      const shadow = c.createLinearGradient(0, 0, reach, 0);
+      shadow.addColorStop(0, '#211c24a8'); shadow.addColorStop(.40, '#27202a67');
+      shadow.addColorStop(1, '#29212a06');
+      c.fillStyle = shadow;
+      c.beginPath(); c.moveTo(-width * .2, -width * .76);
+      c.quadraticCurveTo(reach * .51, -width * .56, reach * .84, -width * .39);
+      c.quadraticCurveTo(reach * 1.10, -width * .04, reach * .87, width * .40);
+      c.quadraticCurveTo(reach * .38, width * .61, -width * .22, width * .55);
+      c.closePath(); c.fill();
+      c.restore();
+      c.save(); c.translate(x + 1, y + 1.8); c.scale(1, .53);
+      const contact = c.createRadialGradient(0, 0, width * .45, 0, 0, width * 1.28);
+      contact.addColorStop(0, '#2a20268c'); contact.addColorStop(1, '#2a202600');
+      disk(0, 0, width * 1.28, contact); c.restore();
+    }
+    function pawn({ n, seat, active, scale }) {
+      c.save(); c.translate(n.x, n.y); c.scale(scale, scale);
+      const tint = PAWNS[seat];
+      const lacquer = c.createLinearGradient(-12, -8, 12, -4);
+      lacquer.addColorStop(0, '#342032'); lacquer.addColorStop(.15, tint);
+      lacquer.addColorStop(.37, '#fbe0ac'); lacquer.addColorStop(.46, tint);
+      lacquer.addColorStop(.72, tint); lacquer.addColorStop(1, '#352332');
+      if (active) {
+        c.lineWidth = 3.2; c.strokeStyle = '#6c3c24'; c.stroke(trekkerShape);
+        c.lineWidth = 1.9; c.strokeStyle = '#ffdc85'; c.stroke(trekkerShape);
+      }
+      c.lineWidth = .8; c.strokeStyle = '#3c2028';
+      c.fillStyle = lacquer; c.fill(foot); c.stroke(foot);
+      c.beginPath(); c.ellipse(0, -3, 11.7, 4.8, 0, 0, 2 * Math.PI);
+      c.fillStyle = tint; c.fill(); ink(active ? '#ffde9e' : '#edc49a', 1.1);
+      c.fillStyle = lacquer; c.fill(body); c.lineWidth = .7; c.strokeStyle = '#452b29'; c.stroke(body);
       c.save(); c.clip(body);
-      for (let j = 0; j < 6; j++) {
-        c.beginPath(); c.moveTo(-r, r * (-.65 + j*.16));
-        c.bezierCurveTo(-.3*r, r * (-.45 + j*.16), .3*r, r * (-.58 + j*.16), r, r*(-.76 + j*.16));
-        ink(j % 2 ? '#f9d7b020' : '#48271727', .9);
+      for (let j = 0; j < 8; j++) {
+        const row = -25 + j * 2.8;
+        c.beginPath(); c.moveTo(-11, row);
+        c.bezierCurveTo(-3, row + 1.5, 6, row + 1.1, 11, row - .8);
+        ink(j % 2 ? '#f7d8ad57' : '#582d3354', .42);
       }
       c.restore();
-      const head = c.createRadialGradient(-r*.24, -r*1.93, .02*r, 0, -r*1.69, r*.66);
-      head.addColorStop(0, '#fff1ce'); head.addColorStop(.37, tint); head.addColorStop(.78, tint); head.addColorStop(1, '#3d2830');
-      disk(0, -r * 1.63, r * .62, head, '#412c2c', 1.4);
-      text(i + 1, 0, -r * .49, `bold ${r * .99}px system-ui`, '#fff8e5'); c.restore();
+      const head = c.createRadialGradient(-2.7, -36.2, .32, -.25, -33.3, 8);
+      head.addColorStop(0, '#ffebc4'); head.addColorStop(.26, tint);
+      head.addColorStop(.67, tint); head.addColorStop(1, '#382530');
+      disk(0, -33, 7.5, head, active ? '#ffe1a0' : '#51302c', active ? 1.25 : .78);
+      c.beginPath(); c.arc(0, -33, 6.3, Math.PI * 1.05, Math.PI * 1.55);
+      ink(active ? '#fff0bc' : '#f4cea8', .8);
+      disk(0, -13, 5.9, active ? '#ffe2a0' : '#30272e', active ? '#694126' : '#efc89d', 1);
+      text(seat + 1, 0, -12.8, '850 9px system-ui', active ? '#3a2419' : '#fff3df');
+      c.restore();
     }
-    function cube(x, y, r, tint) {
-      c.save(); c.translate(x, y); c.scale(r, r);
-      c.beginPath(); c.ellipse(.13, .69, 1.15, .5, 0, 0, 2*Math.PI);
-      c.fillStyle = '#41291e4f'; c.fill();
+    function cube({ n, tint }) {
+      c.save(); c.translate(n.x, n.y);
       for (const [face, shade] of cubeFaces) {
         c.fillStyle = tint; c.fill(face); c.fillStyle = shade; c.fill(face);
-        c.strokeStyle = '#592f266c'; c.lineWidth = .067; c.stroke(face);
+        c.strokeStyle = '#4a283099'; c.lineWidth = .7; c.stroke(face);
       }
-      c.beginPath(); c.moveTo(-.93,-.5); c.lineTo(0,-.12); c.lineTo(.93,-.5); ink('#fff2c683', .08);
-      c.beginPath(); c.moveTo(-.76,.03); c.quadraticCurveTo(-.5,.05,-.19,.29); ink('#6d392645', .06);
+      c.beginPath(); c.moveTo(-7, -8); c.lineTo(0, -4.2); c.lineTo(7, -8); ink('#fff3ccba', .72);
+      c.beginPath(); c.moveTo(-5.8, -3.7); c.quadraticCurveTo(-3.35, -3.4, -1, -1.4); ink('#6d39265a', .6);
       c.restore();
     }
     function paint(time) {
@@ -446,13 +485,20 @@
         edge(path[i - 1], path[i], chosen ? '#fff6a4' : '#b9e0da', 5);
       }
       layout ??= labelLayout();
-      if (beacon) { radar(time); tagLeader(); }
+      const standing = new Map(layout.pawns.map(p => [p.n.id, p]));
+      // Painter's order for both kinds of wooden pieces is their contact point,
+      // not their projected top or the player/region index.
+      const pieces = depthOrder.flatMap(n => {
+        const p = standing.get(n.id);
+        if (p) return [p];
+        return Object.hasOwn(state.souvenirs, n.id) ? [{ n, tint:SOUVENIRS[state.souvenirs[n.id]].hex }] : [];
+      });
+      if (beacon) radar(time, standing.get(beacon.node.id));
       for (const port of ports) {
         const b = portBox(port);
         banner(port.label, b.x, b.y, b.w, b.h, '#fffefa');
       }
-      labels(reachable);
-      for (const n of Object.values(nodes)) {
+      for (const n of depthOrder) {
         const legal = reachable.has(n.id), focus = preview === n.id;
         if (legal) {
           const wave = movePulse ? (Math.sin(time / 245) + 1) / 2 : .45;
@@ -475,10 +521,12 @@
           c.fillStyle = '#294458'; c.fill(); ink('#fff0ca', 1);
           text(n.cubesAt + '+', n.x + 15, n.y + 15.5, '800 10px system-ui', '#fff8e1');
         }
-        if (Object.hasOwn(state.souvenirs, n.id)) {
-          cube(n.x, n.y + .4, radius * .73, SOUVENIRS[state.souvenirs[n.id]].hex);
-        } else disk(n.x, n.y, radius * .24, '#856c53');
+        if (!Object.hasOwn(state.souvenirs, n.id)) disk(n.x, n.y, radius * .24, '#856c53');
       }
+      for (const p of pieces) castShadow(p.n.x, p.n.y, p.scale ? 42 * p.scale : 15, p.scale ? 12 * p.scale : 7.5);
+      if (beacon) tagLeader();
+      labels(reachable);
+      for (const p of pieces) { if (p.scale) pawn(p); else cube(p); }
       if (chosen) chosen.slice(1).forEach((id, index) => {
         const n = nodes[id], r = radius * .82;
         // If a trail revisits a stop, show the final visit's step number there.
@@ -486,8 +534,7 @@
         disk(n.x - r * 1.8, n.y - r * 1.7, r, '#215346', '#fff6ba', 2);
         text(index + 1, n.x - r * 1.8, n.y - r * 1.7, `bold ${r * 1.2}px system-ui`, '#fffada');
       });
-      state.players.forEach((p, i) => { if (p.at && i !== beacon?.seat) pawn(nodes[p.at], i); });
-      if (beacon) { pawn(beacon.node, beacon.seat, layout.active.pawn); beaconTag(); }
+      if (beacon) beaconTag();
       c.restore();
       if (animate) request();
     }
@@ -496,13 +543,25 @@
       const r = canvas.getBoundingClientRect(), localX = e.clientX - r.left, localY = e.clientY - r.top;
       const px = (localX - x) / s, py = (localY - y) / s;
       if (!atlasContext.isPointInPath(oval, px, py)) return null;
-      const label = layout?.entries.find(({ box: b }) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
+      const contains = b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
+      const tag = layout?.active?.tag;
+      if (tag && contains(tag.box)) return beacon.node.id;
+      const label = layout?.entries.find(({ box }) => contains(box));
       if (label) return label.n.id;
       const max = Math.min(e.pointerType === 'touch' ? 23 : 17, Math.max(9, s * 24));
       let best = max, id = null;
-      for (const n of Object.values(nodes)) {
-        const d = Math.hypot(x + n.x * s - localX, y + n.y * s - localY);
+      for (const n of depthOrder) {
+        const d = Math.hypot(n.x - px, n.y - py) * s;
         if (d < best) { best = d; id = n.id; }
+      }
+      // A tall figure can project over a neighboring stop. A direct hit on a
+      // printed stop center always wins, even if part of its cube is obscured.
+      if (best < radius * .72 * s) return id;
+      // Else a hit on the actual silhouette selects that figure's stop. Check
+      // front pieces first; shadows never intercept a click.
+      for (let i = (layout?.pawns.length ?? 0) - 1; i >= 0; i--) {
+        const p = layout.pawns[i];
+        if (contains(p.bounds) && atlasContext.isPointInPath(trekkerShape, (px - p.n.x) / p.scale, (py - p.n.y) / p.scale)) return p.n.id;
       }
       return id;
     }

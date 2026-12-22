@@ -209,10 +209,10 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-cardback>*{position:relative}
 .trek-cardback small{color:#264855;background:#ffebbfeb;padding:1px 3px;border-radius:2px;font:800 8px system-ui;letter-spacing:.1em}
 .trek-cardback b{display:grid;place-items:center;font:700 22px/1 var(--trek-serif);width:62%;aspect-ratio:1;background:#ffeccc62;border-radius:50%;text-shadow:0 1px #ffeecc,0 -1px #ffeecc}
-.trek-atlas{grid-area:board;min-width:0;background:#2a3029;border:1px solid #b28b58;border-radius:13px;box-shadow:0 5px 12px #130c08a6;overflow:hidden}
+.trek-atlas{grid-area:board;min-width:0;background:linear-gradient(125deg,#62432a38,#44302770),url('/assets/trekking/tabletop.webp') center/100% auto #825737;border:1px solid #b28b58;border-radius:13px;box-shadow:0 5px 12px #130c0859;overflow:hidden}
 .trek-maphead{padding:5px 12px;color:#f4d29a;font-size:10px;letter-spacing:.12em;font-weight:800;background:linear-gradient(90deg,#4b3224,#30372d);border-radius:12px 12px 0 0}
 .trek-maphead span:last-child{color:#e6d5b9;font-size:9px}
-.trek-board{position:relative;background:linear-gradient(125deg,#62432a45,#44302785),url('/assets/trekking/tabletop.webp') center/100% auto #825737;overflow:hidden}
+.trek-board{position:relative;overflow:hidden}
 .trek-board canvas{width:100%;height:auto;aspect-ratio:1440/836;touch-action:pan-y;cursor:default}
 .trek-mapfoot{grid-area:route;border:1px solid #775940;border-radius:8px;background:#282d26;padding:5px 7px;font-size:12px}
 .trek-map-tools{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
@@ -390,7 +390,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
   .trek-seat .trek-cube{width:7px;height:7px}
   .trek-atlas{min-height:0;border:0;box-shadow:none;background:transparent}
   .trek-maphead{display:none}
-  .trek-board{display:grid;place-items:center;height:100%;container-type:size;background:radial-gradient(ellipse,#203c37,transparent 72%)}
+  .trek-board{display:grid;place-items:center;height:100%;container-type:size}
   .trek-board canvas{width:min(100cqw,calc(100cqh * 1440 / 836));height:auto;max-width:100%;touch-action:auto}
   .trek-sideboard{grid-area:notes;display:grid;grid-template-areas:"guide" "route" "log" "finish";gap:4px;align-content:start;min-height:0;min-width:0;overflow:auto;scrollbar-width:thin}
   .trek-guide{padding:5px;gap:3px}

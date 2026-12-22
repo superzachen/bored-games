@@ -75,12 +75,18 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     const viewport = (width, height, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile });
     await viewport(1440, 900);
     // Record actual canvas lettering, not just the DOM index, on each resize.
-    await run(`(()=>{const draw=CanvasRenderingContext2D.prototype.fillText;
-      window.atlasText=new Map(); CanvasRenderingContext2D.prototype.fillText=function(t,x,y,...args){
+    await run(`(()=>{const proto=CanvasRenderingContext2D.prototype, draw=proto.fillText, clear=proto.clearRect;
+      window.atlasText=new Map(); window.pawnOrder=[];
+      proto.clearRect=function(...args){
+        if(this.canvas.closest('.trek-board')) { atlasText.clear(); pawnOrder.length=0; }
+        return clear.apply(this,args);
+      };
+      proto.fillText=function(t,x,y,...args){
         if(this.canvas.closest('.trek-board')) {
           const matrix=this.getTransform(), point=matrix.transformPoint({x,y});
           const size=Number(this.font.match(/([\\d.]+)px/)?.[1]);
           atlasText.set(t,{x:point.x,y:point.y,w:(Math.ceil(this.measureText(t).width)+12)*matrix.a,h:Math.ceil(size+6)*matrix.d});
+          if(typeof t==='number') pawnOrder.push(t);
         }
         return draw.call(this,t,x,y,...args);
       };})()`);
@@ -153,7 +159,14 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     await wait(`atlasText.has('P1 HERE')`);
     assert.equal(await run(`document.querySelector('[data-act="ping-self"]').hidden`), true);
     await click('.trek-guide [data-act="reveal"]');
-    await wait(`atlasText.has('YOU')`);
+    await wait(`atlasText.has('YOU') && pawnOrder.length===5`);
+    const standing = await run(`(()=>{
+      const c=document.querySelector('.trek-board canvas'), n=TrekkingMap.nodes.na;
+      const badge=atlasText.get(1), tag=atlasText.get('YOU');
+      return {order:pawnOrder,onStop:Math.abs(badge.x-c.width*n.x/TrekkingMap.width)<1,
+        badgeAboveBase:badge.y<c.height*n.y/TrekkingMap.height-8, tagAbovePawn:tag.y<badge.y};
+    })()`);
+    assert.deepEqual(standing, { order: [3,1,4,5,2], onStop:true, badgeAboveBase:true, tagAbovePawn:true });
     const startingAt = 'At: North America Airport (North America)';
     assert.equal(await run(`document.querySelector('.trek-turn [data-part="selfPosition"]').textContent`), startingAt);
     assert.equal(await run(`document.querySelector('.trek-seat.active .trek-seat-position').textContent`), startingAt);
@@ -172,10 +185,13 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Fly/);
     await click('.trek-guide [data-act="skip"]');
     assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Move/);
-    await run(`(()=>{const c=document.querySelector('#trekking-stage canvas'), r=c.getBoundingClientRect(), n=TrekkingMap.nodes.na;
-      const {width:w,height:h}=TrekkingMap, s=Math.min(r.width/w,r.height/h);
-      c.dispatchEvent(new MouseEvent('click',{clientX:r.x+(r.width-w*s)/2+n.x*s,clientY:r.y+(r.height-h*s)/2+n.y*s}));})()`);
-    assert.match(await run(`document.querySelector('.trek-notice:not([hidden])')?.textContent`), /Select Trek cards/);
+    for (const lift of [37, 0]) {
+      await run(`(()=>{const c=document.querySelector('#trekking-stage canvas'), r=c.getBoundingClientRect(), n=TrekkingMap.nodes.na;
+        const {width:w,height:h}=TrekkingMap, s=Math.min(r.width/w,r.height/h);
+        document.querySelector('.trek-notice').hidden=true;
+        c.dispatchEvent(new MouseEvent('click',{clientX:r.x+(r.width-w*s)/2+n.x*s,clientY:r.y+(r.height-h*s)/2+(n.y-${lift})*s}));})()`);
+      assert.match(await run(`document.querySelector('.trek-notice:not([hidden])')?.textContent`), /Select Trek cards/);
+    }
     assert.equal(await run(`document.querySelectorAll('.trek-itinerary .trek-face').length`), 3);
     await click('[data-act="card"]');
     assert.match(await run(`document.querySelector('.trek-selection').textContent`), /Selected: \d+ legs? · \d+ reachable/);
@@ -256,6 +272,22 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     await guest.wait(`document.querySelector('.trek-turn strong')?.textContent.includes('Choose an airport')`);
     await guest.wait(`[...document.querySelectorAll('.trek-poster img,.trek-award-art img')].every(img => img.complete && img.naturalWidth > 0)`);
     assert.ok(await guest.run(`(()=>{const atlas=new Image();atlas.src='/assets/trekking/atlas.webp';return atlas.decode().then(()=>atlas.naturalWidth===2880);})()`));
+    // Banff's center sits under the projected neck of a Trekker at Yellowstone.
+    // Clicking the printed marker must still select Banff, not Yellowstone.
+    assert.equal(await run(`(async()=>{
+      const canvas=document.createElement('canvas');
+      canvas.style.cssText='position:fixed;left:0;top:0;width:720px;height:418px';
+      document.body.append(canvas);
+      let choice;
+      const chart=TrekkingCanvas.mount(canvas,()=>{},id=>{choice=id;});
+      const state=TrekkingRules.newTrekking(2,()=>.42);
+      state.players[0].at='can'; state.players[1].at='yel';
+      chart.update({state,own:true,reachable:new Map()});
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const r=canvas.getBoundingClientRect(), n=TrekkingMap.nodes.ban;
+      canvas.dispatchEvent(new MouseEvent('click',{clientX:r.x+n.x/2,clientY:r.y+n.y/2}));
+      chart.destroy(); canvas.remove(); return choice;
+    })()`), 'ban');
     // Deterministic payment cases without relying on the random market or hand.
     assert.deepEqual(await run(`(()=>{
       const root=document.createElement('div'); document.body.append(root);
