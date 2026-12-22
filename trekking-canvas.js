@@ -22,10 +22,8 @@
     ['fuj', 'Grand Canyon →', 1406, 317], ['syd', 'Salar de Uyuni →', 1377, 656],
   ];
   const tilePositions = [[222,221],[558,588],[658,119],[783,392],[1001,201],[1165,615]];
-  const regionNames = [[250,151],[500,560],[699,94],[762,355],[1000,154],[1167,675]];
+  const regionNames = [[250,151],[364,584],[699,94],[761,367],[1000,154],[1167,675]];
   const oceanNames = [['PACIFIC OCEAN', 125, 407], ['NORTH ATLANTIC', 510, 358], ['SOUTH ATLANTIC', 621, 553], ['INDIAN OCEAN', 947, 593], ['PACIFIC OCEAN', 1294, 390]];
-  // Two preferred callouts keep these labels out of neighboring continents' routes.
-  const callouts = { ang: [485, 421], giz: [841, 325] };
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   // Small screen-printed motifs. All are original paths, with no runtime art dependencies.
   const motifs = {
@@ -161,14 +159,48 @@
     const routeNetwork = new Path2D();
     for (const path of routes.values()) routeNetwork.addPath(path);
     atlasContext.lineWidth = 12; // Includes a small margin around printed routes for tag placement.
+    // Compute hit rectangles from the fixed print once. Pawn silhouettes, route
+    // state, pointer state and viewport scale never enter the lettering geometry.
+    const lettering = depthOrder.map(n => {
+      const { dx, dy, lines } = n.print;
+      const x = n.x + dx, y = n.y + dy, leading = 16;
+      const font = n.airport ? 'italic 650 14px system-ui' : '650 15px system-ui';
+      c.font = font;
+      const widths = lines.map(line => c.measureText(line).width + 4);
+      const rows = lines.map((line, i) => {
+        const center = y + (i - (lines.length - 1) / 2) * leading;
+        return { line, center, box: { x:x - widths[i] / 2, y:center - leading / 2, w:widths[i], h:leading } };
+      });
+      const w = Math.max(...widths), h = lines.length * leading;
+      const box = { x:x - w / 2, y:y - h / 2, w, h };
+      const bx = Math.max(box.x, Math.min(n.x, box.x + w)), by = Math.max(box.y, Math.min(n.y, box.y + h));
+      const d = Math.hypot(bx - n.x, by - n.y);
+      const leader = d > 16 ? [n.x + (bx - n.x) * 11 / d, n.y + (by - n.y) * 11 / d, bx, by] : null;
+      return { n, font, x, rows, box, leader };
+    });
+    const tagObstacles = [
+      ...lettering.map(entry => entry.box),
+      ...ports.map(portBox),
+      ...tilePositions.map(([x, y]) => ({ x:x - 44, y:y - 12, w:88, h:49 })),
+      ...depthOrder.flatMap(n => [
+        { x:n.x - 13, y:n.y - 13, w:26, h:26 },
+        { x:n.x - 24, y:n.y - 22, w:18, h:18 },
+        ...(n.cubesAt > 2 ? [{ x:n.x + 4, y:n.y + 8, w:22, h:16 }] : []),
+      ]),
+      ...regionNames.map(([x, y], i) => {
+        c.font = 'bold 23px Georgia';
+        const w = c.measureText(regions[i].name.toUpperCase()).width;
+        return { x:x - w / 2, y:y - 11, w, h:22 };
+      }),
+    ];
     function innerBoard({ x, y, w, h }) {
       return [[x - 4, y - 4], [x + w + 4, y - 4], [x - 4, y + h + 4], [x + w + 4, y + h + 4]]
         .every(([px, py]) => atlasContext.isPointInPath(oval, px, py));
     }
-    function banner(str, x, y, w, h, fill, type = '650 15px system-ui') {
-      c.fillStyle = '#15364070'; c.beginPath(); c.roundRect(x, y + 2, w, h, 3); c.fill();
-      c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, 3); c.fill();
-      text(str, x + w / 2, y + h / 2, type, '#1d3039');
+    function wrapTab(port) {
+      const { x, y, w, h } = portBox(port);
+      c.fillStyle = '#faecd0e8'; c.beginPath(); c.roundRect(x, y + 2, w, h - 4, 2); c.fill();
+      text(port.label, x + w / 2, y + h / 2, '650 14px system-ui', '#203840');
     }
     function portBox(port) {
       return { x: port.x - (port.x > W / 2 ? port.w : 0), y: port.y - 11, w: port.w, h: 22 };
@@ -205,118 +237,46 @@
         const gap = scale * 8 + extra + Math.min(w / (2 * Math.abs(dx)), h / (2 * Math.abs(dy)));
         return {x:hx + dx * gap - w / 2, y:hy + dy * gap - h / 2, w, h};
       })).filter(box => innerBoard(box) && !blocked.some(b => overlap(box, b)));
-      const above = candidates.filter(box => box.y + h <= pawn.bounds.y && Math.abs(box.x + w / 2 - hx) <= 55);
-      const box = above.find(avoidsRoutes) ?? above[0] ?? candidates.find(avoidsRoutes) ?? candidates[0];
-      return { tag: box && { box, type, caption, hx, hy } };
-    }
-    function labelLayout() {
-      // Keep space for pawns, setup badges, step numbers, tabs and live HTML overprints.
-      const stops = Object.values(nodes);
-      const markers = stops.flatMap(n => [
-        {x:n.x - 13, y:n.y - 13, w:26, h:26},
-        {x:n.x - 24, y:n.y - 22, w:18, h:18},
-        ...(n.cubesAt > 2 ? [{x:n.x + 4, y:n.y + 8, w:22, h:16}] : []),
-      ]);
-      const reserved = [...ports.map(portBox), ...tilePositions.map(([x, y]) => ({x:x - 44, y:y - 12, w:88, h:49}))];
-      c.font = 'bold 23px Georgia';
-      for (const [i, [x, y]] of regionNames.entries()) {
-        const w = c.measureText(regions[i].name.toUpperCase()).width;
-        reserved.push({ x: x - w / 2, y: y - 11, w, h: 22 });
+      function clearLeader(box) {
+        const [x, y] = leaderStart(box, hx, hy);
+        const count = Math.ceil(Math.hypot(hx - x, hy - y) / 4);
+        for (let i = 1; i < count; i++) {
+          const step = i / count;
+          const point = { x:x + step * (hx - x) - 2, y:y + step * (hy - y) - 2, w:4, h:4 };
+          if (lettering.some(entry => overlap(point, entry.box))) return false;
+        }
+        return true;
       }
+      const distance = box => {
+        const [x, y] = leaderStart(box, hx, hy);
+        return Math.hypot(hx - x, hy - y);
+      };
+      candidates.sort((a, b) => distance(a) - distance(b));
+      const near = candidates.filter(box => distance(box) < 56);
+      const clear = near.filter(clearLeader);
+      const above = clear.filter(box => box.y + h <= pawn.bounds.y);
+      const box = above.find(avoidsRoutes) ?? above[0] ?? clear.find(avoidsRoutes) ?? clear[0] ?? near[0] ?? candidates[0];
+      return { tag: box && { box, type, caption, hx, hy, leader:clear.includes(box) } };
+    }
+    function pieceLayout() {
       const pawns = standingPawns();
-      const fixed = [...markers, ...reserved, ...pawns.map(p => p.bounds)];
-      const active = beaconLayout(pawns.find(p => p.active), fixed);
-      if (active?.tag) {
-        const { x, y, w, h } = active.tag.box;
-        fixed.push({x:x - 3, y:y - 3, w:w + 6, h:h + 6});
-      }
-      // Search several deterministic orders. In close hubs a single greedy pass
-      // can send the last label halfway across the ocean despite room nearby.
-      const preferred = s >= .39 ? Math.max(15, Math.min(17, 9.5 / s)) : 15;
-      let best;
-      for (const size of new Set([preferred, 15, 14])) {
-        const type = `650 ${size}px system-ui`;
-        c.font = type;
-        const pinned = [], keepClear = [...fixed], choices = [];
-        for (const n of stops) {
-          if (!callouts[n.id]) continue;
-          const entry = labelChoices(n, keepClear, size, stops);
-          const [x, y] = callouts[n.id];
-          const box = { x: x - entry.w / 2, y: y - entry.h / 2, w: entry.w, h: entry.h };
-          if (innerBoard(box) && !keepClear.some(b => overlap(b, box))) {
-            pinned.push({ n, str: entry.str, box });
-            keepClear.push({ x: box.x - 3, y: box.y - 3, w: box.w + 6, h: box.h + 6 });
-          }
-        }
-        for (const n of stops) {
-          if (!pinned.some(p => p.n === n)) choices.push(labelChoices(n, keepClear, size, stops));
-        }
-        const nearCount = a => a.boxes.filter(b => b.cost < 72).length;
-        const narrow = [...choices].sort((a, b) => nearCount(a) - nearCount(b));
-        const long = [...choices].sort((a, b) => b.str.length - a.str.length);
-        for (const order of [narrow, long, [...choices].reverse(), choices]) {
-          const first = placeLabels(order);
-          const retry = placeLabels([...first.trouble, ...order.filter(a => !first.trouble.includes(a))]);
-          for (const attempt of [first, retry]) {
-            if (!best || attempt.cost < best.cost) best = { entries: [...pinned, ...attempt.entries], cost: attempt.cost, type, active, pawns };
-          }
-        }
-        if (best.entries.length === stops.length) return best;
-      }
-      return best;
+      const active = beaconLayout(pawns.find(p => p.active), [...tagObstacles, ...pawns.map(p => p.bounds)]);
+      return { pawns, active };
     }
-    function labelChoices(n, fixed, size, stops) {
-      const str = n.airport ? n.label.replace(' ✈', '') : n.name;
-      const w = Math.ceil(c.measureText(str).width) + 12, h = Math.ceil(size + 6);
-      const nearby = stops.filter(m => m !== n && Math.hypot(n.x - m.x, n.y - m.y) < 150);
-      const boxes = [];
-      for (const gap of [16, 25, 37, 53, 72, 94, 124, 165, 211]) {
-        const offsets = [];
-        for (const dx of [-.85, -.65, -.5, -.35, -.15].map(k => k * w).concat(9, -w - 9)) {
-          offsets.push([dx, gap], [dx, -gap - h]);
-        }
-        for (const dy of [-.5*h, -h-6, 6]) offsets.push([gap, dy], [-gap-w, dy]);
-        for (const [dx, dy] of offsets) {
-          const box = { x: n.x + dx, y: n.y + dy, w, h };
-          if (!innerBoard(box) || fixed.some(b => overlap(b, box))) continue;
-          const tx = Math.max(dx, Math.min(0, dx + w)), ty = Math.max(dy, Math.min(0, dy + h));
-          const d = Math.hypot(tx, ty);
-          const crossed = nearby.some(m => {
-            const px = m.x - n.x, py = m.y - n.y, along = (px * tx + py * ty) / d;
-            return along > 9 && along < d && Math.abs(px * ty - py * tx) / d < 11;
-          });
-          // Favor short, direct leaders, especially those that don't pass another pin.
-          box.cost = d + (crossed ? 45 : 0) + Math.hypot(dx + w/2, dy + h/2) * .11;
-          boxes.push(box);
-        }
+    function printStops() {
+      for (const { leader } of lettering) {
+        if (!leader) continue;
+        c.beginPath(); c.moveTo(leader[0], leader[1]); c.lineTo(leader[2], leader[3]);
+        ink('#f9ebcebf', 1.8); ink('#27434b9e', .85);
       }
-      return { n, str, w, h, boxes: boxes.sort((a, b) => a.cost - b.cost) };
-    }
-    function placeLabels(ordered) {
-      const entries = [], trouble = [], blocked = [];
-      let cost = 0;
-      for (const entry of ordered) {
-        const { n, str, boxes } = entry;
-        const box = boxes.find(b => !blocked.some(p => overlap(p, b)));
-        if (!box) {
-          trouble.push(entry); cost += 1e6; continue;
+      c.textBaseline = 'middle'; c.textAlign = 'center';
+      c.fillStyle = '#132f3a'; c.strokeStyle = '#fff3d9f0'; c.lineWidth = 2.7;
+      for (const { font, x, rows } of lettering) {
+        c.font = font;
+        for (const { line, center } of rows) {
+          c.strokeText(line, x, center);
+          c.fillText(line, x, center);
         }
-        if (box.cost > 84) trouble.push(entry);
-        cost += box.cost ** 2;
-        blocked.push({ x: box.x - 3, y: box.y - 3, w: box.w + 6, h: box.h + 6 });
-        entries.push({ n, box, str });
-      }
-      return { entries, trouble, cost };
-    }
-    function labels(reachable) {
-      for (const { n, box: {x, y, w, h} } of layout.entries) {
-        const bx = Math.max(x, Math.min(n.x, x + w)), by = Math.max(y, Math.min(n.y, y + h));
-        const d = Math.hypot(bx - n.x, by - n.y);
-        c.beginPath(); c.moveTo(n.x + (bx - n.x) * 11 / d, n.y + (by - n.y) * 11 / d);
-        c.lineTo(bx, by); ink('#163748a0', 2.5); ink('#eff7e8c9', 1);
-      }
-      for (const { n, box: {x, y, w, h}, str } of layout.entries) {
-        banner(str, x, y, w, h, preview === n.id ? '#fff3a6' : reachable.has(n.id) ? '#efffb8' : '#fffefa', layout.type);
       }
     }
     function regionTiles(state) {
@@ -352,11 +312,14 @@
         ring(base * (1.05 + t * 1.18), `rgba(255,191,76,${.96 - t * .73})`, 3.5);
       }
     }
+    function leaderStart({ x, y, w, h }, hx, hy) {
+      return [Math.max(x + 3, Math.min(x + w - 3, hx)), Math.max(y + 3, Math.min(y + h - 3, hy))];
+    }
     function tagLeader() {
       const tag = layout.active?.tag;
-      if (!tag) return;
-      const { box: {x, y, w, h}, hx, hy } = tag;
-      c.beginPath(); c.moveTo(Math.max(x + 3, Math.min(x + w - 3, hx)), Math.max(y + 3, Math.min(y + h - 3, hy)));
+      if (!tag?.leader) return;
+      const { box, hx, hy } = tag;
+      c.beginPath(); c.moveTo(...leaderStart(box, hx, hy));
       c.lineTo(hx, hy); ink('#263037', Math.max(5, 2.2 / s)); ink('#ffe199', Math.max(2.2, 1.1 / s));
     }
     function beaconTag() {
@@ -484,7 +447,7 @@
         edge(path[i - 1], path[i], '#174a51', 10);
         edge(path[i - 1], path[i], chosen ? '#fff6a4' : '#b9e0da', 5);
       }
-      layout ??= labelLayout();
+      layout ??= pieceLayout();
       const standing = new Map(layout.pawns.map(p => [p.n.id, p]));
       // Painter's order for both kinds of wooden pieces is their contact point,
       // not their projected top or the player/region index.
@@ -493,11 +456,9 @@
         if (p) return [p];
         return Object.hasOwn(state.souvenirs, n.id) ? [{ n, tint:SOUVENIRS[state.souvenirs[n.id]].hex }] : [];
       });
-      if (beacon) radar(time, standing.get(beacon.node.id));
-      for (const port of ports) {
-        const b = portBox(port);
-        banner(port.label, b.x, b.y, b.w, b.h, '#fffefa');
-      }
+      for (const port of ports) wrapTab(port);
+      if (beacon) { radar(time, standing.get(beacon.node.id)); tagLeader(); }
+      printStops();
       for (const n of depthOrder) {
         const legal = reachable.has(n.id), focus = preview === n.id;
         if (legal) {
@@ -524,8 +485,6 @@
         if (!Object.hasOwn(state.souvenirs, n.id)) disk(n.x, n.y, radius * .24, '#856c53');
       }
       for (const p of pieces) castShadow(p.n.x, p.n.y, p.scale ? 42 * p.scale : 15, p.scale ? 12 * p.scale : 7.5);
-      if (beacon) tagLeader();
-      labels(reachable);
       for (const p of pieces) { if (p.scale) pawn(p); else cube(p); }
       if (chosen) chosen.slice(1).forEach((id, index) => {
         const n = nodes[id], r = radius * .82;
@@ -546,7 +505,7 @@
       const contains = b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
       const tag = layout?.active?.tag;
       if (tag && contains(tag.box)) return beacon.node.id;
-      const label = layout?.entries.find(({ box }) => contains(box));
+      const label = lettering.find(({ rows }) => rows.some(({ box }) => contains(box)));
       if (label) return label.n.id;
       const max = Math.min(e.pointerType === 'touch' ? 23 : 17, Math.max(9, s * 24));
       let best = max, id = null;

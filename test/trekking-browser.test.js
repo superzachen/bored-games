@@ -74,25 +74,31 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     const { run, wait, click, send } = host;
     const viewport = (width, height, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile });
     await viewport(1440, 900);
-    // Record actual canvas lettering, not just the DOM index, on each resize.
+    // Record the actual printed lines and their backing-pixel boxes, not just the data.
     await run(`(()=>{const proto=CanvasRenderingContext2D.prototype, draw=proto.fillText, clear=proto.clearRect;
-      window.atlasText=new Map(); window.pawnOrder=[];
+      const frames=new WeakMap(), main=()=>document.querySelector('#trekking-stage .trek-board canvas');
+      const frame=canvas=>frames.get(canvas ?? main());
+      Object.defineProperties(window,{
+        atlasText:{get:()=>frame()?.lines}, pawnOrder:{get:()=>frame()?.pawns},
+      });
+      window.atlasPrint=(canvas)=>Object.values(TrekkingMap.nodes)
+        .flatMap(n=>n.print.lines.map(line=>({id:n.id,line,...frame(canvas)?.lines.get(line)})));
       proto.clearRect=function(...args){
-        if(this.canvas.closest('.trek-board')) { atlasText.clear(); pawnOrder.length=0; }
+        if(this.canvas.closest('.trek-board')) frames.set(this.canvas,{lines:new Map(),pawns:[]});
         return clear.apply(this,args);
       };
       proto.fillText=function(t,x,y,...args){
-        if(this.canvas.closest('.trek-board')) {
+        const frame=frames.get(this.canvas);
+        if(frame) {
           const matrix=this.getTransform(), point=matrix.transformPoint({x,y});
-          const size=Number(this.font.match(/([\\d.]+)px/)?.[1]);
-          atlasText.set(t,{x:point.x,y:point.y,w:(Math.ceil(this.measureText(t).width)+12)*matrix.a,h:Math.ceil(size+6)*matrix.d});
-          if(typeof t==='number') pawnOrder.push(t);
+          frame.lines.set(t,{x:point.x,y:point.y,w:(this.measureText(t).width+4)*matrix.a,h:16*matrix.d});
+          if(typeof t==='number') frame.pawns.push(t);
         }
         return draw.call(this,t,x,y,...args);
       };})()`);
     const select = async id => run(`(()=>{const p=document.querySelector('#trek-stop');p.value=${JSON.stringify(id)};p.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await click('[data-game="6"]');
-    const labels = `Object.values(TrekkingMap.nodes).every(n=>atlasText.has(n.airport ? n.label.replace(' ✈','') : n.name))`;
+    const labels = `atlasPrint().every(row=>Number.isFinite(row.x))`;
     const fittingBuffer = `(()=>{const c=document.querySelector('.trek-board canvas');if(!c)return false;
       const r=c.getBoundingClientRect(), d=devicePixelRatio;
       return c.width===Math.round(r.width*d) && c.height===Math.round(r.height*d);
@@ -105,16 +111,19 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
       })))()`), board = l['board canvas'];
       assert.ok(Math.abs(board.width / board.height - 1440 / 836) < .003);
       const collisions = await run(`(()=>{
-        const stops=Object.values(TrekkingMap.nodes).map(n=>n.airport ? n.label.replace(' ✈','') : n.name);
-        return stops.flatMap((name,i)=>{
-          const a=atlasText.get(name);
-          return stops.slice(i+1).filter(other=>{
-            const b=atlasText.get(other);
-            return Math.abs(a.x-b.x)<(a.w+b.w)/2 && Math.abs(a.y-b.y)<(a.h+b.h)/2;
-          }).map(other=>[name,other]);
-        });
+        const rows=atlasPrint(), canvas=document.querySelector('.trek-board canvas');
+        const sx=canvas.width/TrekkingMap.width, sy=canvas.height/TrekkingMap.height;
+        const overlap=(a,b)=>Math.abs(a.x-b.x)<(a.w+b.w)/2 && Math.abs(a.y-b.y)<(a.h+b.h)/2;
+        const markers=Object.values(TrekkingMap.nodes).flatMap(n=>[
+          {id:n.id+' marker',x:n.x*sx,y:n.y*sy,w:20*sx,h:20*sy},
+          ...(n.cubesAt>2?[{id:n.id+' setup badge',x:(n.x+15)*sx,y:(n.y+15.5)*sy,w:20*sx,h:13*sy}]:[]),
+        ]);
+        return rows.flatMap((a,i)=>[
+          ...rows.slice(i+1).filter(b=>a.id!==b.id && overlap(a,b)).map(b=>[a.line,b.line]),
+          ...markers.filter(m=>overlap(a,m)).map(m=>[a.line,m.id]),
+        ]);
       })()`);
-      assert.deepEqual(collisions, [], `no overlapping stop labels at ${width}×${height}`);
+      assert.deepEqual(collisions, [], `no overlapping stop labels or markers at ${width}×${height}`);
       assert.ok(l['tour-shelf'].bottom <= board.y && board.bottom < l.passport.y && board.bottom < l.market.y);
       const page = await run(`(()=>{const dialog=document.querySelector('#canvas-stage');return {html:document.documentElement.scrollHeight, tabletop:dialog.scrollHeight, width:dialog.scrollWidth};})()`);
       assert.ok(page.width <= width);
@@ -206,13 +215,15 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
     await wait(`innerWidth===390 && (${labels}) && atlasText.has('YOU')`);
     await checkLayout(390, 844, true);
+    const mobilePrint = await run('atlasPrint()');
     const point = await run(`(()=>{const c=document.querySelector('#trekking-stage canvas');c.scrollIntoView({block:'center',behavior:'instant'});
       const n=TrekkingMap.nodes[${JSON.stringify(goal)}], r=c.getBoundingClientRect();
-      const {x,y}=atlasText.get(n.airport?n.label.replace(' ✈',''):n.name);
+      const {x,y}=atlasText.get(n.print.lines[0]);
       return {x:r.x+x*r.width/c.width, y:r.y+y*r.height/c.height};})()`);
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await wait(`document.querySelector('.trek-turn strong').textContent.includes('Choose an action')`);
+    assert.deepEqual(await afterPaint('atlasPrint()'), mobilePrint, 'the printed map is unchanged after tapping a label to move');
     assert.equal(await run(`(()=>{const n=TrekkingMap.nodes[${JSON.stringify(goal)}];return document.querySelector('.trek-seat.active .trek-seat-position').textContent === 'At: '+n.name+' ('+TrekkingMap.regions[n.region].name+')';})()`), true);
     assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Take 1 Action/);
     await click('[data-act="index"]');
@@ -288,6 +299,50 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
       canvas.dispatchEvent(new MouseEvent('click',{clientX:r.x+n.x/2,clientY:r.y+n.y/2}));
       chart.destroy(); canvas.remove(); return choice;
     })()`), 'ban');
+    // Sample every drawn line through hover, two actual moves, and the intervening turn change.
+    const prints = await run(`(async()=>{
+      const wrap=document.createElement('div'), canvas=document.createElement('canvas');
+      wrap.className='trek-board'; wrap.append(canvas); document.body.append(wrap);
+      canvas.style.cssText='position:fixed;left:0;top:0;width:720px;height:418px';
+      let viewed;
+      const chart=TrekkingCanvas.mount(canvas,id=>{viewed=id;},()=>{});
+      const state=TrekkingRules.newTrekking(2,()=>.42);
+      state.phase='move'; state.turnNumber=1;
+      state.players[0].at='eif'; state.players[1].at='wal';
+      state.players.forEach((p,i)=>{p.hand=[{id:'card'+i,color:'b',value:1}];});
+      const redraw=()=>chart.update({state,own:true,reachable:state.phase==='move' ? TrekkingRules.routesFrom(state,state.turn,1) : new Map()});
+      const after=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(atlasPrint(canvas)))));
+      const act=action=>{
+        const problem=TrekkingRules.trekkingAction(state,action);
+        if(problem) throw Error(problem);
+        redraw();
+      };
+      const hover=(x,y)=>{
+        const r=canvas.getBoundingClientRect();
+        canvas.dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',clientX:r.x+x,clientY:r.y+y}));
+      };
+      try {
+        redraw();
+        const start=await after();
+        const target=start.find(({line})=>line==='Sagrada');
+        hover(target.x*720/canvas.width,target.y*418/canvas.height);
+        const pointer=viewed, hovered=await after();
+        act({kind:'move',to:'sag',cards:['card0'],path:['eif','sag']});
+        const a=await after();
+        act({kind:'draw',card:'blind'}); act({kind:'draw',card:'blind'});
+        const handoff=await after();
+        act({kind:'move',to:'fuj',cards:['card1'],path:['wal','fuj']});
+        const b=await after();
+        return {start,hovered,a,handoff,b,pointer,stops:state.players.map(p=>p.at)};
+      } finally { chart.destroy(); wrap.remove(); }
+    })()`);
+    assert.equal(prints.pointer, 'sag');
+    assert.deepEqual(prints.stops, ['sag','fuj']);
+    assert.equal(new Set(prints.start.map(row=>row.id)).size, 54);
+    assert.ok(prints.start.every(row=>Number.isFinite(row.x) && Number.isFinite(row.y)));
+    for (const [point, snapshot] of Object.entries(prints).filter(([k]) => ['hovered', 'a', 'handoff', 'b'].includes(k))) {
+      assert.deepEqual(snapshot, prints.start, `unchanged label coordinates at ${point}`);
+    }
     // Deterministic payment cases without relying on the random market or hand.
     assert.deepEqual(await run(`(()=>{
       const root=document.createElement('div'); document.body.append(root);

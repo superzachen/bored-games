@@ -77,6 +77,69 @@
     col: [6, 17], fis: [10, 1], acr: [12, 13],
     giz: [-10, 13], pet: [12, 8], ter: [-11, 1], zha: [-9, 7],
   };
+  // Printed lettering: fixed dx/dy from the play marker to the text block's center.
+  // The optional strings are hard line breaks, not width-dependent wrapping.
+  const print = {
+    ban: [-19, -22],
+    yel: [-61, -27],
+    can: [-47, 23, 'Grand', 'Canyon'],
+    teo: [-72, 14],
+    chi: [-1, 34],
+    hav: [65, 5],
+    mal: [68, 0],
+    nia: [22, -40],
+    na: [37, -29],
+
+    gal: [-61, 19, 'Galápagos', 'Islands'],
+    ang: [-5, 30],
+    len: [81, -2, 'Lençóis', 'Maranhenses'],
+    chr: [56, 12, 'Christ the', 'Redeemer'],
+    igu: [-1, 28],
+    tor: [-66, 4, 'Torres', 'del Paine'],
+    sal: [-56, -13, 'Salar de', 'Uyuni'],
+    mac: [-68, -4],
+    sa: [9, -32],
+
+    moh: [-86, 11, 'Cliffs of', 'Moher'],
+    pre: [4, -34],
+    fis: [42, -88, "Fisherman's", 'Bastion'],
+    eif: [-60, 2],
+    sag: [-74, -4, 'Sagrada', 'Família'],
+    col: [-14, 59],
+    alh: [-55, 10],
+    acr: [105, -16, 'Acropolis', 'of Athens'],
+    eu: [1, -31],
+
+    jem: [-67, 15],
+    tim: [-55, 1],
+    giz: [-28, 38, 'Pyramids', 'of Giza'],
+    pet: [50, 17],
+    ser: [71, 4],
+    vic: [-65, -11, 'Victoria', 'Falls'],
+    kru: [50, -1],
+    tab: [-52, 19, 'Table', 'Mountain'],
+    af: [66, 18],
+
+    kre: [56, -16, 'Kremlin &', 'Red Square'],
+    cap: [82, -61],
+    wal: [48, -47, 'Great Wall', 'of China'],
+    ter: [-22, -78, 'Terracotta', 'Army'],
+    fuj: [44, -27],
+    zha: [69, -1],
+    taj: [-55, -9],
+    mys: [-57, 3, 'Mysore', 'Palace'],
+    as: [3, -26],
+
+    bag: [-2, 44, 'Bagan', 'Temples'],
+    hal: [64, 18],
+    wat: [-56, 36],
+    bor: [-61, 9],
+    ulu: [12, -21],
+    ree: [51, -13, 'Great Barrier', 'Reef'],
+    syd: [76, -8, 'Sydney', 'Opera House'],
+    mil: [-55, 15, 'Milford', 'Sound'],
+    oc: [-33, 24],
+  };
   // id, title, short label, minimum players for a cube, Tour pips, VP.
   // Trek pips: b water, g nature, p culture, r photo, y adventure.
   const list = [
@@ -142,7 +205,9 @@
   ];
   const nodes = Object.fromEntries(list.map(([id, name, label, cubesAt, pips, vp], i) => {
     const [lon, lat, anchorX, anchorY] = geography[id], [dx, dy] = offsets[id] ?? [0, 0];
+    const [labelDx, labelDy, ...lines] = print[id];
     return [id, {
+      print: { dx: labelDx, dy: labelDy, lines: lines.length ? lines : [cubesAt ? name : label.replace(' ✈', '')] },
       id, name, lon, lat, anchorX, anchorY, x: anchorX + dx, y: anchorY + dy, label, cubesAt, pips, vp,
       region: Math.floor(i / 9), airport: !cubesAt, neighbors: [],
     }];
