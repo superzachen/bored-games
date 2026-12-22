@@ -132,7 +132,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 
 /* Trekking: the full table scrolls on narrow screens; desktop fits it to the viewport. */
 .canvas-stage:has(#trekking-stage:not([hidden])){overflow:auto;overscroll-behavior:contain;scrollbar-color:#9a734d #2e1e19}
-#trekking-stage{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"header" "guide" "tours" "board" "route" "log" "finish" "rail" "dock";gap:10px;align-content:start;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));color:#f5e8cf;--trek-gold:#edc995;--trek-muted:#d9c5a8;--trek-serif:Georgia,'Times New Roman',serif;background:radial-gradient(ellipse at 46% 8%,#b16d3a30,transparent 66%),repeating-linear-gradient(1deg,#d7804212 0 1px,transparent 1px 6px),repeating-linear-gradient(0deg,#3b281f 0 120px,#211611 122px,#4e3224 124px,#422a20 245px)}
+#trekking-stage{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"header" "guide" "tours" "board" "route" "log" "finish" "rail" "dock";gap:10px;align-content:start;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));color:#f5e8cf;--trek-gold:#edc995;--trek-muted:#d9c5a8;--trek-serif:Georgia,'Times New Roman',serif;background:radial-gradient(ellipse at 50% 30%,#f4c48542,#3a20135c 85%),url('/assets/trekking/tabletop.webp') center top/cover #95623d}
 .trek-header{grid-area:header;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
 .trek-header>.trek-tools{grid-column:2;grid-row:1;justify-content:end}
 .trek-panel-top,.trek-maphead{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -169,7 +169,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-seats{grid-template-columns:repeat(auto-fit,minmax(63px,1fr))}
 .trek-award{overflow:hidden;text-align:center;border-radius:6px;background:#f6e4bd;color:#402b22;box-shadow:0 3px 4px #1a100d;border:1px solid #d6a971}
 .trek-award-art{background:radial-gradient(ellipse,#fff0bf77,transparent 72%),color-mix(in srgb,var(--award) 72%,#281c21);height:49px}
-.trek-award-art svg{width:100%;height:100%}
+
 .trek-award>div+div{padding:3px 2px 4px}
 .trek-award h3{margin:0;font:700 11px/1.05 var(--trek-serif)}
 .trek-award b{font-size:9px;border-radius:20px;background:#dbb366;padding:1px 3px}
@@ -181,7 +181,10 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-pawn{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid #f4d3a680;border-radius:45% 45% 35% 35%;background:linear-gradient(135deg,#fff5ca60,transparent 47%,#150e1577),var(--pawn);box-shadow:0 1px 2px #16100c;color:white;font-size:10px}
 .trek-seat .trek-cubes{gap:4px;margin-top:4px;font-size:10px}
 .trek-cubes>span{display:flex;align-items:center;gap:2px}
-.trek-cube{display:inline-block;width:11px;height:11px;flex:none;border-radius:2px;background:linear-gradient(#fff5c78c 0 20%,transparent 24%),linear-gradient(to left,#38211673 0 21%,transparent 25%),var(--cube);border:1px solid #51362399;box-shadow:inset 1px 0 #fff5d570,1px 2px 2px #31281f9c;vertical-align:middle}
+.trek-cube{position:relative;display:inline-block;width:11px;height:11px;flex:none;vertical-align:middle;filter:drop-shadow(1px 2px 1px #261c17ae)}
+.trek-cube::before,.trek-cube::after{content:"";position:absolute;inset:0}
+.trek-cube::before{clip-path:polygon(0 23%,50% 0,100% 23%,100% 76%,50% 100%,0 76%);background:linear-gradient(90deg,#6d45113b 50%,#2518297d 50%),var(--cube)}
+.trek-cube::after{clip-path:polygon(0 23%,50% 0,100% 23%,50% 49%);background:linear-gradient(145deg,#fff0c7df,#ffefbd46),var(--cube)}
 .trek-panel{min-width:0;padding:7px 9px;border:1px solid #775940;border-radius:9px;background:linear-gradient(150deg,#3c3025,#26231c);box-shadow:0 2px 5px #120e0a80,inset 0 1px #ffe3ad13}
 .trek-panel p:not(.eyebrow){margin:4px 0;color:#ead9be;font-size:12px}
 .trek-bottom{grid-area:dock;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;min-width:0}
@@ -193,23 +196,23 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 #trekking-stage .trek-hand .button:disabled{opacity:.84}
 #trekking-stage .trek-hand .button[aria-pressed="true"]{outline:2px solid #f5d17e;outline-offset:2px;transform:translateY(-3px)}
 .trek-face,.trek-cardback{--card-w:clamp(50px,6vw,68px);position:relative;display:grid;place-items:center;width:var(--card-w);aspect-ratio:2/3;border:2px solid #ffefc8;border-radius:7px;box-shadow:0 3px #1b120e,0 5px 5px #1b120e85}
-.trek-face{color:#231c27;background:radial-gradient(ellipse at 80% 22%,#fff9de8c,transparent 58%),radial-gradient(ellipse at 5% 85%,#fff9de6f,transparent 56%),repeating-linear-gradient(155deg,#f8efe829 0 1px,transparent 1px 5px),linear-gradient(145deg,transparent,#1e243c77),var(--ink)}
-.trek-face::before{content:"";position:absolute;inset:3px;border:1px solid #fff6d68c;border-radius:4px;pointer-events:none}
-.trek-corner{position:absolute;top:3px;left:5px;font:900 19px/1 var(--trek-serif);color:#25202a;text-shadow:0 1px #fff5d8}
-.trek-corner.opposite{inset:auto 5px 3px auto;transform:rotate(180deg)}
-.trek-ticket-type{position:absolute;bottom:14px;text-transform:uppercase;color:#fff8de;text-shadow:0 1px 2px #21171b,0 0 2px #21171b;letter-spacing:.08em;font:800 7px/1 system-ui}
-.trek-emblem{display:grid;place-items:center;width:62%;aspect-ratio:1;border-radius:50%;background:#fff9e7;border:3px double #88735e;box-shadow:0 0 0 2px #fff7e56e}
+.trek-face{color:#2a2330;background:var(--wash) center/100% 100% #f4dfb1}
+.trek-face::before{content:"";position:absolute;inset:2px;border:1px solid #fff6d66b;border-radius:4px;pointer-events:none}
+.trek-corner{position:absolute;top:3px;left:5px;font:900 19px/1 var(--trek-serif);color:#25202a;text-shadow:1px 0 #fff2c6,-1px 0 #fff2c6,0 1px #fff2c6,0 -1px #fff2c6}
+.trek-corner.opposite{inset:auto 4px 2px auto;transform:rotate(180deg);font-size:14px}
+.trek-ticket-type{position:absolute;bottom:16px;text-transform:uppercase;color:#fff8de;text-shadow:0 1px 2px #21171b,0 0 2px #21171b;letter-spacing:.08em;font:800 7px/1 system-ui}
+.trek-emblem{display:grid;place-items:center;width:60%;aspect-ratio:1;translate:0 -5%;border-radius:50%;background:#fff9e7;border:3px double #88735e;box-shadow:0 0 0 2px #fff7e56e,0 2px 3px #43302c6e}
 .trek-emblem svg,.trek-pip svg{width:75%;height:75%}
 #trekking-stage [data-act="blind"]{padding:0;background:none;border:0}
-.trek-cardback{overflow:hidden;border:0;padding:5px;color:#244a50;background:repeating-linear-gradient(135deg,#a43e40 0 5px,#eee0b6 5px 10px,#367287 10px 15px,#eee0b6 15px 20px)}
-.trek-cardback::before{content:"";position:absolute;inset:4px;border:1px solid #695d4c;background:repeating-linear-gradient(0deg,#f7e7be,#f7e7be 3px,#f3e1b8 4px);border-radius:4px}
+.trek-cardback{overflow:hidden;border:0;padding:5px;color:#244a50;background:url('/assets/trekking/airmail.webp') center/100% 100% #f3e2ba}
+.trek-air-count{background:#fff1cb;border:1px solid #986845;border-radius:12px;padding:0 3px;font-weight:800;line-height:1.25}
 .trek-cardback>*{position:relative}
-.trek-cardback small{color:#315360;font:800 8px system-ui;letter-spacing:.1em}
-.trek-cardback b{display:grid;place-items:center;font:700 24px/1 var(--trek-serif);width:72%;aspect-ratio:1;border:2px dashed #b17659;border-radius:50%}
+.trek-cardback small{color:#264855;background:#ffebbfeb;padding:1px 3px;border-radius:2px;font:800 8px system-ui;letter-spacing:.1em}
+.trek-cardback b{display:grid;place-items:center;font:700 22px/1 var(--trek-serif);width:62%;aspect-ratio:1;background:#ffeccc62;border-radius:50%;text-shadow:0 1px #ffeecc,0 -1px #ffeecc}
 .trek-atlas{grid-area:board;min-width:0;background:#2a3029;border:1px solid #b28b58;border-radius:13px;box-shadow:0 5px 12px #130c08a6;overflow:hidden}
 .trek-maphead{padding:5px 12px;color:#f4d29a;font-size:10px;letter-spacing:.12em;font-weight:800;background:linear-gradient(90deg,#4b3224,#30372d);border-radius:12px 12px 0 0}
 .trek-maphead span:last-child{color:#e6d5b9;font-size:9px}
-.trek-board{position:relative;background:radial-gradient(ellipse,#254c4b,#1b3232);overflow:hidden}
+.trek-board{position:relative;background:linear-gradient(125deg,#62432a45,#44302785),url('/assets/trekking/tabletop.webp') center/100% auto #825737;overflow:hidden}
 .trek-board canvas{width:100%;height:auto;aspect-ratio:1440/836;touch-action:pan-y;cursor:default}
 .trek-mapfoot{grid-area:route;border:1px solid #775940;border-radius:8px;background:#282d26;padding:5px 7px;font-size:12px}
 .trek-map-tools{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
@@ -220,7 +223,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-index{width:min(620px,calc(100% - 24px));padding:16px;color:#f5ddad;font-size:13px}
 .trek-index-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin-top:8px}
 .trek-index ul{padding-left:14px;margin:3px 0 0;color:#fff1db}
-.trek-passport{position:relative;display:grid;grid-template-columns:1fr auto;gap:9px;padding:13px 10px;margin-top:12px;color:#392c22;border:2px solid #582e20;border-radius:17px;background:repeating-linear-gradient(138deg,#956b421e 0 1px,transparent 1px 4px),linear-gradient(130deg,#d4a260,#ae7544 65%,#855134);box-shadow:0 4px 7px #160e0baa,inset 0 0 0 4px #75472155}
+.trek-passport{position:relative;display:grid;grid-template-columns:1fr auto;gap:9px;padding:13px 10px;margin-top:12px;color:#392c22;border:2px solid #582e20;border-radius:17px;background:linear-gradient(125deg,#efba8730,#5a302c5c),url('/assets/trekking/suitcase.webp') center/cover #a9794a;box-shadow:0 4px 7px #160e0baa,inset 0 0 0 4px #75472155}
 .trek-passport::before{content:"";position:absolute;inset:5px;border:1px dashed #ffe3ab8c;border-radius:11px;pointer-events:none}
 .trek-passport::after{content:"";position:absolute;top:-15px;left:50%;translate:-50% 0;width:86px;height:16px;border:5px solid #a56d40;border-bottom:0;border-radius:10px 10px 0 0;box-shadow:0 -2px #e1ae71,inset 0 2px #442919;pointer-events:none}
 .trek-passport-title{padding:6px;border-radius:5px;background:linear-gradient(135deg,#fae6bd,#ddba85);align-self:start}
@@ -230,7 +233,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-stamps span{padding:2px 5px;color:#63432b;font-size:9px;border:1px dashed #825338;border-radius:5px;background:#fff5d854}
 .trek-stamps .stamped{color:#7f2c24;border:2px double #9b4638;font-weight:800}
 .trek-trays{display:grid;gap:3px;align-content:center}
-.trek-tray{display:grid;grid-template-columns:58px repeat(4,22px) 33px;gap:3px;align-items:center;color:#fff1d2;font-size:10px;padding:2px 4px;border-radius:4px;background:color-mix(in srgb,var(--cube,#a14327) 44%,#3b291c)}
+.trek-tray{display:grid;grid-template-columns:58px repeat(4,22px) 33px;gap:3px;align-items:center;color:#fff1d2;font-size:10px;padding:2px 4px;border-radius:4px;background:linear-gradient(#1e100e52,transparent 45%,#f3c0872e),color-mix(in srgb,var(--cube,#a14327) 34%,#55372b);box-shadow:inset 0 1px 2px #2b170f80,inset 0 -1px #e3ae7066}
 .trek-tray>b{line-height:1.1}
 .trek-tray>b small{font-size:9px}
 .trek-slot,.trek-overflow-cubes{height:22px;display:grid;place-items:center;background:color-mix(in srgb,var(--cube) 29%,#2b211e);border:1px solid #1c1413;border-radius:3px;box-shadow:inset 0 1px 3px #271c1599;font-size:9px}
@@ -258,7 +261,8 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-tour{position:relative;display:flex;flex-direction:column;min-width:0;min-height:clamp(120px,15vw,184px);background:#f7e6bd;color:#362719;border:1px solid #c79b62;border-radius:8px;overflow:hidden;box-shadow:0 4px 6px #1c100d}
 .trek-tour.affordable{outline:2px solid #8be4b5}
 .trek-poster{position:relative;flex:1;min-height:65px;overflow:hidden;background:var(--stamp)}
-.trek-poster svg{display:block;position:absolute;width:100%;height:100%;inset:0}
+.trek-poster img,.trek-award-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 61%}
+.trek-poster img{position:absolute;inset:0}
 .trek-poster h4{position:absolute;inset:0 0 auto;margin:0;padding:5px 25px 6px 5px;font:800 clamp(8px,1.3vw,16px)/1.02 var(--trek-serif);color:#fffbe4;background:linear-gradient(90deg,#20292de6,#20292d94)}
 .trek-region-badge{position:absolute;top:4px;right:4px;width:18px;aspect-ratio:1;display:grid;place-items:center;color:#fff7da;background:color-mix(in srgb,var(--stamp) 72%,#1c2630);border:1px solid #fff0c5;border-radius:50%;font-size:11px}
 .trek-bonus{position:absolute;right:5px;bottom:5px;width:29px;aspect-ratio:1;display:grid;place-content:center;text-align:center;border:3px double #ffe6a0;border-radius:50%;background:radial-gradient(at 30% 20%,#f9b368,#aa4434);box-shadow:0 3px 4px #221716b5;color:#fff9cd;font:800 14px/.9 var(--trek-serif)}
@@ -428,8 +432,8 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
   .trek-stock{flex-wrap:nowrap}
   .trek-face,.trek-cardback{--card-w:clamp(36px,5.65dvh,58px)}
   .trek-corner{font-size:15px;left:3px}
-  .trek-corner.opposite{right:3px}
-  .trek-ticket-type{bottom:10px;font-size:6px}
+  .trek-corner.opposite{right:2px;font-size:11px}
+  .trek-ticket-type{bottom:12px;font-size:6px}
   .trek-cardback small{font-size:6px}
   .trek-itinerary{grid-column:auto;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin}
   .trek-itinerary .trek-handrow{display:block}

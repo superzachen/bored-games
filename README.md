@@ -70,8 +70,15 @@ and [licensed first-edition digital board/card reference](https://boardgamearena
 The public rulebook copy’s three-player cube recipe conflicts with the physical
 board’s 42 usable spaces; this table follows the [42-cube setup reference](https://playheavenlygames.com/wp-content/uploads/2023/05/65dd7-trekking_the_world_quick_rules_guide-1.pdf)
 (10 yellow, 11 blue, 11 red, 10 white). Each of the five Trek suits contains seven
-1s, five 2s and three 3s. Region tokens come in pairs from 2 to 6 VP. The atlas
-and card illustrations are original Bored Games artwork.
+1s, five 2s and three 3s. Region tokens come in pairs from 2 to 6 VP.
+
+The original Bored Games atlas uses public-domain [Natural Earth](https://www.naturalearthdata.com/)
+1:50m coastlines (via [World Atlas](https://github.com/topojson/world-atlas)),
+admin areas and shaded relief, rendered in a Robinson projection. Small dots
+and leader lines show the geographic anchors of painted stops whose pieces
+are offset to make room. The locally painted atlas, 48 Tour illustrations,
+Trek faces and tabletop surfaces are bundled as WebP in `assets/trekking/` and
+pre-cached by the service worker; the game needs no map or image service.
 
 ## Deploy online (free on Render)
 

@@ -1,20 +1,9 @@
 // Fixed, high-DPI atlas with original artwork. Native route controls mirror its choices.
 (() => {
-  const M = TrekkingMap, { width: W, height: H, nodes, edges, regions, islands, wraps } = M;
+  const M = TrekkingMap, { width: W, height: H, nodes, edges, regions, wraps } = M;
   const { SOUVENIRS } = TrekkingRules;
   const PAWNS = ['#c04d44', '#4c80b9', '#427b5b', '#9062a4', '#99641d'];
-  // Round the surveyed coastline corners while retaining the inlets, capes and islands.
-  function coastline(outline) {
-    const points = outline.split(' ').map(pair => pair.split(',').map(Number));
-    const path = new Path2D();
-    const near = (a, b) => a.map((v, i) => v + (b[i] - v) * .32);
-    for (const [i, point] of points.entries()) {
-      const entry = near(point, points.at(i - 1)), exit = near(point, points[(i + 1) % points.length]);
-      if (i) path.lineTo(...entry); else path.moveTo(...entry);
-      path.quadraticCurveTo(...point, ...exit);
-    }
-    path.closePath(); return path;
-  }
+  let backdrop; // Shared across tables; only requested when Trekking is opened.
   const edgeKey = (a, b) => [a, b].sort().join('-');
   const wrapKeys = new Set(wraps.map(ab => edgeKey(...ab)));
   const bows = { 'moh-nia': -66, 'chr-tim': 65, 'kru-ulu': 61, 'kre-wal': 60, 'cap-mys': -44, 'hal-ree': 43, 'bor-wat': 37, 'ang-hav': -22, 'ang-gal': -26, 'fuj-ter': 29, 'mil-syd': -46, 'bor-ulu': 26, 'moh-pre': -35 };
@@ -25,8 +14,11 @@
     ['can', '← Mount Fuji', 31, 317], ['sal', '← Sydney Opera House', 48, 588],
     ['fuj', 'Grand Canyon →', 1406, 317], ['syd', 'Salar de Uyuni →', 1377, 656],
   ];
-  const tilePositions = [[268,143],[417,574],[672,94],[650,481],[935,148],[1149,694]];
-  const regionNames = [[241,104],[392,475],[612,76],[620,448],[915,108],[1155,801]];
+  const tilePositions = [[222,221],[558,588],[658,119],[783,392],[1001,201],[1165,615]];
+  const regionNames = [[250,151],[500,560],[699,94],[762,355],[1000,154],[1167,675]];
+  const oceanNames = [['PACIFIC OCEAN', 125, 407], ['NORTH ATLANTIC', 510, 358], ['SOUTH ATLANTIC', 621, 553], ['INDIAN OCEAN', 947, 593], ['PACIFIC OCEAN', 1294, 390]];
+  // Two preferred callouts keep these labels out of neighboring continents' routes.
+  const callouts = { ang: [485, 421], giz: [841, 325] };
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   // Small screen-printed motifs. All are original paths, with no runtime art dependencies.
   const motifs = {
@@ -34,21 +26,29 @@
     ship: 'M0 44H85L71 57H15Z M17 40H68V33H54V25H45V33H17Z M29 28V0H33V28Z M35 3L54 19H35Z',
     penguin: 'M12 50Q0 45 9 24Q12 21 17 18Q14 4 25 2Q37 0 39 11L50 16L40 19Q34 23 39 30Q47 48 36 52L42 57L32 57L28 53H18L17 57H7Z',
     elk: 'M0 21Q18 13 40 21L50 6L59 8L61 18L54 24L50 20L46 40H40L41 27L21 29L14 40H9L12 28Z M51 9L44 2L45 0L53 5L57 0L60 1L56 10Z',
-    palm: 'M36 55Q40 27 34 15Q24 18 10 35Q7 18 25 12Q9 8 0 15Q9 0 27 6Q36 0 47 5Q56 7 64 19Q54 14 44 14Q55 23 55 38Q43 20 38 18Q46 29 46 55Z',
-    castle: 'M0 49V11H8V5H14V11H21V26H35V13H39L47 0L55 13H59V25H72V11H79V5H85V11H93V49H53V38Q47 31 41 38V49Z',
     elephant: 'M0 37L4 16Q9 4 33 6Q47 4 55 14Q72 7 79 18L79 39Q83 45 90 36Q91 46 80 49Q71 50 70 39L66 29L59 32L59 51H51L48 34H25L22 50H14L14 30L8 32L4 39Z',
-    pagoda: 'M0 50H86L63 40L57 30H73L55 21L51 14H64L48 8L43 0L38 8L22 14H35L30 21L13 30H29L23 40Z',
+    bear: 'M3 35Q3 22 14 19Q21 6 35 9Q54 7 67 17L75 15Q75 7 82 12Q89 9 90 18L101 24L101 31L87 34L77 31L72 42L66 50H56L59 39L48 37L44 50H31L34 42L22 38L15 49H5L10 37Z',
+    llama: 'M5 23L14 29Q25 22 44 26L53 27Q58 18 60 9L62 0L66 7L70 0L72 8L82 11L83 17L70 19L69 34L59 43L61 64H53L51 47L32 47L28 64H22L24 44L16 39Z',
+    panda: 'M3 38Q-1 21 16 16Q28 10 45 19Q46 12 54 11Q50 4 57 1Q63 -3 67 7Q77 6 82 11Q89 5 92 10Q96 15 89 21Q93 37 81 41L77 52H66L63 43L43 42L38 50H29L28 40L18 39L17 49H5Z M66 22Q60 20 60 25Q63 31 68 27Z M79 24Q83 21 85 25Q84 32 79 30Z',
     roo: 'M0 38Q31 38 39 26Q37 18 46 14L57 6L57 0L62 6L66 2L66 11L76 17L71 22L60 18L54 31L64 39L61 43L49 39L43 47L55 49L55 53H30L35 42Q20 44 0 38Z',
   };
   const silhouette = Object.fromEntries(Object.entries(motifs).map(([key, d]) => [key, new Path2D(d)]));
+  const cubeFaces = [
+    ['M-1 -.52L0 -.11V1.04L-1 .59Z', '#7c3f0928'],
+    ['M0 -.11L1 -.52V.59L0 1.04Z', '#291c3c72'],
+    ['M-1 -.52L0 -1.01L1 -.52L0 -.11Z', '#fff1c7aa'],
+  ].map(([d, shade]) => [new Path2D(d), shade]);
 
   function mount(canvas, onInspect, onChoose) {
-    const land = [...regions.map(r => [coastline(r.outline), r.land]), ...islands.map(([shape, i]) => [coastline(shape), regions[i].land])];
+    if (!backdrop) {
+      backdrop = new Image();
+      backdrop.src = '/assets/trekking/atlas.webp';
+    }
     const events = new AbortController();
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const paper = document.createElement('canvas');
     const atlasContext = paper.getContext('2d');
-    let c = atlasContext;
+    let c = canvas.getContext('2d');
     let model, beacon, positions, visible = true, pingAt = -Infinity, pingTimer, preview, picked;
     let frame = 0, s = 1, x = 0, y = 0, layout, lastDraw = 0;
     const pingDuration = 1250;
@@ -101,64 +101,45 @@
       for (const [letter, dx, dy] of [['N',0,-75], ['E',75,0], ['S',0,75], ['W',-75,0]]) text(letter, cx + dx, cy + dy, 'bold 16px Georgia', '#274b57');
     }
     function paintAtlas() {
-      c.save(); c.clip(oval);
-      const water = c.createRadialGradient(W * .48, H * .38, 125, W * .49, H * .42, W * .61);
-      water.addColorStop(0, '#64b7cc'); water.addColorStop(.54, '#4aa3be'); water.addColorStop(1, '#2d7d99');
-      c.fillStyle = water; c.fillRect(0, 0, W, H);
-      // Graticule and fine offset shoreline strokes add depth without obscuring routes.
-      for (let i = 32; i < W; i += 64) {
-        c.beginPath(); c.moveTo(W / 2 + (i - W / 2) * .82, 12); c.quadraticCurveTo(i, H / 2, W / 2 + (i - W / 2) * .91, H - 12);
-        ink('#194a712d', 1);
+      // Composite the immutable print once at 2×, then reuse it under the live pieces.
+      const live = c; c = atlasContext;
+      c.save(); c.scale(2, 2); c.clip(oval);
+      c.fillStyle = '#297f91'; c.fillRect(0, 0, W, H);
+      if (backdrop.naturalWidth) c.drawImage(backdrop, 0, 0, W, H);
+      for (const [key, x, y, k] of [
+        ['bear',264,174,.82], ['llama',532,546,.72], ['elk',735,133,.55],
+        ['elephant',734,432,.7], ['panda',1036,239,.76], ['roo',1166,514,.63],
+        ['ship',574,367,.78], ['ship',1285,321,.58],
+        ['whale',91,483,.94], ['whale',955,608,.74],
+        ['penguin',770,680,.76], ['penguin',817,701,.47], ['penguin',850,686,.65],
+      ]) {
+        c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = '#19394686';
+        c.fill(silhouette[key], 'evenodd'); c.restore();
       }
-      for (let i = 38; i < H; i += 60) {
-        c.beginPath(); c.moveTo(12, i); c.quadraticCurveTo(W / 2, i + (i - H / 2) * .09, W - 12, i); ink('#305f682e', 1);
-      }
-      for (const [width, color] of [[40,'#a0dfd728'], [25,'#a0dfd733'], [13,'#aadfd74d'], [4,'#ffeab18a']]) {
-        c.lineWidth = width; c.strokeStyle = color;
-        for (const [shape] of land) c.stroke(shape);
-      }
-      for (const [shape, fill] of land) {
-        c.fillStyle = fill; c.fill(shape);
-        c.save(); c.clip(shape);
-        const wash = c.createLinearGradient(0, 22, W * .22, H * .62);
-        wash.addColorStop(0, '#fff5c841'); wash.addColorStop(.65, '#fbebc010'); wash.addColorStop(1, '#461f481d');
-        c.fillStyle = wash; c.fillRect(0, 0, W, H);
-        c.lineWidth = 7; c.strokeStyle = '#faf0cb7c'; c.stroke(shape); c.restore();
-        c.lineWidth = 1.45; c.strokeStyle = '#685e42bd'; c.stroke(shape);
-      }
-      // Sparse engraved hatching and wave marks, drawn rather than embedded as an image.
-      for (let i = 0; i < 1000; i++) {
-        const tx = (i * 227.9) % (W - 36) + 18, ty = (i * 127.17) % (H - 36) + 18;
-        c.fillStyle = i % 2 ? '#25404c16' : '#fff4ce2b'; c.fillRect(tx, ty, 2 + i % 4, 1);
-      }
-      for (let i = 0; i < 24; i++) {
-        const wx = (i * 317) % 1260 + 90, wy = (i * 173) % 675 + 90;
-        if (land.some(([shape]) => c.isPointInPath(shape, wx, wy))) continue;
-        c.beginPath(); c.moveTo(wx - 9, wy); c.quadraticCurveTo(wx - 4, wy - 4, wx, wy);
-        c.quadraticCurveTo(wx + 4, wy + 4, wx + 9, wy); ink('#38656050', 1.2);
-      }
-      for (const [key, x, y, k] of [['elk',121,148,1.2], ['palm',387,521,.8], ['castle',661,155,.68], ['elephant',608,545,1], ['pagoda',875,226,1], ['roo',1212,647,.92], ['ship',454,353,.66], ['ship',1280,443,.9], ['whale',83,522,1.05], ['whale',871,638,.8], ['penguin',776,767,.72], ['penguin',813,779,.48]]) {
-        c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = '#133e5747'; c.fill(silhouette[key]); c.restore();
-      }
-      compass(199, 655);
-      for (const [title, lx, ly] of M.oceanNames) text([...title].join(' '), lx, ly, 'italic 16px Georgia', '#143c53');
+      compass(213, 687);
+      for (const [title, lx, ly] of oceanNames) text([...title].join(' '), lx, ly, 'italic 15px Georgia', '#d5ead899');
       for (const [i, r] of regions.entries()) {
         const [x, y] = regionNames[i];
-        text(r.name.toUpperCase(), x, y, 'bold 23px Georgia', i === 4 ? '#5c4314' : '#fff2cb');
+        text(r.name.toUpperCase(), x, y, 'bold 23px Georgia', '#2b4248bf');
+        text(r.name.toUpperCase(), x, y - 1, 'bold 23px Georgia', '#fff2cb');
       }
-      text('✦  T H E   W O R L D  ✦', 719, 813, 'bold 20px Georgia', '#edf5da');
-      c.lineWidth = 8; c.strokeStyle = '#ecda9bd9'; c.stroke(oval);
+      text('A N T A R C T I C A', 685, 721, 'bold 17px Georgia', '#456166');
+      text('✦   T H E   W O R L D   ✦', 720, 775, 'bold 23px Georgia', '#fff2cb');
+      text('R O B I N S O N   P R O J E C T I O N', 720, 801, '600 10px system-ui', '#f1e2bf');
+      for (const [w, color] of [[20,'#224b58'], [13,'#f6d58f'], [7,'#8d573a'], [3,'#f4ddab']]) {
+        c.lineWidth = w; c.strokeStyle = color; c.stroke(oval);
+      }
       c.restore();
-      c.lineWidth = 2; c.strokeStyle = '#173c48'; c.stroke(oval);
-      c.font = 'bold 14px system-ui';
-      for (const port of ports) port.w = Math.ceil(c.measureText(port.label).width) + 16;
+      c = live;
     }
-    paper.width = W; paper.height = H; paintAtlas();
+    paper.width = W * 2; paper.height = H * 2; paintAtlas();
+    on(backdrop, 'load', () => { paintAtlas(); request(); });
+    c.font = 'bold 14px system-ui';
+    for (const port of ports) port.w = Math.ceil(c.measureText(port.label).width) + 16;
     const routes = new Map(edges.map(([a, b]) => [edgeKey(a, b), routePath(a, b)]));
     const routeNetwork = new Path2D();
     for (const path of routes.values()) routeNetwork.addPath(path);
     atlasContext.lineWidth = 12; // Includes a small margin around printed routes for tag placement.
-    c = canvas.getContext('2d');
     function innerBoard({ x, y, w, h }) {
       return [[x - 4, y - 4], [x + w + 4, y - 4], [x - 4, y + h + 4], [x + w + 4, y + h + 4]]
         .every(([px, py]) => atlasContext.isPointInPath(oval, px, py));
@@ -231,41 +212,83 @@
         const { x, y, w, h } = active.tag.box;
         fixed.push({x:x - 3, y:y - 3, w:w + 6, h:h + 6});
       }
-      // Let desktop labels grow on a shorter chart. If a hub is too crowded, give its
-      // missing labels first choice of positions before reducing the lettering a little.
-      const preferred = s >= .39 ? Math.max(15, Math.min(20, 9.5 / s)) : 15;
-      const rank = n => n.id === 'mil' ? 100 : n.name.length;
-      const ordered = stops.sort((a, b) => rank(b) - rank(a));
+      // Search several deterministic orders. In close hubs a single greedy pass
+      // can send the last label halfway across the ocean despite room nearby.
+      const preferred = s >= .39 ? Math.max(15, Math.min(17, 9.5 / s)) : 15;
       let best;
-      for (const size of new Set([preferred, Math.max(15, preferred - 1), 15, 14])) {
-        const first = placeLabels(ordered, fixed, size);
-        if (first.entries.length === stops.length) return { ...first, active };
-        const retry = placeLabels([...first.missing, ...first.entries.map(({ n }) => n)], fixed, size);
-        if (retry.entries.length === stops.length) return { ...retry, active };
-        for (const attempt of [first, retry]) if (!best || attempt.entries.length > best.entries.length) best = attempt;
-      }
-      return { ...best, active };
-    }
-    function placeLabels(ordered, fixed, size) {
-      const entries = [], missing = [], blocked = [...fixed];
-      const type = `650 ${size}px system-ui`;
-      c.font = type;
-      for (const n of ordered) {
-        const str = n.airport ? n.label.replace(' ✈', '') : n.name;
-        const w = Math.ceil(c.measureText(str).width) + 12, h = Math.ceil(size + 6);
-        const candidates = n.id === 'mil' ? [[-w - 27, -h / 2]] : [];
-        for (const extra of [0, 10, 22, 39, 59, 88, 123, 155, 185, 215]) {
-          const g = radius + 6 + extra;
-          candidates.push([-w / 2, g], [-w / 2, -g - h], [g, -h / 2], [-w - g, -h / 2]);
-          for (const dx of [10, -w - 10, -w * .25, -w * .75, g / 2, -w - g / 2]) candidates.push([dx, g], [dx, -g - h]);
+      for (const size of new Set([preferred, 15, 14])) {
+        const type = `650 ${size}px system-ui`;
+        c.font = type;
+        const pinned = [], keepClear = [...fixed], choices = [];
+        for (const n of stops) {
+          if (!callouts[n.id]) continue;
+          const entry = labelChoices(n, keepClear, size, stops);
+          const [x, y] = callouts[n.id];
+          const box = { x: x - entry.w / 2, y: y - entry.h / 2, w: entry.w, h: entry.h };
+          if (innerBoard(box) && !keepClear.some(b => overlap(b, box))) {
+            pinned.push({ n, str: entry.str, box });
+            keepClear.push({ x: box.x - 3, y: box.y - 3, w: box.w + 6, h: box.h + 6 });
+          }
         }
-        const box = candidates.map(([dx, dy]) => ({ x: n.x + dx, y: n.y + dy, w, h }))
-          .find(r => innerBoard(r) && !blocked.some(b => overlap(b, r)));
-        if (!box) { missing.push(n); continue; }
+        for (const n of stops) {
+          if (!pinned.some(p => p.n === n)) choices.push(labelChoices(n, keepClear, size, stops));
+        }
+        const nearCount = a => a.boxes.filter(b => b.cost < 72).length;
+        const narrow = [...choices].sort((a, b) => nearCount(a) - nearCount(b));
+        const long = [...choices].sort((a, b) => b.str.length - a.str.length);
+        for (const order of [narrow, long, [...choices].reverse(), choices]) {
+          const first = placeLabels(order);
+          const retry = placeLabels([...first.trouble, ...order.filter(a => !first.trouble.includes(a))]);
+          for (const attempt of [first, retry]) {
+            if (!best || attempt.cost < best.cost) best = { entries: [...pinned, ...attempt.entries], cost: attempt.cost, type, active };
+          }
+        }
+        if (best.entries.length === stops.length) return best;
+      }
+      return best;
+    }
+    function labelChoices(n, fixed, size, stops) {
+      const str = n.airport ? n.label.replace(' ✈', '') : n.name;
+      const w = Math.ceil(c.measureText(str).width) + 12, h = Math.ceil(size + 6);
+      const nearby = stops.filter(m => m !== n && Math.hypot(n.x - m.x, n.y - m.y) < 150);
+      const boxes = [];
+      for (const gap of [16, 25, 37, 53, 72, 94, 124, 165, 211]) {
+        const offsets = [];
+        for (const dx of [-.85, -.65, -.5, -.35, -.15].map(k => k * w).concat(9, -w - 9)) {
+          offsets.push([dx, gap], [dx, -gap - h]);
+        }
+        for (const dy of [-.5*h, -h-6, 6]) offsets.push([gap, dy], [-gap-w, dy]);
+        for (const [dx, dy] of offsets) {
+          const box = { x: n.x + dx, y: n.y + dy, w, h };
+          if (!innerBoard(box) || fixed.some(b => overlap(b, box))) continue;
+          const tx = Math.max(dx, Math.min(0, dx + w)), ty = Math.max(dy, Math.min(0, dy + h));
+          const d = Math.hypot(tx, ty);
+          const crossed = nearby.some(m => {
+            const px = m.x - n.x, py = m.y - n.y, along = (px * tx + py * ty) / d;
+            return along > 9 && along < d && Math.abs(px * ty - py * tx) / d < 11;
+          });
+          // Favor short, direct leaders, especially those that don't pass another pin.
+          box.cost = d + (crossed ? 45 : 0) + Math.hypot(dx + w/2, dy + h/2) * .11;
+          boxes.push(box);
+        }
+      }
+      return { n, str, w, h, boxes: boxes.sort((a, b) => a.cost - b.cost) };
+    }
+    function placeLabels(ordered) {
+      const entries = [], trouble = [], blocked = [];
+      let cost = 0;
+      for (const entry of ordered) {
+        const { n, str, boxes } = entry;
+        const box = boxes.find(b => !blocked.some(p => overlap(p, b)));
+        if (!box) {
+          trouble.push(entry); cost += 1e6; continue;
+        }
+        if (box.cost > 84) trouble.push(entry);
+        cost += box.cost ** 2;
         blocked.push({ x: box.x - 3, y: box.y - 3, w: box.w + 6, h: box.h + 6 });
         entries.push({ n, box, str });
       }
-      return { entries, missing, type };
+      return { entries, trouble, cost };
     }
     function labels(reachable) {
       for (const { n, box: {x, y, w, h} } of layout.entries) {
@@ -283,7 +306,10 @@
         const owner = state.regionOwners[i], fill = owner == null ? '#f5dd9b' : '#a7cb9c';
         c.save(); c.translate(tx, ty); c.rotate(i % 2 ? .1 : -.1);
         c.beginPath(); c.moveTo(-26, 1); c.lineTo(-10, -4); c.lineTo(8, 1); c.lineTo(25, -4); c.lineTo(25, 19); c.lineTo(8, 24); c.lineTo(-10, 19); c.lineTo(-26, 24); c.closePath();
-        c.fillStyle = fill; c.fill(); ink('#775435', 1.5);
+        c.save(); c.shadowColor = '#14313a91'; c.shadowBlur = 4; c.shadowOffsetY = 3;
+        c.fillStyle = fill; c.fill(); c.restore(); ink('#775435', 1.5);
+        c.fillStyle = '#6f4c2c3a'; c.fill(new Path2D('M-10 -4L8 1V24L-10 19Z'));
+        c.fillStyle = '#fff9db66'; c.fill(new Path2D('M9 2L24 -3V18L9 22Z'));
         c.beginPath(); c.moveTo(-10, -4); c.lineTo(-10, 19); c.moveTo(8, 1); c.lineTo(8, 24); ink('#8c6949', 1.1);
         text('✦', 0, 10, 'bold 15px Georgia', '#825026');
         c.restore();
@@ -325,20 +351,46 @@
     function pawn(node, i, active) {
       const { x, y, r } = active || { x:node.x + radius * 1.4, y:node.y - radius * .37, r:radius * .97 };
       c.save(); c.translate(x, y);
-      c.beginPath(); c.ellipse(2, active ? 4 : 2, r * (active ? 1.35 : 1.13), r * .45, 0, 0, Math.PI * 2);
-      if (active) { c.shadowColor = '#10181d'; c.shadowBlur = 5; }
-      c.fillStyle = active ? '#101a20a6' : '#182a287a'; c.fill(); c.shadowBlur = 0;
-      const trim = active ? '#fff5c8' : '#dfd5bd';
-      const lacquer = c.createLinearGradient(-r, -r, r, 0);
-      lacquer.addColorStop(0, active ? '#fff6df' : '#dbd1bb'); lacquer.addColorStop(.31, PAWNS[i]); lacquer.addColorStop(1, '#262e35');
-      c.beginPath(); c.moveTo(-r, -r * .07); c.quadraticCurveTo(-r, -r * .78, -r * .37, -r * 1.25);
-      c.lineTo(r * .37, -r * 1.25); c.quadraticCurveTo(r, -r * .78, r, -r * .07);
-      c.quadraticCurveTo(0, r * .54, -r, -r * .07); c.closePath(); c.fillStyle = lacquer; c.fill();
-      if (active) ink('#573821', 5.5);
-      ink(trim, active ? 2.9 : 1.4);
-      if (active) disk(0, -r * 1.55, r * .73, '#604329');
-      disk(0, -r * 1.55, r * .63, lacquer, trim, active ? 2.7 : 1.4);
-      text(i + 1, 0, -r * .54, `bold ${r * 1.04}px system-ui`, '#fff'); c.restore();
+      c.save();
+      c.shadowColor = '#162a33b0'; c.shadowBlur = 4; c.shadowOffsetY = 2;
+      c.beginPath(); c.ellipse(2, 2, r * 1.12, r * .35, 0, 0, Math.PI * 2);
+      c.fillStyle = '#1727278f'; c.fill(); c.restore();
+      const tint = PAWNS[i], body = new Path2D();
+      body.moveTo(-.97*r, -.07*r);
+      body.bezierCurveTo(-1.04*r, -.48*r, -.49*r, -.83*r, -.39*r, -1.32*r);
+      body.quadraticCurveTo(0, -1.54*r, .39*r, -1.32*r);
+      body.bezierCurveTo(.49*r, -.83*r, 1.04*r, -.48*r, .97*r, -.07*r);
+      body.bezierCurveTo(.8*r, .35*r, -.8*r, .35*r, -.97*r, -.07*r);
+      body.closePath();
+      const lacquer = c.createLinearGradient(-r, -.56*r, r, -.24*r);
+      lacquer.addColorStop(0, '#403036'); lacquer.addColorStop(.22, tint);
+      lacquer.addColorStop(.37, '#eac49f'); lacquer.addColorStop(.52, tint);
+      lacquer.addColorStop(.75, tint); lacquer.addColorStop(1, '#302430');
+      c.fillStyle = lacquer; c.fill(body);
+      c.lineWidth = active ? 1.8 : 1.2; c.strokeStyle = '#3b2224'; c.stroke(body);
+      c.save(); c.clip(body);
+      for (let j = 0; j < 6; j++) {
+        c.beginPath(); c.moveTo(-r, r * (-.65 + j*.16));
+        c.bezierCurveTo(-.3*r, r * (-.45 + j*.16), .3*r, r * (-.58 + j*.16), r, r*(-.76 + j*.16));
+        ink(j % 2 ? '#f9d7b020' : '#48271727', .9);
+      }
+      c.restore();
+      const head = c.createRadialGradient(-r*.24, -r*1.93, .02*r, 0, -r*1.69, r*.66);
+      head.addColorStop(0, '#fff1ce'); head.addColorStop(.37, tint); head.addColorStop(.78, tint); head.addColorStop(1, '#3d2830');
+      disk(0, -r * 1.63, r * .62, head, '#412c2c', 1.4);
+      text(i + 1, 0, -r * .49, `bold ${r * .99}px system-ui`, '#fff8e5'); c.restore();
+    }
+    function cube(x, y, r, tint) {
+      c.save(); c.translate(x, y); c.scale(r, r);
+      c.beginPath(); c.ellipse(.13, .69, 1.15, .5, 0, 0, 2*Math.PI);
+      c.fillStyle = '#41291e4f'; c.fill();
+      for (const [face, shade] of cubeFaces) {
+        c.fillStyle = tint; c.fill(face); c.fillStyle = shade; c.fill(face);
+        c.strokeStyle = '#592f266c'; c.lineWidth = .067; c.stroke(face);
+      }
+      c.beginPath(); c.moveTo(-.93,-.5); c.lineTo(0,-.12); c.lineTo(.93,-.5); ink('#fff2c683', .08);
+      c.beginPath(); c.moveTo(-.76,.03); c.quadraticCurveTo(-.5,.05,-.19,.29); ink('#6d392645', .06);
+      c.restore();
     }
     function paint(time) {
       frame = 0;
@@ -360,12 +412,17 @@
       c.clearRect(0, 0, w, h);
       c.translate(x, y); c.scale(s, s);
       c.lineJoin = c.lineCap = 'round';
-      c.drawImage(paper, 0, 0);
+      c.drawImage(paper, 0, 0, W, H);
       c.save(); c.clip(oval);
       regionTiles(state);
       for (const [a, b] of edges) {
-        edge(a, b, '#163c50', 6);
-        edge(a, b, '#fff9e9', 3.2);
+        edge(a, b, '#24404c', 5);
+        edge(a, b, '#ffedc6', 2.7);
+      }
+      for (const n of Object.values(nodes)) {
+        if (n.x === n.anchorX && n.y === n.anchorY) continue;
+        c.beginPath(); c.moveTo(n.x, n.y); c.lineTo(n.anchorX, n.anchorY);
+        ink('#243c45', 1.8, [2, 2]); disk(n.anchorX, n.anchorY, 2.6, '#ffedcb', '#243c45');
       }
       const trails = new Set();
       for (const path of reachable.values()) {
@@ -419,13 +476,7 @@
           text(n.cubesAt + '+', n.x + 15, n.y + 15.5, '800 10px system-ui', '#fff8e1');
         }
         if (Object.hasOwn(state.souvenirs, n.id)) {
-          const {hex} = SOUVENIRS[state.souvenirs[n.id]], r = radius * .64;
-          c.save(); c.translate(n.x, n.y + 1);
-          c.fillStyle = '#34291758'; c.fillRect(-r + 2, -r + 3, r * 2, r * 2);
-          c.fillStyle = hex; c.fillRect(-r, -r, r * 2, r * 2);
-          c.fillStyle = '#462a285e'; c.fillRect(r * .42, -r, r * .58, r * 2);
-          c.fillStyle = '#fff3bc9c'; c.fillRect(-r, -r, r * 2, r * .54);
-          c.strokeStyle = '#503e2e87'; c.lineWidth = 1; c.strokeRect(-r, -r, r * 2, r * 2); c.restore();
+          cube(n.x, n.y + .4, radius * .73, SOUVENIRS[state.souvenirs[n.id]].hex);
         } else disk(n.x, n.y, radius * .24, '#856c53');
       }
       if (chosen) chosen.slice(1).forEach((id, index) => {

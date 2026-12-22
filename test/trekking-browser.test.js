@@ -77,7 +77,11 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     // Record actual canvas lettering, not just the DOM index, on each resize.
     await run(`(()=>{const draw=CanvasRenderingContext2D.prototype.fillText;
       window.atlasText=new Map(); CanvasRenderingContext2D.prototype.fillText=function(t,x,y,...args){
-        if(this.canvas.closest('.trek-board')) atlasText.set(t,this.getTransform().transformPoint({x,y}));
+        if(this.canvas.closest('.trek-board')) {
+          const matrix=this.getTransform(), point=matrix.transformPoint({x,y});
+          const size=Number(this.font.match(/([\\d.]+)px/)?.[1]);
+          atlasText.set(t,{x:point.x,y:point.y,w:(Math.ceil(this.measureText(t).width)+12)*matrix.a,h:Math.ceil(size+6)*matrix.d});
+        }
         return draw.call(this,t,x,y,...args);
       };})()`);
     const select = async id => run(`(()=>{const p=document.querySelector('#trek-stop');p.value=${JSON.stringify(id)};p.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -94,6 +98,17 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
         return [q,{x,y,right,bottom,width,height,client:e.clientHeight,scroll:e.scrollHeight}];
       })))()`), board = l['board canvas'];
       assert.ok(Math.abs(board.width / board.height - 1440 / 836) < .003);
+      const collisions = await run(`(()=>{
+        const stops=Object.values(TrekkingMap.nodes).map(n=>n.airport ? n.label.replace(' ✈','') : n.name);
+        return stops.flatMap((name,i)=>{
+          const a=atlasText.get(name);
+          return stops.slice(i+1).filter(other=>{
+            const b=atlasText.get(other);
+            return Math.abs(a.x-b.x)<(a.w+b.w)/2 && Math.abs(a.y-b.y)<(a.h+b.h)/2;
+          }).map(other=>[name,other]);
+        });
+      })()`);
+      assert.deepEqual(collisions, [], `no overlapping stop labels at ${width}×${height}`);
       assert.ok(l['tour-shelf'].bottom <= board.y && board.bottom < l.passport.y && board.bottom < l.market.y);
       const page = await run(`(()=>{const dialog=document.querySelector('#canvas-stage');return {html:document.documentElement.scrollHeight, tabletop:dialog.scrollHeight, width:dialog.scrollWidth};})()`);
       assert.ok(page.width <= width);
@@ -120,7 +135,8 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     for (const [width,height] of [[1536,864], [1920,1080], [1280,720], [1280,800]]) {
       await run('atlasText.clear()'); await viewport(width, height); await checkLayout(width, height);
     }
-    assert.ok(await run(`document.querySelectorAll('.trek-market .trek-face').length===4 && document.querySelectorAll('.trek-tray:not(.gifts)').length===4 && document.querySelectorAll('.trek-poster svg').length===4 && document.querySelectorAll('.trek-award').length===4 && document.querySelectorAll('.trek-bonus').length===2 && document.querySelector('.trek-tour-deck').textContent.includes('44 cards')`));
+    assert.ok(await run(`document.querySelectorAll('.trek-market .trek-face').length===4 && document.querySelectorAll('.trek-tray:not(.gifts)').length===4 && document.querySelectorAll('.trek-poster img').length===4 && document.querySelectorAll('.trek-award').length===4 && document.querySelectorAll('.trek-bonus').length===2 && document.querySelector('.trek-tour-deck').textContent.includes('44 cards')`));
+    await wait(`[...document.querySelectorAll('.trek-poster img,.trek-award-art img')].every(img => img.complete && img.naturalWidth > 0)`);
     assert.equal(await run(`!!document.querySelector('#trekking-stage :is([data-act="fit"],[data-act="in"],[data-act="out"],[data-act="locate"])')`), false);
     // Wheel and synthetic drag do not affect the fixed chart's rendered pixels.
     assert.equal(await run(`(()=>{const c=document.querySelector('#trekking-stage canvas'), a=c.toDataURL();
@@ -231,11 +247,15 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     await guest.click('[data-act="exit"]');
     await guest.wait(`!document.querySelector('#trekking-stage').firstChild && !!navigator.serviceWorker.controller`);
     assert.ok(await guest.run(`Promise.all(['map','rules','canvas','ui'].map(n=>caches.match('/trekking-'+n+'.js'))).then(files=>files.every(Boolean))`));
+    assert.equal(await guest.run(`caches.keys().then(async ([key]) => (await (await caches.open(key)).keys())
+      .filter(request => request.url.includes('/assets/trekking/') && request.url.endsWith('.webp')).length)`), 61);
     await guest.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await guest.send('Page.reload');
     await guest.wait(`!!globalThis.TrekkingUI && !!document.querySelector('[data-game="6"]')`);
     await guest.click('[data-game="6"]');
     await guest.wait(`document.querySelector('.trek-turn strong')?.textContent.includes('Choose an airport')`);
+    await guest.wait(`[...document.querySelectorAll('.trek-poster img,.trek-award-art img')].every(img => img.complete && img.naturalWidth > 0)`);
+    assert.ok(await guest.run(`(()=>{const atlas=new Image();atlas.src='/assets/trekking/atlas.webp';return atlas.decode().then(()=>atlas.naturalWidth===2880);})()`));
     // Deterministic payment cases without relying on the random market or hand.
     assert.deepEqual(await run(`(()=>{
       const root=document.createElement('div'); document.body.append(root);

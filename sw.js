@@ -1,5 +1,5 @@
 // server.js prefixes the worker with SHELL (path -> integrity) and CACHE_NAME.
-// Its public asset list is the offline manifest, including the Trekking atlas and rules.
+// Its public asset list includes the Trekking atlas, card art and tabletop textures.
 // Never modify the active shell. A complete new one must install successfully,
 // then wait for tabs using its predecessor to close before cleanup.
 function asset(path) {

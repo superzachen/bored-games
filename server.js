@@ -7,6 +7,7 @@ const { newCheckers, moveChecker, newFour, dropFour, newWords, playWord } = requ
 const { newTycoon, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('./tycoon-rules.js');
 const { newRummikub, commitTurn: commitRummikubTurn, drawTile: drawRummikubTile, nudgeLuckyRack, sanitizeRummikubState } = require('./rummikub-rules.js');
 const { newTrekking, trekkingAction, sanitizeTrekkingState } = require('./trekking-rules.js');
+const TrekkingMap = require('./trekking-map.js');
 require('./vendor/chess.js');
 require('./vendor/word-tiles-words.js');
 
@@ -56,6 +57,18 @@ const STATIC_FILES = new Map([
   ['/vendor/chess.js', { file: 'vendor/chess.js', type: 'application/javascript; charset=utf-8' }],
   ['/vendor/word-tiles-words.js', { file: 'vendor/word-tiles-words.js', type: 'application/javascript; charset=utf-8' }],
 ]);
+
+// This explicit artwork set is served by HTTP and included in sw.js's injected SHELL.
+const trekkingArt = [
+  'atlas', 'tabletop', 'suitcase', 'airmail',
+  ...['b', 'g', 'p', 'r', 'y'].map(color => 'trek-' + color),
+  ...['postcards', 'crafts', 'clothing', 'figurines'].map(name => 'award-' + name),
+  ...Object.values(TrekkingMap.nodes).filter(n => !n.airport).map(n => 'tour-' + n.id),
+];
+for (const name of trekkingArt) {
+  const file = `assets/trekking/${name}.webp`;
+  STATIC_FILES.set('/' + file, { file, type: 'image/webp' });
+}
 
 // Bind each deployed worker to the exact public files it can serve offline.
 // This also makes browsers notice updates when only a game script changed.

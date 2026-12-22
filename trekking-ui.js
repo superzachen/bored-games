@@ -17,7 +17,7 @@
     const title = TREK[color].icon + (mark ? ` · ${mark}` : '');
     return `<span role="img" aria-label="${title}" title="${title}" class="trek-pip${mark ? ' marked' : ''}" style="--ink:${TREK[color].hex}">${glyph(color)}${mark ? `<i aria-hidden="true" class="${mark === 'Missing' ? 'missing' : ''}">${mark === 'Missing' ? '·' : '✓'}</i>` : ''}</span>`;
   };
-  const trekFace = c => `<span class="trek-face" aria-hidden="true" style="--ink:${TREK[c.color].hex}"><span class="trek-corner">${c.value}</span><span class="trek-emblem">${glyph(c.color)}</span><span class="trek-corner opposite">${c.value}</span><span class="trek-ticket-type">${TREK[c.color].icon}</span></span>`;
+  const trekFace = c => `<span class="trek-face" aria-hidden="true" style="--ink:${TREK[c.color].hex};--wash:url('${art('trek-' + c.color)}')"><span class="trek-corner">${c.value}</span><span class="trek-emblem">${glyph(c.color)}</span><span class="trek-corner opposite">${c.value}</span><span class="trek-ticket-type">${TREK[c.color].icon}</span></span>`;
   const cube = color => `<span class="trek-cube" aria-hidden="true" style="--cube:${SOUVENIRS[color].hex}"></span>`;
   const button = (label, act, { disabled = false, primary = false, data = '', aria = '', pressed } = {}) =>
     `<button type="button" class="button button-${primary ? 'primary' : 'outline'}" data-act="${act}"${data ? ' ' + data : ''}${aria ? ` aria-label="${esc(aria)}"` : ''}${pressed != null ? ` aria-pressed="${pressed}"` : ''}${disabled ? ' disabled' : ''}>${label}</button>`;
@@ -28,38 +28,8 @@
         : step.collect ? 'Take any one cube from your region.' : step.walk ? `Move up to ${step.walk} legs.`
           : ({ any: 'Move to any location.', empty: 'Move to any location with no cube.', airport: 'Move to any airport.', regional: 'Move to the airport in your region.' })[step.jump];
 
-  // Original miniature travel-poster scenes. The scene family and colors vary by destination.
-  const scenery = {
-    peak: '<path fill="#364d62" d="M0 94 48 44l25 16 45-47 42 58 18-15 42 38v16H0z"/><path fill="#f4e4cd" d="m96 38 22-25 26 37-21-9-9 7-8-8zM40 51l8-7 17 13-13-1-9 3z"/>',
-    geyser: '<path fill="#39636d" d="M0 88q34-18 62-10 27 8 57-2 54-17 101 10v24H0z"/><path fill="#f5ecd6" d="M88 89q30-24 21-40-11-18 2-32 14 8 7 20 6 11 12 18 12 15-18 34z"/>',
-    canyon: '<path fill="#ab644d" d="M0 57h58l15 16h43l16-31h43l15 16h30v52H0z"/><path fill="#e5af79" d="M0 65h53l14 17h52l18-31h37l16 17h30v9h-31l-17-15h-27l-20 31H58L45 76H0z"/>',
-    falls: '<path fill="#496456" d="M0 65h52l31-15h77l25 12h35v48H0z"/><path fill="#dbe8da" d="M83 51h77l-8 50h-9l2-43-14 1-6 42-13 1 1-42-13 1-10 39H77z"/>',
-    cliff: '<path fill="#596459" d="M0 60h71l13 10h42l13 18h38l43 16v6H0z"/><path fill="#b4b784" d="M0 60h71l13 10h42l9 13H81L62 70H0z"/>',
-    island: '<path fill="#557e70" d="M0 91q27-40 52-24 39 6 54-20 33-17 59 16 16 0 55 25v22H0z"/><path fill="#f2d49d" d="M0 96q44-11 81-6t70-5 69 6v19H0z"/><path fill="#629e9c" d="M0 104q35-17 77-7 37 8 76-3 34-10 67 6v10H0z"/>',
-    pyramid: '<path fill="#b88150" d="m7 94 71-61 56 61zm95 0 43-48 57 48z"/><path fill="#f7d09a" d="M7 94 78 33 59 94zm95 0 43-48-9 48z"/>',
-    town: '<path fill="#9b6454" d="M21 94V65l18-15 19 16V54h12V38h14v20h18v18h16V58l18-17 20 17v14h10V50h14v14h17v30z"/><path stroke="#edce97" stroke-width="4" d="M35 69v12m40-15v17m59-17v14m46-6v12"/>',
-    obelisk: '<path fill="#cad0ba" d="M96 94 101 37l8-15 7 15 5 57zM76 94h65v6H76z"/><path fill="#526f60" d="M0 88h64l-8 22H0zm151 0h69v22h-60z"/>',
-    statue: '<path fill="#5b726d" d="M15 93q25-19 48-9 30 8 51-5 33 7 49-4 29 1 57 18v17H0z"/><circle cx="110" cy="38" r="7" fill="#d9d6b6"/><path fill="#d9d6b6" d="m65 48 39 2h12l39-2v8l-35 7v26h-21V63l-34-7z"/>',
-    tower: '<path stroke="#595364" stroke-width="5" fill="none" d="M70 96q32-31 38-76 9 47 41 76M99 47h20m-29 18h38M80 81h59m-52 3q20-23 44 0"/>',
-    temple: '<path fill="#786756" d="M28 92h165v7H28zm11-8h141v7H39zm7-33 65-24 64 24v8H46zM53 61h10v22H53zm24 0h10v22H77zm26 0h10v22h-10zm26 0h10v22h-10zm26 0h10v22h-10z"/>',
-    amphi: '<path fill="#af795b" d="M23 53q92-44 174 3l-7 39H28z"/><path d="M28 66q88-30 165 1M29 82q88-22 161-1" stroke="#edbd87" stroke-width="3" fill="none"/><path d="M48 60v34m25-41v40m24-47v47m26-47v47m24-43v43m24-37v37" stroke="#eed1a2" stroke-width="5"/>',
-    savanna: '<path fill="#7f7652" d="M0 83q81-26 124 0 25 9 96-8v35H0z"/><path fill="#373f37" d="M55 88V62L37 50H20q40-27 81 0H79L60 62l6 26zm77 4v-9l8-14 25-2 12 8 9-5v19h-6v-8l-8 3v10h-6V84h-23l-5 9z"/>',
-    wall: '<path fill="#597968" d="M0 97 64 40l34 24 53-43 69 78v11H0z"/><path stroke="#dab685" stroke-width="7" fill="none" d="m28 88 37-27 39 12 44-40 35 32"/><path fill="#bf9564" d="M58 52h14v15H58zm84-26h14v15h-14z"/>',
-    sails: '<path fill="#697b88" d="M0 92h220v18H0z"/><path fill="#eee1d1" d="M27 89q23-35 45-31L61 89zm35 0q25-53 67-62l-27 62zm42 0q24-49 58-47l-14 47zm47 0q24-32 42-24l-8 24z"/>',
-  };
-  const landmarks = {
-    fis: '<path fill="#315e70" d="M0 90q51-17 100-6 63 7 120-9v35H0z"/><path fill="#7d5163" d="M0 87q29-15 62-11l84 2 74-14v26H0z"/><path fill="#f3d7a4" d="M23 85V54l15-22 15 22v14h13V54l15-25 16 25v7h28V38l23-28 23 28v24h15V46l14-17 14 17v35z"/><path fill="#985371" d="m20 54 18-24 18 24zm44 0 17-27 18 27zm59-16 25-30 25 30zm61 8 16-18 16 18z"/><path d="M36 61v9m44-10v9m59-19v17m13-17v17m47-14v12M104 74v9m12-9v9m10-9v9" stroke="#84625e" stroke-width="4"/><path fill="#587963" d="M0 88h220v7H0z"/>',
-    sag: '<path fill="#896282" d="M0 80l28-15 19 12h112l17-8 44 12v29H0z"/><path fill="#e7b57c" d="M42 94V75l21-16v-9l5-26 6 26v11l8 5V39l5-22 6 22v20l8-2V40l9-29 9 29v16l7 2V34l7-21 7 21v32l8-1V48l6-21 5 21v12l19 12v22z"/><path fill="#995e61" d="M72 93V76l13-11 14 11v17zm34 0V74l15-12 17 12v19zm39 0V80l8-10 11 10v13z"/><path fill="#2d756d" d="M0 96L24 83l18 6 16 12 96-2 29-15 37 5v21H0z"/>',
-    syd: '<path fill="#429aac" d="M0 76q47-10 94 1t126-1v34H0z"/><path fill="#c08960" d="M14 88l42-8h124l22 11-19 11H25z"/><path fill="#fff2d5" d="M28 87q16-33 46-38L58 88zm31 0q18-46 65-66L104 88zm45 1q19-43 55-51l-15 51zm41 0q20-30 46-30l-11 30z"/><path fill="#bcb7be" d="m58 88 16-39 5 38zm46 0 20-67 9 66zm40 0 15-51 10 51zm36 0 11-30 4 30z"/><path d="M0 103h58m110 1h31m-113-5h51" stroke="#a7ded3" stroke-width="2"/>',
-    ban: '<path fill="#4f6067" d="M0 89 35 51l21 19 38-50 30 24 19-8 34 43 43-21v52H0z"/><path fill="#f3e5cb" d="m70 51 24-31 30 24 19-8 24 31-24-14-15 9-32-26-15 17z"/><path fill="#408485" d="M0 89q34-10 74 0 32 8 68-1 36-10 78 0v22H0z"/><path fill="#e0ca94" d="M0 87q29-10 51-4l-27 8H0zm158-4q34-12 62-8v15z"/><path fill="#273f3a" d="m28 71-8 21h5v7h6v-7h6zm164-2-9 24h6v6h6v-6h6z"/>',
-    fuj: '<path fill="#6c668c" d="M0 96Q64 83 111 28q37 49 109 67v15H0z"/><path fill="#f9e9d5" d="M74 61q23-17 37-33 9 14 38 38l-22-8-4 9-13-15-10 8-8-5z"/><path fill="#397d75" d="M0 95q40-9 75-4t72-1 73-7v27H0z"/><path fill="none" stroke="#483938" stroke-width="3" d="M0 78Q20 62 35 32m-17 28L9 38m14 11 19-4"/><path fill="#d17679" d="M3 38q1-9 8-6 6 2 3 9zm24-8q-3-9 5-12 9-2 9 8l-6 8zm10 17q1-9 9-9 8 3 3 8l-8 5z"/>',
-    taj: '<path fill="#f4dfb6" d="M38 93V42h6v51zm143 0V42h6v51zM55 92V62h25v-5q0-12 30-32 30 20 30 32v5h25v30z"/><path fill="#8b6c61" d="M101 92V73q9-15 18 0v19zm-32-7V71h6v14zm76 0V71h6v14z"/><path fill="#59908a" d="M107 94h6l33 16H74z"/>',
-  };
-  function poster(n) {
-    const seed = [...n.id].reduce((a, c) => a + c.charCodeAt(0), 0);
-    const sky = ['#38a6b1', '#46b182', '#8860bb', '#e87049', '#dc81a6', '#419ed4'][n.region];
-    return `<svg viewBox="0 0 220 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky-${n.id}" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset="1" stop-color="#f4ce96"/></linearGradient></defs><rect width="220" height="110" fill="url(#sky-${n.id})"/><circle cx="${34 + seed % 150}" cy="29" r="${14 + seed % 10}" fill="#fff0b4"/><path d="M6 39h52m-30 4h48m99-14h51m-58 5h38" stroke="#fff5d4" opacity=".55" fill="none"/><path d="M0 76q40-24 75-11l48-13 36 19 61-19v58H0z" fill="#526b67" opacity=".45"/>${landmarks[n.id] || scenery[n.art]}<path d="M0 103q27-5 53 0t53-1 54 0 60-2v10H0z" fill="#253c41" opacity=".65"/><path d="M0 106h220M10 100h36m23 3h31m41-4h28m11 2h33" stroke="#ffe4ad" opacity=".26"/></svg>`;
-  }
+  const art = name => `/assets/trekking/${name}.webp`;
+  const poster = n => `<img src="${art('tour-' + n.id)}" alt="">`;
 
   function mount(root) {
     root.innerHTML = `<header class="trek-header">
@@ -226,15 +196,9 @@
     }
     function awards() {
       const s = ctx.state;
-      const art = {
-        Postcards: '<path fill="#f4c286" d="m8 25 29-13 11 25-29 13z"/><path fill="#fff2c8" d="m20 10 38 8-7 29-38-8z"/><path fill="#49766c" d="m18 36 15-15 7 12 8-5 4 14z"/><circle cx="46" cy="24" r="4" fill="#ed9959"/>',
-        Crafts: '<path fill="#f7b55f" d="M21 14h26l-6 11c17 9 14 24-7 25-21-1-24-16-7-25z"/><path d="M18 34h32m-29 8 8-6 6 6 7-6 5 6" fill="none" stroke="#86422d" stroke-width="3"/>',
-        Clothing: '<path fill="#fae6a7" d="m26 12-14 7-6 13 13 6 4-7v20h24V31l4 7 12-6-7-13-14-7c-1 9-15 9-16 0z"/><path fill="#e57852" d="M23 35h24v8H23z"/>',
-        Figurines: '<path fill="#eec890" d="M24 19l-2-9 10 4 9-6 1 16c10 7 7 17 2 21l10 2v6H16v-6l9-2-2-14z"/><circle cx="33" cy="22" r="2.5" fill="#4b342a"/><path d="M43 37q18-2 12-15" fill="none" stroke="#eec890" stroke-width="4"/>',
-      };
       return SOUVENIRS.map((type, c) => {
         const owner = s.majorities[c];
-        return `<article class="trek-award" style="--award:${type.hex}"><div class="trek-award-art"><svg viewBox="0 0 68 58" aria-hidden="true">${art[type.name]}</svg></div><div><h3>Most ${type.name}</h3><span>${cube(c)} <b>${R.majorityVP(s, c)} VP</b></span><small>${owner == null ? 'Unclaimed' : esc(name(owner))}</small></div></article>`;
+        return `<article class="trek-award" style="--award:${type.hex}"><div class="trek-award-art"><img src="${art('award-' + type.name.toLowerCase())}" alt=""></div><div><h3>Most ${type.name}</h3><span>${cube(c)} <b>${R.majorityVP(s, c)} VP</b></span><small>${owner == null ? 'Unclaimed' : esc(name(owner))}</small></div></article>`;
       }).join('');
     }
     function standings() {
@@ -271,7 +235,7 @@
     function market() {
       const s = ctx.state, can = canDraw();
       return `<div class="trek-shelf-title"><p class="eyebrow">DEPARTURE DESK</p><h3>Trek Card Display</h3><small>${can ? `${s.phase === 'draw' ? '1 draw left' : 'Draw 2 as your action'}` : `Draw during your action · ${discardCount()} discarded`}</small></div>
-        <div class="trek-hand trek-stock">${button(`<span class="trek-cardback" aria-hidden="true"><small>AIR MAIL</small><b>✈</b><span>${deckCount() || discardCount()}</span></span>`, 'blind', { aria: `Blind draw · ${deckCount() || discardCount()} cards${!deckCount() && discardCount() ? ' from reshuffled discards' : ''}`, disabled: !can || !R.blindAvailable(s) })}${s.market.map((c, i) => button(trekFace(c), 'draw', {
+        <div class="trek-hand trek-stock">${button(`<span class="trek-cardback" aria-hidden="true"><small>AIR MAIL</small><b>✈</b><span class="trek-air-count">${deckCount() || discardCount()}</span></span>`, 'blind', { aria: `Blind draw · ${deckCount() || discardCount()} cards${!deckCount() && discardCount() ? ' from reshuffled discards' : ''}`, disabled: !can || !R.blindAvailable(s) })}${s.market.map((c, i) => button(trekFace(c), 'draw', {
           data: `data-id="${c.id}" data-slot="${i}"`, aria: `Draw ${actionLabel(c)}`, disabled: !can,
         })).join('')}</div>`;
     }
