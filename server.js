@@ -7,6 +7,7 @@ const { newCheckers, moveChecker, newFour, dropFour, newWords, playWord } = requ
 const { newTycoon, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('./tycoon-rules.js');
 const { newRummikub, commitTurn: commitRummikubTurn, drawTile: drawRummikubTile, nudgeLuckyRack, sanitizeRummikubState } = require('./rummikub-rules.js');
 const { newTrekking, trekkingAction, sanitizeTrekkingState } = require('./trekking-rules.js');
+const { newNamiji, namijiAction, sanitizeNamijiState } = require('./namiji-rules.js');
 const TrekkingMap = require('./trekking-map.js');
 require('./vendor/chess.js');
 require('./vendor/word-tiles-words.js');
@@ -26,6 +27,7 @@ const GAME_DEFAULTS = {
   tycoon: { title: 'City Tycoon', minPlayers: 2, maxPlayers: 4 },
   rummikub: { title: 'Rummikub', minPlayers: 2, maxPlayers: 4 },
   trekking: { title: 'Trekking the World', minPlayers: 2, maxPlayers: 5 },
+  namiji: { title: 'Namiji', minPlayers: 2, maxPlayers: 5 },
 };
 
 const STATIC_FILES = new Map([
@@ -47,6 +49,9 @@ const STATIC_FILES = new Map([
   ['/trekking-rules.js', { file: 'trekking-rules.js', type: 'application/javascript; charset=utf-8' }],
   ['/trekking-canvas.js', { file: 'trekking-canvas.js', type: 'application/javascript; charset=utf-8' }],
   ['/trekking-ui.js', { file: 'trekking-ui.js', type: 'application/javascript; charset=utf-8' }],
+  ['/namiji-rules.js', { file: 'namiji-rules.js', type: 'application/javascript; charset=utf-8' }],
+  ['/namiji-canvas.js', { file: 'namiji-canvas.js', type: 'application/javascript; charset=utf-8' }],
+  ['/namiji-ui.js', { file: 'namiji-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/game-ui.js', { file: 'game-ui.js', type: 'application/javascript; charset=utf-8' }],
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],
   ['/manifest.webmanifest', { file: 'manifest.webmanifest', type: 'application/manifest+json; charset=utf-8' }],
@@ -116,6 +121,7 @@ function createInitialGame(game, maxPlayers) {
   if (game === 'tycoon') return newTycoon(maxPlayers, { phase: 'lobby' });
   if (game === 'rummikub') return newRummikub(maxPlayers);
   if (game === 'trekking') return newTrekking(maxPlayers);
+  if (game === 'namiji') return newNamiji(maxPlayers);
   return newFour();
 }
 
@@ -131,6 +137,7 @@ function serializeState(room, viewerSeat = null) {
     return sanitizeRummikubState(room.state, viewerSeat ? viewerSeat - 1 : -1);
   }
   if (room.game === 'trekking') return sanitizeTrekkingState(room.state, viewerSeat ? viewerSeat - 1 : -1);
+  if (room.game === 'namiji') return sanitizeNamijiState(room.state, viewerSeat ? viewerSeat - 1 : -1);
   return room.state;
 }
 
@@ -180,7 +187,7 @@ function roomSnapshot(room, viewerSeat = null) {
 }
 
 function broadcast(room, excludeWs = null) {
-  const sharedPayload = ['rummikub', 'trekking'].includes(room.game) ? null : { type: 'state', room: roomSnapshot(room) };
+  const sharedPayload = ['rummikub', 'trekking', 'namiji'].includes(room.game) ? null : { type: 'state', room: roomSnapshot(room) };
   for (const seat of seatNumbers(room)) {
     const client = room.seats[seat]?.ws;
     if (client && client !== excludeWs) {
@@ -258,6 +265,7 @@ function applyMove(room, seat, msg) {
   }
 
   if (room.game === 'trekking') return trekkingAction(room.state, msg, seat - 1);
+  if (room.game === 'namiji') return namijiAction(room.state, msg, seat - 1);
   return 'Unsupported game.';
 }
 

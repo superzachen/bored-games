@@ -62,6 +62,15 @@ const games = [
     accent: '#e8bc80',
     emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="24" cy="24" r="16"/><ellipse cx="24" cy="24" rx="8" ry="16"/><path d="M8 24h32M12 15h24M12 33h24"/><path d="m16 31 5-9 11-5-5 10z" fill="#e8bc80" stroke="#10131c"/></g>`,
   },
+  {
+    name: 'Namiji',
+    tagline: 'Sail coastal Japan: fish 3×4 racks, panoramas, crustacean traps & Sacred Rocks.',
+    categories: ['Strategy'],
+    players: '2–5',
+    time: '30–45m',
+    accent: '#38bdf8',
+    emblem: `<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 34c4-4 8-4 12 0s8 4 12 0 6-3 8-1"/><path d="M12 29h24l-3 5H15z"/><path d="M23 29V12"/><path d="M23 13c7 3 9 9 8 15h-8z" fill="currentColor" fill-opacity=".18"/><circle cx="35" cy="14" r="3.2" fill="#f87171" stroke="none"/></g>`,
+  },
 ];
 
 const icon = (name) => `<svg aria-hidden="true"><use href="#icon-${name}"/></svg>`;
@@ -191,16 +200,16 @@ function openRoomModal(action, prefill = {}) {
   document.querySelector('#room-submit').textContent = joining ? 'Join room' : 'Create room';
   fields.innerHTML = joining
     ? `<label for="room-code">Room code</label><input id="room-code" name="code" type="text" required pattern="[A-Za-z0-9]{6}" title="Enter 6 letters or numbers" placeholder="ABC123" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 2">`
-    : `<label for="room-game">Game</label><select id="room-game" name="game" autofocus><option value="rummikub">Rummikub (2–4 players)</option><option value="tycoon">City Tycoon (2–4 players)</option><option value="trekking">Trekking the World (2–5 players)</option><option value="four">Four in a Row (2 players)</option><option value="chess">Chess (2 players)</option><option value="checkers">Checkers (2 players)</option><option value="words">Word Tiles (2–4 players)</option></select><div id="room-players-wrap"><label for="room-players">Players</label><select id="room-players" name="maxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option><option value="5" hidden disabled>5 players</option></select></div><label for="room-name">Room name (optional)</label><input id="room-name" name="name" type="text" maxlength="40" placeholder="Friday game night"><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 1"><label class="room-preset-check"><input type="checkbox" name="savePreset" value="1"> Save as quick room preset</label>`;
+    : `<label for="room-game">Game</label><select id="room-game" name="game" autofocus><option value="rummikub">Rummikub (2–4 players)</option><option value="tycoon">City Tycoon (2–4 players)</option><option value="trekking">Trekking the World (2–5 players)</option><option value="namiji">Namiji (2–5 players)</option><option value="four">Four in a Row (2 players)</option><option value="chess">Chess (2 players)</option><option value="checkers">Checkers (2 players)</option><option value="words">Word Tiles (2–4 players)</option></select><div id="room-players-wrap"><label for="room-players">Players</label><select id="room-players" name="maxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option><option value="5" hidden disabled>5 players</option></select></div><label for="room-name">Room name (optional)</label><input id="room-name" name="name" type="text" maxlength="40" placeholder="Friday game night"><label for="player-name">Your name (optional)</label><input id="player-name" name="playerName" type="text" maxlength="24" placeholder="Player 1"><label class="room-preset-check"><input type="checkbox" name="savePreset" value="1"> Save as quick room preset</label>`;
   if (!joining) {
     const gameSelect = fields.querySelector('#room-game');
     const playersWrap = fields.querySelector('#room-players-wrap');
     if (prefill.game) gameSelect.value = prefill.game;
     const syncPlayers = () => {
-      playersWrap.hidden = !['words', 'tycoon', 'rummikub', 'trekking'].includes(gameSelect.value);
+      playersWrap.hidden = !['words', 'tycoon', 'rummikub', 'trekking', 'namiji'].includes(gameSelect.value);
       const playerSelect = fields.querySelector('#room-players');
       const five = playerSelect.querySelector('[value="5"]');
-      five.hidden = five.disabled = gameSelect.value !== 'trekking';
+      five.hidden = five.disabled = !['trekking', 'namiji'].includes(gameSelect.value);
       if (five.disabled && playerSelect.value === '5') playerSelect.value = '4';
     };
     gameSelect.addEventListener('change', syncPlayers);
@@ -245,7 +254,7 @@ roomForm.addEventListener('submit', async (event) => {
       await multiplayer.joinRoom({ code, playerName });
     } else {
       const game = String(data.get('game') || 'rummikub');
-      const maxPlayers = ['words', 'tycoon', 'rummikub', 'trekking'].includes(game) ? Number(data.get('maxPlayers') || 2) : 2;
+      const maxPlayers = ['words', 'tycoon', 'rummikub', 'trekking', 'namiji'].includes(game) ? Number(data.get('maxPlayers') || 2) : 2;
       const name = String(data.get('name') || '').trim();
       if (data.get('savePreset')) {
         globalThis.GameProfile?.savePreset({ game, maxPlayers, roomName: name });
@@ -358,7 +367,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       } else {
         bentoEyebrow.textContent = profile.name ? `WELCOME, ${profile.name.toUpperCase()}` : 'THE LOUNGE';
         bentoStatRow.innerHTML = `
-          <div class="stat-item"><strong>7</strong><span>Games</span></div>
+          <div class="stat-item"><strong>8</strong><span>Games</span></div>
           <div class="stat-item"><strong>2–5</strong><span>Players live</span></div>
           <div class="stat-item"><strong>0s</strong><span>Account setup</span></div>`;
       }

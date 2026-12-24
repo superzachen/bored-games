@@ -3,6 +3,7 @@
   const { newTycoon } = TycoonRules;
   const { newRummikub } = RummikubRules;
   const { newTrekking } = TrekkingRules;
+  const { newNamiji } = NamijiRules;
   const dialog = document.querySelector('#game-dialog');
   const title = document.querySelector('#play-title');
   const help = document.querySelector('#play-help');
@@ -16,9 +17,10 @@
   const canvasStage = document.querySelector('#canvas-stage');
   const gameCanvas = document.querySelector('#game-canvas');
   const trekkingStage = document.querySelector('#trekking-stage');
+  const namijiStage = document.querySelector('#namiji-stage');
   const dictionary = new Set(WORD_TILES_DICTIONARY);
-  const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon', 'rummikub', 'trekking'];
-  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon', 'Rummikub', 'Trekking the World'];
+  const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon', 'rummikub', 'trekking', 'namiji'];
+  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon', 'Rummikub', 'Trekking the World', 'Namiji'];
   const instructions = [
     'Select a piece, then a highlighted square. White moves first.',
     'Red moves first. Captures are mandatory. Keep jumping with the same piece when possible.',
@@ -27,6 +29,7 @@
     'Roll dice, buy properties, complete color sets to build houses, and be the last player standing.',
     'Form runs (same color, consecutive numbers) and groups (same number, distinct colors) of 3+ tiles. Open with 30+ points, then rearrange the table and clear your rack first.',
     'Fly, move, and choose a Tour, Journey, or two Trek cards.',
+    'Sail the furthest-back boat forward to fish your 3×4 rack, admire panoramas, haul crustacean traps, draw Sacred Rocks, and draft Dock Upgrades.',
   ];
   let game, state, boardView, players = 2;
   let online = null;
@@ -105,6 +108,7 @@
       () => newTycoon(players, { phase: 'lobby' }),
       () => newRummikub(players),
       () => newTrekking(players),
+      () => newNamiji(players),
     ][game]();
     title.textContent = names[game];
     help.textContent = instructions[game];
@@ -214,6 +218,12 @@
       return { outcome, summary: `${state.scores[myIndex].total} VP`, players: playerNames, opponents };
     }
 
+    if (game === 7) {
+      if (!state.over || !state.scores) return null;
+      const outcome = state.winners.includes(myIndex) ? (state.winners.length > 1 ? 'draw' : 'win') : 'loss';
+      return { outcome, summary: `${state.scores[myIndex].total} VP`, players: playerNames, opponents };
+    }
+
     if (game === 5) {
       if (!state.over) return null;
       const winners = state.winners || [];
@@ -293,6 +303,11 @@
       boardView.update(ctx);
       return;
     }
+    if (game === 7) {
+      boardView ??= NamijiUI.mount(namijiStage);
+      boardView.update(ctx);
+      return;
+    }
     if (game === 5) return RummikubUI.render(ctx);
     boardView ??= BoardCanvas.mount(gameCanvas, game === 4 ? TycoonUI.create() : ClassicCanvas.create(gameKeys[game]));
     boardView.update(ctx);
@@ -365,8 +380,9 @@
     if (game !== 3) {
       canvasStage.setAttribute('aria-label', names[game]);
       gameCanvas.setAttribute('aria-label', names[game] + ' board');
-      gameCanvas.hidden = game === 6;
+      gameCanvas.hidden = game === 6 || game === 7;
       trekkingStage.hidden = game !== 6;
+      namijiStage.hidden = game !== 7;
       if (!canvasStage.open) canvasStage.showModal();
       document.documentElement.classList.add('bg-fs-lock');
     } else if (!dialog.open) dialog.showModal();

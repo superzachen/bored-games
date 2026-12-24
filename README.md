@@ -1,6 +1,6 @@
 # Bored Games
 
-A responsive board-game site with seven games playable both locally (pass-and-play) and online in live private rooms.
+A responsive board-game site with eight games playable both locally (pass-and-play) and online in live private rooms.
 
 - **Chess (2 players, online & local):** Legal moves, castling, en passant, promotion, checkmate, and draws. Board flips automatically for Black in online rooms.
 - **Checkers (2 players, online & local):** American rules with mandatory captures, multi-jumps, and kings. Board flips automatically for Black in online rooms.
@@ -10,6 +10,7 @@ A responsive board-game site with seven games playable both locally (pass-and-pl
 - **Rummikub (2–4 players, online & local):** Classic 106-tile rummy game with 30-point initial melds, runs & groups, jokers, full table rearrangement with undo/reset, private online racks, and pass-and-play handoff screens.
 
 - **Trekking the World (2–5 players, online & local):** The 2020 first-edition routes, all 48 destinations and six airports, optional flights, exact-distance Trek movement, 48 Tours, 12 Journeys, and suitcase-set scoring. Local turns use a private handoff. Live rooms reveal only your own Trek cards and claimed region stamp values until scoring.
+- **Namiji (2–5 players, online & local):** Coastal Japanese voyage by Antoine Bauza from Kamakura Bay through 4 mandatory Docks to Edo Bay Harbor. Furthest-back boat moves next, with 4–5p double stops, Line & Net Fishing onto a 3×4 boat fish rack (5 VP matching rows / 3 VP matching columns), escalating Dolphin/Octopus/Whale panoramas with +3 VP first-to-complete bonuses, push-your-luck Crustacean Traps, Dock Upgrades, and private Sacred Rock secret objectives (redacted per seat online and behind local pass-and-play handoff screens).
 
 ## Run locally (with live multiplayer)
 
@@ -34,8 +35,8 @@ Updates install in the background and take effect after all old tabs and app
 windows close. Restart the Node server after changing assets so it generates
 a new offline manifest and integrity checks.
 
-Chess, Checkers, Four in a Row, City Tycoon, Rummikub and Trekking the World use full-window,
-high-DPI Canvas boards. Word Tiles, room forms and Trekking’s card controls use native HTML inputs.
+Chess, Checkers, Four in a Row, City Tycoon, Rummikub, Trekking the World, and Namiji use full-window,
+high-DPI Canvas boards. Word Tiles, room forms, and Trekking/Namiji controls use native HTML inputs.
 Use Tab to reach controls, Enter to choose, and Escape to exit.
 
 - **Chess and Checkers:** Drag a piece or tap it and then a highlighted square.
@@ -50,6 +51,8 @@ a tile and then a set, or drag to a set's left/right edge. Drop on empty felt
 to make a new set. On touchscreens, swipe to scroll crowded tables or racks;
 hold a tile briefly before dragging. Pinch the table to resize tiles. In local play,
 tap the player count before placing tiles to deal for 2–4 players.
+
+**Namiji:** Tap any glowing buoy on the coastal sea route (or use the stop list) to sail the furthest-back boat forward up to the next Dock. At fishing stops, pick a drawn fish and hover or tap your 3×4 boat rack to preview row (+5 VP) and column (+3 VP) completions. Haul Crustacean Traps one draw at a time and bank before a second crab busts your haul. Tap **Rules** in the header at any time for the full guide.
 
 **Trekking the World:** Choose an open airport. On your turn, fly if eligible,
 then pay Trek numbers for an exact-distance route and choose one action: draw

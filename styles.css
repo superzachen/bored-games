@@ -580,6 +580,195 @@ dialog p{color:var(--muted);font-size:13.5px}
 .room-preset-check{display:flex!important;align-items:center;gap:8px;margin-top:12px!important;font-size:13px;font-weight:600;color:#a9b5cc;cursor:pointer}
 .room-preset-check input{width:16px!important;min-height:16px!important;margin:0;accent-color:#8ab4ff}
 
+/* Namiji: Japanese woodblock / ukiyo-e watercolor coastal table */
+.canvas-stage:has(#namiji-stage:not([hidden])){overflow:auto;overscroll-behavior:contain;scrollbar-color:#3a7ca5 #0b1b2b}
+#namiji-stage{--nm-ink:#132638;--nm-sea:#0f283e;--nm-sea2:#163854;--nm-parchment:#f4ebd4;--nm-parchment2:#e7d9b8;--nm-gold:#e8be6a;--nm-vermilion:#cf4c3a;--nm-muted:#bdd2e0;--nm-serif:Georgia,'Noto Serif JP','Times New Roman',serif;min-height:100%;box-sizing:border-box;color:#f5eedb;background:radial-gradient(ellipse at 20% 0%,#22577a66,transparent 55%),radial-gradient(ellipse at 85% 100%,#1b4b5c66,transparent 55%),linear-gradient(165deg,#0c2134 0%,#12314a 52%,#0b1e30 100%);padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#namiji-stage[hidden]{display:none}
+.namiji-shell{position:relative;display:grid;grid-template-rows:auto auto 1fr auto;gap:8px;max-width:1600px;margin:0 auto;min-height:calc(100dvh - 20px)}
+.namiji-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:7px 12px;border-radius:12px;background:linear-gradient(95deg,#122d46e8,#183d58e6);border:1px solid #3c6c8c80;box-shadow:0 4px 14px #04101b66,inset 0 1px #f6ebd124}
+.namiji-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.namiji-seal{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:8px;background:linear-gradient(145deg,#d94b3d,#9f2c22);color:#fbf6ea;font:800 13px/1 var(--nm-serif);letter-spacing:.04em;border:1.5px solid #f4d2a8;box-shadow:0 2px 6px #06121f80}
+.namiji-title-wrap{min-width:0}
+.namiji-title-row{display:flex;align-items:center;gap:8px}
+.namiji-header h2{margin:0;font:700 21px/1.05 var(--nm-serif);letter-spacing:-.015em;color:#fbf6ea}
+.namiji-mode-pill{padding:2px 7px;border-radius:99px;font-size:10.5px;font-weight:700;letter-spacing:.04em;background:#0a1d2e;border:1px solid #3c6e8e;color:#a5d5f0}
+.namiji-status{margin:2px 0 0;font-size:12.5px;font-weight:600;color:#f6dfab;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.namiji-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.namiji-room-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:8px;background:#0a1c2d;border:1px solid #39688a;font-size:12px;color:#dcebf5}
+.namiji-room-chip code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#fde08a;font-weight:800;letter-spacing:.12em}
+.namiji-players-label{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#d6e7f2;background:#0d2236;border:1px solid #366382;border-radius:8px;padding:3px 7px}
+.namiji-select{background:#091826;color:#fbf6ea;border:1px solid #3d6d8f;border-radius:6px;padding:2px 5px;font-size:12px;font-weight:700}
+#namiji-stage .namiji-btn{min-height:30px;padding:4px 9px;font-size:12px;border-radius:8px;background:#10283d;color:#f5eedb;border-color:#427292}
+#namiji-stage .namiji-btn:hover{background:#193b58;border-color:#68a2c4}
+#namiji-stage .namiji-mini-btn{min-height:24px;padding:2px 7px;font-size:11px;border-radius:6px;background:#15344f;color:#fbf6ea;border-color:#4b81a6}
+#namiji-stage .button-primary{background:linear-gradient(180deg,#f2d38a,#d6a34c);color:#1f160b;border-color:#f6dfab;font-weight:800;box-shadow:0 2px 0 #6b4b18}
+#namiji-stage .button-primary:hover{filter:brightness(1.06)}
+#namiji-stage .button:disabled{opacity:.5;cursor:default}
+.namiji-close{width:30px;height:30px;background:#10283d;border-color:#427292;color:#fbf6ea}
+.namiji-notice{padding:6px 12px;border-radius:9px;background:#48201d;border:1px solid #c9584a;color:#ffd8d0;font-size:12.5px;font-weight:650}
+
+.namiji-main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:8px;min-height:0;align-items:stretch}
+.namiji-board-panel{display:flex;flex-direction:column;gap:5px;min-width:0;min-height:0;padding:7px;border-radius:12px;background:linear-gradient(160deg,#122d44e8,#0d2234f2);border:1px solid #3c6c8c85;box-shadow:0 6px 18px #040e1866}
+.namiji-board-frame{flex:1;min-height:0;display:grid;place-items:center;border-radius:9px;overflow:hidden;border:1px solid #e7d9b855;background:#143b59}
+#namiji-stage .namiji-canvas{width:100%;height:auto;max-height:100%;aspect-ratio:1360/620;touch-action:manipulation;border-radius:8px}
+.namiji-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:2px 4px;font-size:11px;color:#cfe2ee}
+.namiji-legend span{display:inline-flex;align-items:center;gap:4px}
+.namiji-legend i{width:9px;height:9px;border-radius:50%;display:inline-block;border:1px solid #f4ebd480}
+.namiji-bags{margin-left:auto;color:#f2d89f;font-weight:650;font-size:11px}
+
+.namiji-sideboard{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0;min-width:0}
+.namiji-panel{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:11px;background:linear-gradient(160deg,#132f47ee,#0d2336f2);border:1px solid #3b6b8c7d;box-shadow:0 4px 12px #040f1955;min-height:0;min-width:0}
+.namiji-panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid #f4ebd420;padding-bottom:4px}
+.namiji-panel-head h3{margin:0;font:700 13.5px/1.15 var(--nm-serif);color:#f9f1dc;letter-spacing:.01em}
+.namiji-sub{font-size:11px;color:#b8d1e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.namiji-sub.is-hot{color:#fde047;font-weight:800}
+
+.namiji-roster{display:grid;gap:4px}
+.namiji-seat{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:5px 7px;border-radius:8px;background:#0a1d2e;border:1px solid #2b5472;color:#f5eedb;transition:border-color .14s,background .14s}
+.namiji-seat:hover{background:#122e47;border-color:#4b81a6}
+.namiji-seat.is-turn{border-color:#f2cf7c;background:linear-gradient(95deg,#1d415f,#112b42);box-shadow:inset 0 0 0 1px #f2cf7c44}
+.namiji-seat.is-viewing{outline:1.5px solid #7dd3fc}
+.namiji-seat-hull{display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;font-size:11.5px;font-weight:850;color:#fff;border:1.5px solid #fbf6ea}
+.namiji-seat-info{flex:1;min-width:0;display:grid;gap:1px}
+.namiji-seat-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}
+.namiji-seat-top strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.namiji-seat-vp{color:#fde08a;font-weight:800;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.namiji-seat-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;color:#b8d2e2}
+.namiji-seat-meta span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.namiji-action-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin}
+.namiji-prompt{margin:0;font-size:12px;line-height:1.35;color:#e3eef5}
+.namiji-prompt code{padding:1px 5px;border-radius:4px;background:#081624;color:#fde08a;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.namiji-muted{margin:0;font-size:11.5px;color:#9eb9ca}
+.namiji-full-btn{width:100%;min-height:36px}
+.namiji-btn-row{display:flex;flex-wrap:wrap;gap:6px}
+.namiji-btn-row .button{flex:1;min-height:36px;font-size:12.5px}
+
+.namiji-stop-list{display:grid;gap:4px}
+.namiji-stop-chip{display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:6px 8px;border-radius:8px;background:#0c2235;border:1px solid #356384;color:#f5eedb;font-size:12px;transition:border-color .14s,background .14s}
+.namiji-stop-chip:hover{background:#163854;border-color:#fde08a}
+.namiji-chip-dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--chip-color);border:1.5px solid #f5eedb}
+
+.namiji-fish-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px}
+.namiji-fish-choice{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:9px;background:#f4ebd4;color:#1b2634;border:2px solid #b8a37e;text-align:left;transition:transform .12s,border-color .12s}
+.namiji-fish-choice:hover{transform:translateY(-1px)}
+.namiji-fish-choice.is-selected{border-color:#f59e0b;box-shadow:0 0 0 2px #fde04788;background:#fffaf0}
+.namiji-fish-choice strong{display:block;font-size:12px;line-height:1.15}
+.namiji-fish-choice small{display:block;font-size:10.5px;color:#4a5568}
+
+.namiji-trap-bowl{display:flex;flex-wrap:wrap;gap:5px;padding:8px;border-radius:9px;background:#081826;border:1px dashed #3d6f91;min-height:46px;align-items:center}
+.namiji-crust-token{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:99px;font-size:12px;font-weight:750}
+.namiji-crust-token.is-shrimp{background:#fef3c7;color:#78350f;border:1px solid #d97706}
+.namiji-crust-token.is-crab{background:#fee2e2;color:#991b1b;border:1px solid #dc2626}
+.namiji-trap-meta{margin:0;font-size:12px;color:#f3dca5}
+
+.namiji-card-choices{display:grid;gap:6px}
+.namiji-sacred-choice,.namiji-upgrade-choice{display:grid;gap:3px;width:100%;text-align:left;padding:8px 10px;border-radius:9px;background:linear-gradient(145deg,#f6eed8,#e9dbb8);color:#1f242c;border:1.5px solid #bfa474;transition:transform .12s,border-color .12s}
+.namiji-sacred-choice:hover,.namiji-upgrade-choice:hover{transform:translateY(-1px);border-color:#f59e0b}
+.namiji-sacred-choice strong,.namiji-upgrade-choice strong{font-size:12.5px;color:#6c1d18}
+.namiji-sacred-choice span,.namiji-upgrade-choice span{font-size:11.5px;line-height:1.3;color:#2f3a48}
+.namiji-upgrade-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.namiji-timing{font-style:normal;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:99px;background:#1a3c58;color:#f4ebd4}
+
+.namiji-log-panel{max-height:112px}
+.namiji-log{margin:0;padding:0;list-style:none;overflow:auto;display:grid;gap:3px;font-size:11px;color:#bfd5e3;scrollbar-width:thin}
+.namiji-log li{line-height:1.28;border-left:2px solid #3c6e8e;padding-left:6px}
+
+.namiji-score-wrap{overflow:auto}
+.namiji-score-table{width:100%;border-collapse:collapse;font-size:11.5px}
+.namiji-score-table th,.namiji-score-table td{padding:4px 4px;text-align:right;border-bottom:1px solid #38658555}
+.namiji-score-table th:first-child,.namiji-score-table td:first-child{text-align:left}
+.namiji-score-table tr.is-winner{background:#f2cf7c22;color:#fde68a}
+.namiji-mini-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+
+/* Bottom Boat Dashboard */
+.namiji-bottom{display:grid;grid-template-columns:minmax(300px,1.25fr) minmax(260px,1fr) minmax(240px,1fr);gap:8px;align-items:stretch}
+
+/* Interactive 3x4 Fish Rack */
+.namiji-rack-wrap{display:grid;place-items:center;flex:1}
+.namiji-rack-grid{display:grid;grid-template-columns:repeat(4,minmax(52px,1fr)) 32px;grid-template-rows:repeat(3,46px) 22px;gap:4px;width:100%;max-width:420px;padding:7px;border-radius:10px;background:linear-gradient(155deg,#745032,#523620);border:1.5px solid #b58d5e;box-shadow:inset 0 2px 6px #1f120980}
+.namiji-cell{position:relative;display:grid;place-items:center;padding:2px;border-radius:7px;border:1.5px solid #96704b;background:linear-gradient(180deg,#f5ecd7,#e6d6b4);transition:transform .1s,border-color .12s,box-shadow .12s}
+.namiji-cell.is-empty{background:#3d281880;border-style:dashed;border-color:#b7926685}
+.namiji-cell.is-target{cursor:pointer;border-color:#fde047;background:#594025b0;box-shadow:inset 0 0 0 1px #fde04744}
+.namiji-cell.is-target:hover,.namiji-cell.is-hovered{background:#f4ebd438;border-color:#ffffff;transform:scale(1.03)}
+.namiji-cell.will-score{border-color:#4ade80;box-shadow:0 0 0 1.5px #4ade8088}
+.namiji-cell.is-line-lit{box-shadow:0 0 0 2px #fde047;background:#fef08a38}
+.namiji-cell.is-swap-from{border-color:#38bdf8;box-shadow:0 0 0 2px #38bdf8aa}
+.namiji-fish-svg{display:block;max-width:100%;max-height:100%}
+.namiji-ghost{opacity:.62;pointer-events:none}
+.namiji-cell-tag{position:absolute;bottom:1px;right:2px;padding:0 3px;border-radius:4px;font-size:8.5px;font-weight:850;color:#fff;line-height:1.25;letter-spacing:.02em;box-shadow:0 1px 2px #0006}
+.namiji-score-pip{position:absolute;top:-5px;right:-4px;padding:1px 4px;border-radius:99px;background:#16a34a;color:#fff;font-size:9.5px;font-weight:850;border:1px solid #dcfce7;box-shadow:0 1px 3px #0006;pointer-events:none}
+.namiji-line-badge{display:grid;place-items:center;border-radius:6px;background:#2d1d12;border:1px solid #8a6642;color:#dcc39a;font-size:10.5px;font-weight:800}
+.namiji-line-badge.is-done{background:#ca8a04;border-color:#fef08a;color:#1b1206}
+.namiji-line-badge.is-preview{background:#16a34a;border-color:#bbf7d0;color:#fff;transform:scale(1.06)}
+.namiji-line-corner{display:grid;place-items:center;font-size:9.5px;font-weight:800;color:#d6bc93}
+
+/* Marine Panoramas Panel */
+.namiji-panoramas{display:grid;gap:6px;align-content:center;flex:1}
+.namiji-pano-row{display:grid;grid-template-columns:88px 1fr;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;background:#0a1d2e;border:1px solid #2b5472}
+.namiji-pano-meta{display:grid;gap:1px}
+.namiji-pano-meta strong{font-size:12px;color:#fbf6ea;line-height:1.1}
+.namiji-pano-meta small{font-size:10px;color:#a9c5d8}
+.namiji-bonus-pill{display:inline-block;width:fit-content;margin-top:2px;padding:1px 5px;border-radius:99px;font-size:9.5px;font-weight:750;background:#17364f;color:#cfe2ee;border:1px solid #356384}
+.namiji-bonus-pill.is-mine{background:#ca8a04;color:#1e1406;border-color:#fef08a}
+.namiji-bonus-pill.is-taken{opacity:.65}
+.namiji-pano-strip{display:flex;align-items:center;gap:4px}
+.namiji-pano-card{position:relative;width:36px;height:36px;flex:none;border-radius:5px;overflow:hidden;border:1.5px solid #3c6988;opacity:.55}
+.namiji-pano-card.is-earned{opacity:1;border-color:#f6dfab;box-shadow:0 2px 6px #04101c88}
+.namiji-pano-card svg{display:block;width:100%;height:100%}
+.namiji-pano-vp{position:absolute;bottom:1px;right:2px;font-size:9.5px;font-weight:900;color:#fbf7ec;text-shadow:0 1px 2px #000}
+
+/* Private Sacred Rocks & Upgrades */
+.namiji-secrets{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.namiji-secret-hidden{padding:10px;border-radius:8px;background:#091a2a;border:1px dashed #4a7c9e;color:#c2d7e5;font-size:12px;text-align:center}
+.namiji-secret-list{display:grid;gap:5px}
+.namiji-secret-card{padding:6px 8px;border-radius:8px;background:linear-gradient(145deg,#f6eed8,#eadbb9);color:#1f242c;border:1px solid #bfa474}
+.namiji-secret-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:#781f19}
+.namiji-secret-head span{padding:1px 6px;border-radius:99px;background:#193c58;color:#fde68a;font-size:10.5px;font-weight:800}
+.namiji-secret-card small{display:block;margin-top:2px;font-size:10.5px;line-height:1.25;color:#334155}
+.namiji-upgrade-tags{display:flex;flex-wrap:wrap;gap:4px}
+.namiji-upgrade-pill{padding:3px 7px;border-radius:99px;background:#13324a;border:1px solid #4880a5;color:#f5e9cb;font-size:11px;font-weight:700}
+
+/* Pass-and-Play Privacy Handoff Veil */
+.namiji-handoff{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:rgba(8,22,36,.92);backdrop-filter:blur(8px)}
+.namiji-handoff[hidden]{display:none}
+.namiji-handoff-card{width:min(400px,100%);padding:26px 24px;border-radius:16px;text-align:center;background:linear-gradient(160deg,#153550,#0e2438);border:1.5px solid #e8be6a88;box-shadow:0 24px 60px #000a}
+.namiji-eyebrow{margin:0 0 4px;font-size:10.5px;font-weight:800;letter-spacing:.16em;color:#f2cf7c;text-transform:uppercase}
+.namiji-handoff-card h3{margin:0 0 8px;font:700 22px/1.15 var(--nm-serif);color:#fbf6ea}
+.namiji-handoff-card p{margin:0 0 18px;font-size:13.5px;color:#cde0ec;line-height:1.45}
+
+/* In-Game Rules Modal */
+.namiji-modal-backdrop{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:rgba(5,15,26,.82);backdrop-filter:blur(5px)}
+.namiji-modal-backdrop[hidden]{display:none}
+.namiji-modal{width:min(640px,100%);max-height:min(84dvh,720px);display:flex;flex-direction:column;border-radius:16px;background:linear-gradient(160deg,#f7f0dc,#eadcb9);color:#1f252e;border:2px solid #9a7446;box-shadow:0 26px 70px #000b;overflow:hidden}
+.namiji-modal-head{display:flex;align-items:start;justify-content:space-between;gap:12px;padding:16px 18px 12px;background:linear-gradient(95deg,#13304a,#1b4464);color:#fbf6ea;border-bottom:2px solid #c99d56}
+.namiji-modal-head h3{margin:0;font:700 21px/1.1 var(--nm-serif)}
+.namiji-rules-body{padding:14px 18px;overflow:auto;display:grid;gap:12px;font-size:13px;line-height:1.48;color:#27313d}
+.namiji-rules-body h4{margin:0 0 4px;font:700 14.5px/1.2 var(--nm-serif);color:#7a221c}
+.namiji-rules-body p{margin:0 0 5px;color:#27313d}
+.namiji-rules-body ul{margin:4px 0 0;padding-left:18px;display:grid;gap:4px}
+.namiji-modal-foot{padding:12px 18px;border-top:1px solid #cbb68f;display:flex;justify-content:flex-end;background:#efe3c7}
+
+/* Desktop single-viewport lock */
+@media(min-width:1020px) and (min-height:660px){
+  .canvas-stage:has(#namiji-stage:not([hidden])){overflow:hidden}
+  #namiji-stage{height:100dvh;overflow:hidden}
+  .namiji-shell{height:100%;min-height:0;grid-template-rows:auto auto minmax(0,1fr) 216px}
+  .namiji-bottom{min-height:0;height:216px}
+  .namiji-rack-grid{grid-template-rows:repeat(3,44px) 20px}
+}
+
+/* Mobile / narrow viewport clean vertical stacking */
+@media(max-width:1019px){
+  .namiji-shell{grid-template-rows:auto auto auto auto;min-height:auto}
+  .namiji-main{grid-template-columns:minmax(0,1fr)}
+  .namiji-sideboard{grid-template-rows:auto auto auto}
+  .namiji-bottom{grid-template-columns:minmax(0,1fr)}
+  .namiji-rack-grid{grid-template-rows:repeat(3,50px) 24px}
+  .namiji-status{white-space:normal}
+  .namiji-bags{margin-left:0;width:100%}
+}
+
 @media(max-width:900px){.bento-hero{grid-template-columns:1fr}.bento-spotlight{grid-row:auto}.game-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 @media(max-width:640px){.shell{width:calc(100% - 28px)}.topbar-inner{min-height:60px;gap:8px}.brand{font-size:16.5px}.topbar nav{display:none}.top-join{display:none}.top-profile{padding:6px 10px;max-width:130px}.bento-hero{margin-top:16px}.bento-spotlight{padding:22px}.bento-card{padding:18px}.pstat-kpis{grid-template-columns:repeat(2,1fr)}.profile-row-2{grid-template-columns:1fr}.resume-bar{flex-direction:column;align-items:stretch}.resume-bar-actions{justify-content:space-between}.resume-btn{flex:1}.social-dashboard{grid-template-columns:1fr}.social-row{flex-wrap:wrap}.section{margin-top:34px}.section-heading{align-items:start}.shelf-controls{width:100%}.search{width:100%}.room-grid,.game-grid{grid-template-columns:1fr}#game-dialog.is-fullscreen{padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:3px}#game-dialog.is-fullscreen .dialog-heading{min-height:26px;gap:6px}#game-dialog.is-fullscreen h2{font-size:15px}#game-dialog.is-fullscreen .fullscreen-button{min-height:26px;padding:2px 7px;font-size:11px}#game-dialog.is-fullscreen #room-banner{padding:3px 7px;font-size:11px;gap:4px}#game-dialog.is-fullscreen #play-area{justify-content:flex-start;min-height:0;overflow:hidden}}

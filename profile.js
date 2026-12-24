@@ -10,13 +10,14 @@
     rummikub: { name: 'Rummikub' },
     tycoon: { name: 'City Tycoon' },
     trekking: { name: 'Trekking the World' },
+    namiji: { name: 'Namiji' },
     chess: { name: 'Chess' },
     checkers: { name: 'Checkers' },
     four: { name: 'Four in a Row' },
     words: { name: 'Word Tiles' },
   };
   const GAME_KEYS = Object.keys(GAME_META);
-  const seatLimit = game => game === 'trekking' ? 5 : 4;
+  const seatLimit = game => (game === 'trekking' || game === 'namiji') ? 5 : 4;
   const VALID_OUTCOMES = new Set(['win', 'loss', 'draw']);
 
   const listeners = new Set();

@@ -419,6 +419,53 @@
         { f: 195, t: 0.08, d: 0.12, g: 0.18, type: 'sawtooth' },
       ]);
     },
+
+    waveSail(c) {
+      noise(c, { start: 0, duration: 0.16, gain: 0.16, filterType: 'bandpass', freq: 620, endFreq: 1350, q: 1.1 });
+      playNotes(c, [
+        { f: 392.0, t: 0.02, d: 0.09, g: 0.15 },
+        { f: 440.0, t: 0.09, d: 0.12, g: 0.16 },
+      ], { type: 'sine' });
+    },
+
+    fishCatch(c) {
+      noise(c, { start: 0, duration: 0.06, gain: 0.15, filterType: 'bandpass', freq: 980, endFreq: 2100, q: 1.8 });
+      playNotes(c, [
+        { f: 523.25, t: 0.02, d: 0.08, g: 0.18 },
+        { f: 659.25, t: 0.08, d: 0.12, g: 0.20 },
+      ], { type: 'triangle' });
+    },
+
+    rackComplete(c) {
+      // Pentatonic Japanese koto-inspired chime for completing a fish row/col or panorama bonus
+      playNotes(c, [
+        { f: 523.25, t: 0.00, d: 0.10, g: 0.20 },
+        { f: 587.33, t: 0.06, d: 0.10, g: 0.20 },
+        { f: 783.99, t: 0.12, d: 0.12, g: 0.24 },
+        { f: 1046.5, t: 0.19, d: 0.24, g: 0.26, type: 'sine' },
+      ], { type: 'triangle' });
+    },
+
+    trapDraw(c) {
+      noise(c, { start: 0, duration: 0.045, gain: 0.20, freq: 1400, endFreq: 900, q: 2.0 });
+      tone(c, { freq: 480, endFreq: 640, type: 'triangle', start: 0.02, duration: 0.07, gain: 0.16 });
+    },
+
+    trapBust(c) {
+      noise(c, { start: 0, duration: 0.09, gain: 0.24, freq: 520, endFreq: 240, q: 1.4 });
+      playNotes(c, [
+        { f: 349.23, ef: 261.63, t: 0.00, d: 0.14, g: 0.22, type: 'sawtooth' },
+        { f: 246.94, ef: 164.81, t: 0.13, d: 0.22, g: 0.20, type: 'sawtooth' },
+      ]);
+    },
+
+    dockBell(c) {
+      playNotes(c, [
+        { f: 587.33, t: 0.00, d: 0.22, g: 0.22, type: 'sine' },
+        { f: 880.0, t: 0.00, d: 0.14, g: 0.12, type: 'triangle' },
+        { f: 1174.66, t: 0.11, d: 0.26, g: 0.18, type: 'sine' },
+      ]);
+    },
   };
 
   function play(name, opts) {

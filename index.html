@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Bored Games">
   <title>Bored Games — The online board game lounge</title>
-  <meta name="description" content="A sleek online board game lounge for friends and family. Play Trekking the World, Rummikub, City Tycoon, Chess, Checkers, Four in a Row, and Word Tiles.">
+  <meta name="description" content="A sleek online board game lounge for friends and family. Play Namiji, Trekking the World, Rummikub, City Tycoon, Chess, Checkers, Four in a Row, and Word Tiles.">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -21,6 +21,7 @@
   <script src="rummikub-rules.js" defer></script>
   <script src="trekking-map.js" defer></script>
   <script src="trekking-rules.js" defer></script>
+  <script src="namiji-rules.js" defer></script>
   <script src="sfx.js" defer></script>
   <script src="profile.js" defer></script>
   <script src="board-canvas.js" defer></script>
@@ -30,6 +31,8 @@
   <script src="rummikub-ui.js" defer></script>
   <script src="trekking-canvas.js" defer></script>
   <script src="trekking-ui.js" defer></script>
+  <script src="namiji-canvas.js" defer></script>
+  <script src="namiji-ui.js" defer></script>
   <script src="app.js" defer></script>
   <script src="game-ui.js" defer></script>
 </head>
@@ -86,7 +89,7 @@
       <article class="bento-card bento-stats" id="bento-stats-card">
         <p class="eyebrow" id="bento-stats-eyebrow">THE LOUNGE</p>
         <div class="stat-row" id="bento-stat-row">
-          <div class="stat-item"><strong>7</strong><span>Games</span></div>
+          <div class="stat-item"><strong>8</strong><span>Games</span></div>
           <div class="stat-item"><strong>2–5</strong><span>Players live</span></div>
           <div class="stat-item"><strong>0s</strong><span>Account setup</span></div>
         </div>
@@ -200,6 +203,7 @@
     <canvas id="game-canvas" aria-label="Rummikub table"></canvas>
     <div class="sr-only" role="status"></div>
     <div id="trekking-stage" hidden></div>
+    <div id="namiji-stage" hidden></div>
   </dialog>
 
   <dialog id="game-dialog" aria-labelledby="play-title" aria-describedby="play-help">

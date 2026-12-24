@@ -572,3 +572,79 @@ test('GET /api/rooms/status reports live room metadata without leaking tokens', 
     await app.close();
   }
 });
+
+test('Namiji online room syncs turns, enforces furthest-back movement, and redacts Sacred Rocks per seat', async () => {
+  const app = await startTestServer();
+  try {
+    const p1 = await connectClient(app.wsUrl);
+    const p2 = await connectClient(app.wsUrl);
+    p1.send({ type: 'create', game: 'namiji', maxPlayers: 2, playerName: 'Hana' });
+    const created = await p1.next((m) => m.type === 'joined');
+    assert.equal(created.room.game, 'namiji');
+    assert.equal(created.room.ready, false);
+    assert.equal(created.room.state.fishBag, undefined);
+    assert.equal(created.room.state.sacredRockDeck, undefined);
+    assert.equal(created.room.state.fishBagCount, 64);
+
+    p2.send({ type: 'join', code: created.code, playerName: 'Kenji' });
+    const joined2 = await p2.next((m) => m.type === 'joined');
+    assert.equal(joined2.room.ready, true);
+    await p1.next((m) => m.type === 'state' && m.room.ready);
+
+    // Out-of-turn sail is rejected
+    p2.send({ type: 'move', kind: 'sail', to: 2, revision: 0 });
+    const err = await p2.next((m) => m.type === 'error');
+    assert.match(err.message, /not your turn/i);
+
+    // Player 1 sails to Sacred Rock (stop 6) -> offered cards visible ONLY to Player 1
+    p1.send({ type: 'move', kind: 'sail', to: 6, revision: 0 });
+    const [s1, s2] = await Promise.all([
+      p1.next((m) => m.type === 'state' && m.room.state.revision === 1),
+      p2.next((m) => m.type === 'state' && m.room.state.revision === 1),
+    ]);
+    assert.equal(s1.room.state.phase, 'sacred_rock');
+    assert.equal(s1.room.state.pending.offered.length, 2);
+    assert.equal(s2.room.state.pending.offered, null);
+    assert.equal(s2.room.state.pending.offeredCount, 2);
+
+    // Player 1 picks a Sacred Rock card -> kept card stays strictly private from Player 2
+    const picked = s1.room.state.pending.offered[0];
+    p1.send({ type: 'move', kind: 'pickSacred', cardId: picked.id, revision: 1 });
+    const [a1, a2] = await Promise.all([
+      p1.next((m) => m.type === 'state' && m.room.state.revision === 2),
+      p2.next((m) => m.type === 'state' && m.room.state.revision === 2),
+    ]);
+    assert.equal(a1.room.state.players[0].sacredRocks.length, 1);
+    assert.equal(a1.room.state.players[0].sacredRocks[0].id, picked.id);
+    assert.equal(a2.room.state.players[0].sacredRocks.length, 0);
+    assert.equal(a2.room.state.players[0].sacredRockCount, 1);
+    assert.ok(!JSON.stringify(a2.room.state).includes(picked.name));
+    assert.equal(a2.room.state.turn, 1);
+
+    // Stale revision is rejected
+    p2.send({ type: 'move', kind: 'sail', to: 2, revision: 1 });
+    const revErr = await p2.next((m) => m.type === 'error');
+    assert.match(revErr.message, /changed/i);
+
+    // Player 2 sails to Dolphin Panorama (stop 2), remains furthest back (2 < 6), so moves again!
+    p2.send({ type: 'move', kind: 'sail', to: 2, revision: 2 });
+    const [b1, b2] = await Promise.all([
+      p1.next((m) => m.type === 'state' && m.room.state.revision === 3),
+      p2.next((m) => m.type === 'state' && m.room.state.revision === 3),
+    ]);
+    assert.equal(b1.room.state.players[1].panoramas.dolphin, 1);
+    assert.equal(b2.room.state.turn, 1);
+
+    // Reconnect retains private Sacred Rock for Player 1
+    await p1.close();
+    const p1Back = await connectClient(app.wsUrl);
+    p1Back.send({ type: 'join', code: created.code, token: created.token });
+    const resumed = await p1Back.next((m) => m.type === 'joined');
+    assert.equal(resumed.seat, 1);
+    assert.equal(resumed.room.state.players[0].sacredRocks[0].id, picked.id);
+
+    await Promise.all([p1Back.close(), p2.close()]);
+  } finally {
+    await app.close();
+  }
+});
