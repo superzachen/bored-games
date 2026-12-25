@@ -1,11 +1,15 @@
 // Pure deterministic rules engine and per-seat state sanitizer for Namiji (2-5 players).
+// Aligned 1:1 with the official published Namiji (Antoine Bauza / Funforge) base-game rulebook.
 (() => {
   const RACK_ROWS = 3;
   const RACK_COLS = 4;
   const ROW_VP = 5;
   const COL_VP = 3;
   const FINISH_INDEX = 40;
-  const DOCK_INDICES = [8, 16, 24, 32];
+  const DOCK_INDICES = [10, 20, 30];
+  const OFFERING_TOKENS_START = 4;
+  const TRAP_MAX_DRAWS = 5;
+  const LINE_MAX_FISH = 4;
 
   const SPECIES = [
     { id: 'bream', name: 'Sea Bream', short: 'Bream', glyph: '●' },
@@ -44,97 +48,120 @@
     octopus: { label: 'Octopus Panorama', short: 'Octopus', color: '#8450a6' },
     whale: { label: 'Whale Panorama', short: 'Whale', color: '#254a8a' },
     sacred: { label: 'Sacred Rock', short: 'Sacred', color: '#b53a32' },
+    offering: { label: 'Floating Offering', short: 'Offering', color: '#d64b78' },
     dock: { label: 'Coastal Dock', short: 'Dock', color: '#7c5534' },
     finish: { label: 'Final Harbor', short: 'Harbor', color: '#70492b' },
   };
 
+  // Official 4-leg sea route: Starting Harbor + 3 intermediate Docks (10, 20, 30) + Final Harbor (40).
   const ROUTE_SPEC = [
     { kind: 'start', name: 'Kamakura Bay', double: false, leg: 0 },
-    // Leg 1 (1-7)
+    // Leg 1 (1-9)
     { kind: 'line', name: 'Shichirigahama Line', double: true, leg: 1 },
     { kind: 'dolphin', name: 'Sagami Dolphins', double: true, leg: 1 },
+    { kind: 'offering', name: 'Lantern Drift', double: true, leg: 1 },
     { kind: 'whale', name: 'Deep Channel', double: true, leg: 1 },
     { kind: 'trap', name: 'Koshigoe Reef', double: false, leg: 1 },
-    { kind: 'net', name: 'Katase Shoal', double: true, leg: 1 },
     { kind: 'sacred', name: 'Benten Torii', double: false, leg: 1 },
+    { kind: 'net', name: 'Katase Shoal', double: true, leg: 1 },
     { kind: 'octopus', name: 'Kelp Shallows', double: true, leg: 1 },
-    // Dock I (8)
+    { kind: 'line', name: 'Enoshima Point', double: true, leg: 1 },
+    // Dock I (10)
     { kind: 'dock', name: 'Enoshima Pier', double: false, dockIndex: 0, leg: 1 },
-    // Leg 2 (9-15)
+    // Leg 2 (11-19)
     { kind: 'whale', name: 'Odawara Trench', double: true, leg: 2 },
-    { kind: 'line', name: 'Manazuru Point', double: true, leg: 2 },
+    { kind: 'offering', name: 'Lotus Current', double: true, leg: 2 },
     { kind: 'trap', name: 'Atami Pots', double: true, leg: 2 },
-    { kind: 'dolphin', name: 'Hatsushima Pods', double: false, leg: 2 },
+    { kind: 'dolphin', name: 'Hatsushima Pods', double: true, leg: 2 },
     { kind: 'net', name: 'Ito Driftnet', double: true, leg: 2 },
     { kind: 'octopus', name: 'Jogasaki Rocks', double: false, leg: 2 },
     { kind: 'sacred', name: 'Izu Shrine', double: true, leg: 2 },
-    // Dock II (16)
+    { kind: 'line', name: 'Manazuru Line', double: true, leg: 2 },
+    { kind: 'whale', name: 'Shimoda Swell', double: false, leg: 2 },
+    // Dock II (20)
     { kind: 'dock', name: 'Izu Cove', double: false, dockIndex: 1, leg: 2 },
-    // Leg 3 (17-23)
+    // Leg 3 (21-29)
     { kind: 'octopus', name: 'Shimoda Caves', double: true, leg: 3 },
+    { kind: 'offering', name: 'Tidal Lanterns', double: true, leg: 3 },
     { kind: 'line', name: 'Irozaki Cape', double: false, leg: 3 },
-    { kind: 'whale', name: 'Suruga Current', double: true, leg: 3 },
     { kind: 'trap', name: 'Matsuzaki Traps', double: true, leg: 3 },
-    { kind: 'net', name: 'Toi Bay Nets', double: true, leg: 3 },
     { kind: 'dolphin', name: 'Ose Spit Pods', double: true, leg: 3 },
-    { kind: 'whale', name: 'Fuji Horizon', double: false, leg: 3 },
-    // Dock III (24)
+    { kind: 'net', name: 'Toi Bay Nets', double: true, leg: 3 },
+    { kind: 'sacred', name: 'Miho Pine Torii', double: true, leg: 3 },
+    { kind: 'whale', name: 'Suruga Current', double: true, leg: 3 },
+    { kind: 'octopus', name: 'Okitsu Reef', double: true, leg: 3 },
+    // Dock III (30)
     { kind: 'dock', name: 'Suruga Wharf', double: false, dockIndex: 2, leg: 3 },
-    // Leg 4 (25-31)
-    { kind: 'sacred', name: 'Miho Pine Torii', double: true, leg: 4 },
-    { kind: 'line', name: 'Shimizu Line', double: true, leg: 4 },
-    { kind: 'octopus', name: 'Okitsu Reef', double: true, leg: 4 },
-    { kind: 'trap', name: 'Yui Prawn Beds', double: false, leg: 4 },
-    { kind: 'whale', name: 'Tagonoura Deep', double: true, leg: 4 },
-    { kind: 'net', name: 'Numazu Shoal', double: true, leg: 4 },
-    { kind: 'sacred', name: 'Osezaki Rock', double: false, leg: 4 },
-    // Dock IV (32)
-    { kind: 'dock', name: 'Miho Harbor', double: false, dockIndex: 3, leg: 4 },
-    // Leg 5 (33-39)
-    { kind: 'dolphin', name: 'Uraga Dolphins', double: true, leg: 5 },
-    { kind: 'line', name: 'Kannonzaki Line', double: true, leg: 5 },
-    { kind: 'whale', name: 'Outer Bay Swell', double: true, leg: 5 },
-    { kind: 'net', name: 'Yokosuka Net', double: false, leg: 5 },
-    { kind: 'octopus', name: 'Sarushima Shallows', double: true, leg: 5 },
-    { kind: 'trap', name: 'Futtsu Sandbar', double: true, leg: 5 },
-    { kind: 'sacred', name: 'Edo Sea Gate', double: false, leg: 5 },
+    // Leg 4 (31-39)
+    { kind: 'offering', name: 'Moonlit Offering', double: true, leg: 4 },
+    { kind: 'line', name: 'Kannonzaki Line', double: true, leg: 4 },
+    { kind: 'dolphin', name: 'Uraga Dolphins', double: true, leg: 4 },
+    { kind: 'trap', name: 'Futtsu Sandbar', double: true, leg: 4 },
+    { kind: 'whale', name: 'Outer Bay Swell', double: true, leg: 4 },
+    { kind: 'net', name: 'Yokosuka Net', double: false, leg: 4 },
+    { kind: 'octopus', name: 'Sarushima Shallows', double: true, leg: 4 },
+    { kind: 'offering', name: 'Harbor Lanterns', double: false, leg: 4 },
+    { kind: 'sacred', name: 'Edo Sea Gate', double: false, leg: 4 },
     // Final Harbor (40)
-    { kind: 'finish', name: 'Edo Bay Harbor', double: false, leg: 5 },
+    { kind: 'finish', name: 'Edo Bay Harbor', double: false, leg: 4 },
   ];
 
   const ROUTE = ROUTE_SPEC.map((stop, index) => ({ index, ...stop }));
 
-  const SACRED_ROCKS = [
-    { id: 'sr-red', name: 'Crimson Waters', kind: 'color', target: 'red', text: '+1 VP per Vermilion fish on rack (+2 bonus if 3+).' },
-    { id: 'sr-blue', name: 'Indigo Waters', kind: 'color', target: 'blue', text: '+1 VP per Indigo fish on rack (+2 bonus if 3+).' },
-    { id: 'sr-green', name: 'Jade Waters', kind: 'color', target: 'green', text: '+1 VP per Jade fish on rack (+2 bonus if 3+).' },
-    { id: 'sr-yellow', name: 'Amber Waters', kind: 'color', target: 'yellow', text: '+1 VP per Ochre fish on rack (+2 bonus if 3+).' },
-    { id: 'sr-bream', name: 'Bream Blessing', kind: 'species', target: 'bream', text: '+1 VP per Sea Bream on rack (+2 bonus if 3+).' },
-    { id: 'sr-mackerel', name: 'Mackerel Blessing', kind: 'species', target: 'mackerel', text: '+1 VP per Mackerel on rack (+2 bonus if 3+).' },
-    { id: 'sr-puffer', name: 'Fugu Blessing', kind: 'species', target: 'puffer', text: '+1 VP per Pufferfish on rack (+2 bonus if 3+).' },
-    { id: 'sr-flatfish', name: 'Angelfish Blessing', kind: 'species', target: 'flatfish', text: '+1 VP per Angelfish on rack (+2 bonus if 3+).' },
-    { id: 'sr-hull', name: 'Full Hull', kind: 'fish_count', text: '+5 VP for 9+ fish on rack (+2 VP for 6–8 fish).' },
-    { id: 'sr-angler', name: 'Master Angler', kind: 'rack_lines', text: '+3 VP per completed matching row or column (max 9 VP).' },
-    { id: 'sr-dolphin', name: 'Dolphin Shrine', kind: 'panorama', target: 'dolphin', text: '+4 VP for completed Dolphin panorama (+2 VP if 2 cards).' },
-    { id: 'sr-octopus', name: 'Octopus Shrine', kind: 'panorama', target: 'octopus', text: '+5 VP for completed Octopus panorama (+2 VP if 2–3 cards).' },
-    { id: 'sr-whale', name: 'Whale Shrine', kind: 'panorama', target: 'whale', text: '+6 VP for completed Whale panorama (+3 VP if 3–4 cards).' },
-    { id: 'sr-horizon', name: 'Horizon Seeker', kind: 'panorama_spread', text: '+2 VP for each Panorama track with 2+ cards (max 6 VP).' },
-    { id: 'sr-prawn', name: 'Prawn Offering', kind: 'shrimp', text: '+1 VP per banked Shrimp (max 6 VP), +2 bonus if 4+.' },
-    { id: 'sr-patron', name: 'Harbor Patron', kind: 'upgrades', text: '+2 VP per Dock Upgrade drafted (max 8 VP).' },
+  // Official Pink Offering deck (20 cards) — resolved when placing an Offering token into the central whirlpool.
+  const OFFERING_CARDS = [
+    { id: 'of-1', name: 'Calm Current', effect: 'vp', vp: 2, summary: 'Immediately gain +2 VP.' },
+    { id: 'of-2', name: 'Calm Current', effect: 'vp', vp: 2, summary: 'Immediately gain +2 VP.' },
+    { id: 'of-3', name: 'Drifting Lantern', effect: 'vp', vp: 3, summary: 'Immediately gain +3 VP.' },
+    { id: 'of-4', name: 'Drifting Lantern', effect: 'vp', vp: 3, summary: 'Immediately gain +3 VP.' },
+    { id: 'of-5', name: 'Drifting Lantern', effect: 'vp', vp: 3, summary: 'Immediately gain +3 VP.' },
+    { id: 'of-6', name: 'Moonlit Wave', effect: 'vp', vp: 4, summary: 'Immediately gain +4 VP.' },
+    { id: 'of-7', name: 'Moonlit Wave', effect: 'vp', vp: 4, summary: 'Immediately gain +4 VP.' },
+    { id: 'of-8', name: 'Bountiful Tide', effect: 'fish', draw: 2, place: 1, summary: 'Draw 2 fish from the bag and place 1 on your rack.' },
+    { id: 'of-9', name: 'Bountiful Tide', effect: 'fish', draw: 2, place: 1, summary: 'Draw 2 fish from the bag and place 1 on your rack.' },
+    { id: 'of-10', name: 'Silver Shoal', effect: 'fish', draw: 1, place: 1, vp: 1, summary: 'Gain +1 VP, draw 1 fish, and place it on your rack.' },
+    { id: 'of-11', name: 'Silver Shoal', effect: 'fish', draw: 1, place: 1, vp: 1, summary: 'Gain +1 VP, draw 1 fish, and place it on your rack.' },
+    { id: 'of-12', name: 'Clear Horizon', effect: 'panorama', summary: 'Advance any 1 incomplete Marine Panorama by 1 card.' },
+    { id: 'of-13', name: 'Clear Horizon', effect: 'panorama', summary: 'Advance any 1 incomplete Marine Panorama by 1 card.' },
+    { id: 'of-14', name: 'Clear Horizon', effect: 'panorama', summary: 'Advance any 1 incomplete Marine Panorama by 1 card.' },
+    { id: 'of-15', name: 'Prawn Blessing', effect: 'shrimp', vp: 2, summary: 'Immediately gain 1 banked Shrimp (+2 VP).' },
+    { id: 'of-16', name: 'Prawn Blessing', effect: 'shrimp', vp: 3, summary: 'Immediately gain 1 banked Shrimp (+3 VP).' },
+    { id: 'of-17', name: 'Whispering Shrine', effect: 'sacred', summary: 'Draw 2 Sacred Rock cards and keep 1 privately.' },
+    { id: 'of-18', name: 'Whispering Shrine', effect: 'sacred', summary: 'Draw 2 Sacred Rock cards and keep 1 privately.' },
+    { id: 'of-19', name: 'Steady Hands', effect: 'swap', summary: 'Swap any 2 spaces on your 3×4 fish rack (or skip for +2 VP).' },
+    { id: 'of-20', name: 'Steady Hands', effect: 'swap', summary: 'Swap any 2 spaces on your 3×4 fish rack (or skip for +2 VP).' },
   ];
 
+  // Official Red Sacred Rock deck (16 secret end-game goal cards).
+  const SACRED_ROCKS = [
+    { id: 'sr-red', name: 'Crimson Waters', kind: 'color_min', target: 'red', min: 3, vp: 5, text: '+5 VP if you have 3+ Vermilion fish on your rack.' },
+    { id: 'sr-blue', name: 'Indigo Waters', kind: 'color_min', target: 'blue', min: 3, vp: 5, text: '+5 VP if you have 3+ Indigo fish on your rack.' },
+    { id: 'sr-green', name: 'Jade Waters', kind: 'color_min', target: 'green', min: 3, vp: 5, text: '+5 VP if you have 3+ Jade fish on your rack.' },
+    { id: 'sr-yellow', name: 'Amber Waters', kind: 'color_min', target: 'yellow', min: 3, vp: 5, text: '+5 VP if you have 3+ Ochre fish on your rack.' },
+    { id: 'sr-bream', name: 'Bream Blessing', kind: 'species_min', target: 'bream', min: 3, vp: 5, text: '+5 VP if you have 3+ Sea Bream on your rack.' },
+    { id: 'sr-mackerel', name: 'Mackerel Blessing', kind: 'species_min', target: 'mackerel', min: 3, vp: 5, text: '+5 VP if you have 3+ Mackerel on your rack.' },
+    { id: 'sr-puffer', name: 'Fugu Blessing', kind: 'species_min', target: 'puffer', min: 3, vp: 5, text: '+5 VP if you have 3+ Pufferfish on your rack.' },
+    { id: 'sr-flatfish', name: 'Angelfish Blessing', kind: 'species_min', target: 'flatfish', min: 3, vp: 5, text: '+5 VP if you have 3+ Angelfish on your rack.' },
+    { id: 'sr-hull', name: 'Full Hull', kind: 'fish_count', min: 9, vp: 6, text: '+6 VP if you have 9+ fish on your 3×4 rack.' },
+    { id: 'sr-angler', name: 'Master Angler', kind: 'rack_lines', min: 3, vp: 6, text: '+6 VP if you completed 3+ matching rows or columns.' },
+    { id: 'sr-dolphin', name: 'Dolphin Shrine', kind: 'panorama', target: 'dolphin', vp: 4, text: '+4 VP if you completed the Dolphin panorama.' },
+    { id: 'sr-octopus', name: 'Octopus Shrine', kind: 'panorama', target: 'octopus', vp: 5, text: '+5 VP if you completed the Octopus panorama.' },
+    { id: 'sr-whale', name: 'Whale Shrine', kind: 'panorama', target: 'whale', vp: 6, text: '+6 VP if you completed the Whale panorama.' },
+    { id: 'sr-horizon', name: 'Horizon Seeker', kind: 'panorama_completed', min: 2, vp: 6, text: '+6 VP if you completed 2+ Marine Panoramas.' },
+    { id: 'sr-prawn', name: 'Prawn Harvest', kind: 'shrimp_min', min: 4, vp: 5, text: '+5 VP if you banked 4+ Shrimp tokens.' },
+    { id: 'sr-offering', name: 'Whirlpool Devotion', kind: 'offerings_min', min: 3, vp: 5, text: '+5 VP if you placed 3+ Offering tokens in the Whirlpool.' },
+  ];
+
+  // Official Blue Dock Upgrade deck (18 cards across 3 intermediate Docks).
   const DOCK_UPGRADES = [
-    { type: 'bamboo_rod', name: 'Bamboo Rod', timing: 'Ongoing', copies: 3, summary: 'Line Fishing draws 3 fish (keep 1) instead of 2.' },
-    { type: 'wide_net', name: 'Wide Net', timing: 'Ongoing', copies: 3, summary: 'Net Fishing draws 3 fish; choose 2 to place.' },
-    { type: 'iron_pot', name: 'Iron Pot', timing: 'Ongoing', copies: 3, summary: 'Crustacean Traps bust on the 3rd Crab instead of 2nd.' },
-    { type: 'spyglass', name: 'Spyglass', timing: 'Ongoing', copies: 3, summary: '+1 bonus VP every time you collect a Panorama card.' },
-    { type: 'shrine_lantern', name: 'Shrine Lantern', timing: 'Ongoing', copies: 2, summary: 'Sacred Rocks draw 3 secret cards (keep 1) instead of 2.' },
-    { type: 'rearrange', name: 'Rearrange Deck', timing: 'Immediate', copies: 3, summary: 'Swap any 2 spaces on your 3×4 fish rack (or skip for +2 VP).' },
-    { type: 'harbor_catch', name: 'Harbor Catch', timing: 'Immediate', copies: 3, summary: 'Immediately draw 2 fish and place 1 on your rack.' },
-    { type: 'prawn_basket', name: 'Prawn Basket', timing: 'Immediate', copies: 2, summary: 'Immediately gain +3 VP and 1 banked Shrimp.' },
-    { type: 'tide_chart', name: 'Tide Chart', timing: 'End-Game', copies: 2, summary: '+2 VP per completed Panorama at voyage end (min +1 VP).' },
-    { type: 'sea_chest', name: 'Sea Chest', timing: 'End-Game', copies: 2, summary: '+1 VP for every 3 fish on your rack at voyage end.' },
-    { type: 'golden_rudder', name: 'Golden Rudder', timing: 'Immediate + End', copies: 2, summary: '+2 VP now, plus +2 VP at voyage end if you hold 2+ Sacred Rocks.' },
+    { type: 'fish_swap', name: 'Fish Swap', timing: 'Immediate', copies: 3, summary: 'Immediately swap any 2 spaces on your 3×4 fish rack (or skip for +2 VP).' },
+    { type: 'harbor_haul', name: 'Harbor Haul', timing: 'Immediate', copies: 3, summary: 'Immediately draw 2 fish from the bag and place 1 on your rack (or +2 VP if full).' },
+    { type: 'extra_line', name: 'Extra Line', timing: 'Ongoing', copies: 2, summary: 'Line Fishing ignores 1 non-matching fish per stop and raises max chain by +1.' },
+    { type: 'deep_net', name: 'Deep Net', timing: 'Ongoing', copies: 2, summary: 'Net Fishing draws 3 fish from the bag; choose 2 to place on your rack.' },
+    { type: 'reinforced_trap', name: 'Reinforced Trap', timing: 'Ongoing', copies: 2, summary: 'Crustacean Traps allow up to 6 draws and bust on the 3rd Crab instead of 2nd.' },
+    { type: 'extra_panorama', name: 'Extra Panorama', timing: 'Immediate', copies: 2, summary: 'Immediately take the next card of any 1 incomplete Marine Panorama (or +3 VP).' },
+    { type: 'whirlpool_blessing', name: 'Whirlpool Blessing', timing: 'Immediate', copies: 2, summary: 'Immediately place 1 Offering token in the Whirlpool & draw a Pink Offering card (or +3 VP).' },
+    { type: 'shrine_insight', name: 'Shrine Insight', timing: 'Immediate', copies: 2, summary: 'Immediately draw 2 Sacred Rock cards and keep 1 privately (or +2 VP if empty).' },
   ];
 
   function shuffle(items, rng = Math.random) {
@@ -193,6 +220,10 @@
     return shuffle(deck, rng);
   }
 
+  function createOfferingDeck(rng = Math.random) {
+    return shuffle(OFFERING_CARDS.map((card) => ({ ...card })), rng);
+  }
+
   function emptyRack() {
     return Array.from({ length: RACK_ROWS }, () => Array(RACK_COLS).fill(null));
   }
@@ -221,6 +252,10 @@
 
   function upgradeCount(player, type) {
     return player.upgrades.filter((u) => u.type === type).length;
+  }
+
+  function incompletePanoramas(player) {
+    return ['dolphin', 'octopus', 'whale'].filter((k) => (player.panoramas[k] || 0) < PANORAMAS[k].length);
   }
 
   function evaluateLine(cells) {
@@ -341,18 +376,14 @@
         if (player.rack[r][c]) fish.push(player.rack[r][c]);
       }
     }
-    if (card.kind === 'color') {
-      const count = fish.filter((f) => f.color === card.target).length;
-      return count + (count >= 3 ? 2 : 0);
+    if (card.kind === 'color_min') {
+      return fish.filter((f) => f.color === card.target).length >= card.min ? card.vp : 0;
     }
-    if (card.kind === 'species') {
-      const count = fish.filter((f) => f.species === card.target).length;
-      return count + (count >= 3 ? 2 : 0);
+    if (card.kind === 'species_min') {
+      return fish.filter((f) => f.species === card.target).length >= card.min ? card.vp : 0;
     }
     if (card.kind === 'fish_count') {
-      if (fish.length >= 9) return 5;
-      if (fish.length >= 6) return 2;
-      return 0;
+      return fish.length >= card.min ? card.vp : 0;
     }
     if (card.kind === 'rack_lines') {
       let lines = 0;
@@ -362,46 +393,28 @@
       for (let c = 0; c < RACK_COLS; c++) {
         if (player.scoredColColor[c] || player.scoredColSpecies[c]) lines += 1;
       }
-      return Math.min(9, lines * 3);
+      return lines >= card.min ? card.vp : 0;
     }
     if (card.kind === 'panorama') {
-      const count = player.panoramas[card.target] || 0;
       const spec = PANORAMAS[card.target];
-      if (!spec) return 0;
-      if (card.target === 'dolphin') return count >= 3 ? 4 : count >= 2 ? 2 : 0;
-      if (card.target === 'octopus') return count >= 4 ? 5 : count >= 2 ? 2 : 0;
-      if (card.target === 'whale') return count >= 5 ? 6 : count >= 3 ? 3 : 0;
-      return 0;
+      return spec && (player.panoramas[card.target] || 0) >= spec.length ? card.vp : 0;
     }
-    if (card.kind === 'panorama_spread') {
-      let tracks = 0;
-      for (const key of ['dolphin', 'octopus', 'whale']) {
-        if ((player.panoramas[key] || 0) >= 2) tracks += 1;
-      }
-      return Math.min(6, tracks * 2);
+    if (card.kind === 'panorama_completed') {
+      const done = ['dolphin', 'octopus', 'whale'].filter((k) => (player.panoramas[k] || 0) >= PANORAMAS[k].length).length;
+      return done >= card.min ? card.vp : 0;
     }
-    if (card.kind === 'shrimp') {
-      const count = player.shrimpCount || 0;
-      return Math.min(6, count) + (count >= 4 ? 2 : 0);
+    if (card.kind === 'shrimp_min') {
+      return (player.shrimpCount || 0) >= card.min ? card.vp : 0;
     }
-    if (card.kind === 'upgrades') {
-      return Math.min(8, player.upgrades.length * 2);
+    if (card.kind === 'offerings_min') {
+      return (player.offeringsSpent || 0) >= card.min ? card.vp : 0;
     }
     return 0;
   }
 
-  function scoreEndGameDockBonuses(player) {
-    let bonus = 0;
-    const completedPanoramas = ['dolphin', 'octopus', 'whale']
-      .filter((k) => (player.panoramas[k] || 0) >= PANORAMAS[k].length).length;
-    const fishCount = countRackFish(player.rack);
-    const sacredCount = player.sacredRocks ? player.sacredRocks.length : (player.sacredRockCount || 0);
-    for (const u of player.upgrades) {
-      if (u.type === 'tide_chart') bonus += Math.max(1, completedPanoramas * 2);
-      else if (u.type === 'sea_chest') bonus += Math.floor(fishCount / 3);
-      else if (u.type === 'golden_rudder' && sacredCount >= 2) bonus += 2;
-    }
-    return bonus;
+  function scoreEndGameDockBonuses() {
+    // Official Namiji Blue Dock Upgrades are immediate or ongoing powers (no hidden end-game VP formula).
+    return 0;
   }
 
   function visibleScore(player) {
@@ -410,6 +423,7 @@
       player.panoramaScore +
       player.panoramaBonusScore +
       player.crustaceanScore +
+      player.offeringScore +
       player.dockImmediateScore
     );
   }
@@ -430,6 +444,7 @@
         player.panoramaScore +
         player.panoramaBonusScore +
         player.crustaceanScore +
+        player.offeringScore +
         sacredRocks +
         dockBonuses;
       return {
@@ -438,6 +453,7 @@
         panoramas: player.panoramaScore,
         panoramaBonuses: player.panoramaBonusScore,
         crustaceans: player.crustaceanScore,
+        offerings: player.offeringScore,
         sacredRocks,
         sacredItems,
         dockBonuses,
@@ -513,6 +529,10 @@
       if (PANORAMAS[stop.kind] && player.panoramas[stop.kind] >= PANORAMAS[stop.kind].length) {
         continue;
       }
+      // Cannot visit a Floating Offering stop if you have no Offering tokens left
+      if (stop.kind === 'offering' && player.offeringsRemaining <= 0) {
+        continue;
+      }
       moves.push(idx);
     }
     return moves;
@@ -564,7 +584,7 @@
     state.fishBag = shuffle(state.fishBag, rng);
   }
 
-  function startFishPlacement(state, player, source, drawCount, placementsWanted, returnUnused, rng) {
+  function startFishPlacement(state, player, source, drawCount, placementsWanted, returnUnused, rng, extraPending = null) {
     const openSlots = emptyRackSlots(player.rack);
     if (openSlots <= 0 || state.fishBag.length === 0) {
       pushLog(state, `Boat ${player.seat + 1} has a full rack and releases the catch.`);
@@ -585,7 +605,157 @@
       drawn,
       remainingPlacements: placements,
       returnUnused: returnUnused || placements < drawn.length,
+      ...(extraPending || {}),
     };
+  }
+
+  function awardPanoramaCard(state, player, kind, stopTarget = null) {
+    const spec = PANORAMAS[kind];
+    const nextCard = player.panoramas[kind] + 1;
+    player.panoramas[kind] = nextCard;
+    const cardVp = spec.cardValues[nextCard - 1];
+    player.panoramaScore += cardVp;
+    let bonusAwarded = 0;
+    if (nextCard === spec.length && state.panoramaBonuses[kind] === null) {
+      state.panoramaBonuses[kind] = player.seat;
+      player.panoramaBonusScore += spec.bonus;
+      bonusAwarded = spec.bonus;
+    }
+    const totalGain = cardVp + bonusAwarded;
+    pushLog(
+      state,
+      `Boat ${player.seat + 1} admired ${spec.name} #${nextCard}/${spec.length} (+${totalGain} VP${bonusAwarded ? ', first-to-complete bonus!' : ''}).`,
+    );
+    state.last = {
+      kind: 'panorama',
+      player: player.seat,
+      stop: stopTarget,
+      panorama: kind,
+      card: nextCard,
+      points: totalGain,
+      bonusAwarded: bonusAwarded > 0,
+    };
+  }
+
+  function startSacredRockOffer(state, player, fallbackVp = 2, stopTarget = null) {
+    const offered = [];
+    for (let i = 0; i < 2; i++) {
+      if (state.sacredRockDeck.length === 0) break;
+      offered.push(state.sacredRockDeck.pop());
+    }
+    if (offered.length === 0) {
+      player.dockImmediateScore += fallbackVp;
+      pushLog(state, `Boat ${player.seat + 1} gained +${fallbackVp} VP (no Sacred Rock cards left).`);
+      state.last = { kind: 'sacred_empty', player: player.seat, stop: stopTarget };
+      finishTurn(state);
+      return;
+    }
+    state.phase = 'sacred_rock';
+    state.pending = { offered };
+  }
+
+  function resolveFloatingOffering(state, player, rng, stopTarget = null) {
+    if (player.offeringsRemaining <= 0) {
+      player.offeringScore += 3;
+      pushLog(state, `Boat ${player.seat + 1} had no Offering tokens left and gained +3 VP.`);
+      state.last = { kind: 'offering', player: player.seat, stop: stopTarget, points: 3 };
+      finishTurn(state);
+      return;
+    }
+    player.offeringsRemaining -= 1;
+    player.offeringsSpent += 1;
+
+    if (state.offeringDeck.length === 0 && state.offeringDiscard.length > 0) {
+      state.offeringDeck = shuffle(state.offeringDiscard, rng);
+      state.offeringDiscard = [];
+    }
+    const card = state.offeringDeck.pop() || { id: 'of-fallback', name: 'Calm Current', effect: 'vp', vp: 2, summary: 'Gain +2 VP.' };
+    state.offeringDiscard.push(card);
+    state.whirlpoolOfferings.push({
+      seat: player.seat,
+      color: player.color.hex,
+      dark: player.color.dark,
+      cardName: card.name,
+    });
+
+    pushLog(state, `Boat ${player.seat + 1} floated an Offering into the Whirlpool: ${card.name} (${card.summary})`);
+    state.last = { kind: 'offering', player: player.seat, stop: stopTarget, card };
+
+    if (card.effect === 'vp') {
+      player.offeringScore += card.vp;
+      finishTurn(state);
+      return;
+    }
+    if (card.effect === 'shrimp') {
+      player.crustaceanScore += card.vp;
+      player.shrimpCount += 1;
+      player.shrimpTokens.push(card.vp);
+      finishTurn(state);
+      return;
+    }
+    if (card.effect === 'fish') {
+      if (card.vp) player.offeringScore += card.vp;
+      if (emptyRackSlots(player.rack) > 0 && state.fishBag.length > 0) {
+        startFishPlacement(state, player, 'offering', card.draw, card.place, card.draw > card.place, rng);
+      } else {
+        player.offeringScore += 2;
+        pushLog(state, `Boat ${player.seat + 1} gained +2 VP instead (fish rack full).`);
+        finishTurn(state);
+      }
+      return;
+    }
+    if (card.effect === 'panorama') {
+      const open = incompletePanoramas(player);
+      if (open.length === 0) {
+        player.offeringScore += 3;
+        pushLog(state, `Boat ${player.seat + 1} gained +3 VP (all Panoramas complete).`);
+        finishTurn(state);
+      } else if (open.length === 1) {
+        awardPanoramaCard(state, player, open[0], stopTarget);
+        finishTurn(state);
+      } else {
+        state.phase = 'pick_panorama';
+        state.pending = { source: 'offering', options: open };
+      }
+      return;
+    }
+    if (card.effect === 'sacred') {
+      startSacredRockOffer(state, player, 3, stopTarget);
+      return;
+    }
+    if (card.effect === 'swap') {
+      if (countRackFish(player.rack) >= 1) {
+        state.phase = 'swap_rack';
+        state.pending = { source: 'offering' };
+      } else {
+        player.offeringScore += 2;
+        pushLog(state, `Boat ${player.seat + 1} gained +2 VP (rack empty).`);
+        finishTurn(state);
+      }
+      return;
+    }
+    finishTurn(state);
+  }
+
+  function bankTrapHaul(state, player, actorIndex, rng) {
+    const bankedShrimp = state.pending.drawn.filter((t) => t.kind === 'shrimp');
+    const returnedCrabs = state.pending.drawn.filter((t) => t.kind === 'crab');
+    const gained = bankedShrimp.reduce((sum, t) => sum + t.value, 0);
+    player.crustaceanScore += gained;
+    player.shrimpCount += bankedShrimp.length;
+    for (const s of bankedShrimp) player.shrimpTokens.push(s.value);
+    if (returnedCrabs.length > 0) {
+      state.crustaceanBag.push(...returnedCrabs);
+      state.crustaceanBag = shuffle(state.crustaceanBag, rng);
+    }
+    pushLog(
+      state,
+      gained > 0
+        ? `Boat ${actorIndex + 1} banked ${bankedShrimp.length} Shrimp for +${gained} VP.`
+        : `Boat ${actorIndex + 1} pulled back empty-handed (+0 VP).`,
+    );
+    state.last = { kind: 'trap_bank', player: actorIndex, points: gained, count: bankedShrimp.length };
+    finishTurn(state);
   }
 
   function newNamiji(playerCount = 2, opts = {}) {
@@ -610,6 +780,9 @@
       crustaceanScore: 0,
       shrimpCount: 0,
       shrimpTokens: [],
+      offeringsRemaining: OFFERING_TOKENS_START,
+      offeringsSpent: 0,
+      offeringScore: 0,
       dockImmediateScore: 0,
       sacredRocks: [],
       upgrades: [],
@@ -634,9 +807,12 @@
       players,
       docks,
       panoramaBonuses: { dolphin: null, octopus: null, whale: null },
+      whirlpoolOfferings: [],
       fishBag: createFishBag(rng),
       crustaceanBag: createCrustaceanBag(rng),
       sacredRockDeck: shuffle(SACRED_ROCKS.map((card) => ({ ...card })), rng),
+      offeringDeck: createOfferingDeck(rng),
+      offeringDiscard: [],
       upgradeDeck: createUpgradeDeck(rng),
       over: false,
       scores: null,
@@ -699,55 +875,42 @@
       }
 
       if (PANORAMAS[stop.kind]) {
-        const spec = PANORAMAS[stop.kind];
-        const nextCard = player.panoramas[stop.kind] + 1;
-        player.panoramas[stop.kind] = nextCard;
-        const cardVp = spec.cardValues[nextCard - 1];
-        const spyglassBonus = upgradeCount(player, 'spyglass');
-        player.panoramaScore += cardVp + spyglassBonus;
-        let bonusAwarded = 0;
-        if (nextCard === spec.length && state.panoramaBonuses[stop.kind] === null) {
-          state.panoramaBonuses[stop.kind] = actorIndex;
-          player.panoramaBonusScore += spec.bonus;
-          bonusAwarded = spec.bonus;
-        }
-        const totalGain = cardVp + spyglassBonus + bonusAwarded;
-        pushLog(
-          state,
-          `Boat ${actorIndex + 1} admired ${spec.name} #${nextCard}/${spec.length} (+${totalGain} VP${bonusAwarded ? ', first-to-complete bonus!' : ''}).`,
-        );
-        state.last = {
-          kind: 'panorama',
-          player: actorIndex,
-          stop: target,
-          panorama: stop.kind,
-          card: nextCard,
-          points: totalGain,
-          bonusAwarded: bonusAwarded > 0,
-        };
+        awardPanoramaCard(state, player, stop.kind, target);
         finishTurn(state);
         return null;
       }
 
+      if (stop.kind === 'offering') {
+        resolveFloatingOffering(state, player, rng, target);
+        return null;
+      }
+
       if (stop.kind === 'line') {
-        const drawCount = 2 + upgradeCount(player, 'bamboo_rod');
+        const extraLines = upgradeCount(player, 'extra_line');
         pushLog(state, `Boat ${actorIndex + 1} cast a fishing line at ${stop.name}.`);
         state.last = { kind: 'sail_line', player: actorIndex, stop: target };
-        startFishPlacement(state, player, 'line', drawCount, 1, true, rng);
+        startFishPlacement(state, player, 'line', 1, 1, false, rng, {
+          lineAnchor: null,
+          lineCaught: 0,
+          lineMax: LINE_MAX_FISH + extraLines,
+          lineMulligans: extraLines,
+        });
         return null;
       }
 
       if (stop.kind === 'net') {
-        const wide = hasUpgrade(player, 'wide_net');
-        const drawCount = wide ? 3 : 2;
+        const deep = hasUpgrade(player, 'deep_net');
+        const drawCount = deep ? 3 : 2;
         pushLog(state, `Boat ${actorIndex + 1} cast a net at ${stop.name}.`);
         state.last = { kind: 'sail_net', player: actorIndex, stop: target };
-        startFishPlacement(state, player, 'net', drawCount, 2, wide, rng);
+        startFishPlacement(state, player, 'net', drawCount, 2, deep, rng);
         return null;
       }
 
       if (stop.kind === 'trap') {
-        const crabLimit = hasUpgrade(player, 'iron_pot') ? 3 : 2;
+        const reinforced = hasUpgrade(player, 'reinforced_trap');
+        const crabLimit = reinforced ? 3 : 2;
+        const maxDraws = reinforced ? TRAP_MAX_DRAWS + 1 : TRAP_MAX_DRAWS;
         pushLog(state, `Boat ${actorIndex + 1} hauled traps at ${stop.name}.`);
         state.last = { kind: 'sail_trap', player: actorIndex, stop: target };
         if (state.crustaceanBag.length === 0) {
@@ -762,28 +925,15 @@
           shrimpCount: 0,
           crabs: 0,
           crabLimit,
+          maxDraws,
         };
         return null;
       }
 
       if (stop.kind === 'sacred') {
-        const drawCount = 2 + upgradeCount(player, 'shrine_lantern');
-        const offered = [];
-        for (let i = 0; i < drawCount; i++) {
-          if (state.sacredRockDeck.length === 0) break;
-          offered.push(state.sacredRockDeck.pop());
-        }
-        if (offered.length === 0) {
-          player.dockImmediateScore += 2;
-          pushLog(state, `Boat ${actorIndex + 1} prayed at ${stop.name} (+2 VP; no Sacred Rock cards left).`);
-          state.last = { kind: 'sacred_empty', player: actorIndex, stop: target };
-          finishTurn(state);
-          return null;
-        }
         pushLog(state, `Boat ${actorIndex + 1} meditated at ${stop.name}.`);
         state.last = { kind: 'sail_sacred', player: actorIndex, stop: target };
-        state.phase = 'sacred_rock';
-        state.pending = { offered };
+        startSacredRockOffer(state, player, 2, target);
         return null;
       }
 
@@ -838,6 +988,28 @@
         reasons: preview.reasons,
       };
 
+      // Official Line Fishing chain: after placing a fish, may cast again to match color or species of the 1st fish!
+      if (state.pending.source === 'line') {
+        const anchor = state.pending.lineAnchor || { species: fish.species, color: fish.color };
+        const caught = (state.pending.lineCaught || 0) + 1;
+        const max = state.pending.lineMax || LINE_MAX_FISH;
+        const mulligans = state.pending.lineMulligans || 0;
+        if (caught < max && emptyRackSlots(player.rack) > 0 && state.fishBag.length > 0) {
+          state.phase = 'line_continue';
+          state.pending = {
+            source: 'line',
+            lineAnchor: anchor,
+            lineCaught: caught,
+            lineMax: max,
+            lineMulligans: mulligans,
+            lastMiss: null,
+          };
+          return null;
+        }
+        finishTurn(state);
+        return null;
+      }
+
       const morePossible =
         state.pending.remainingPlacements > 0 &&
         state.pending.drawn.length > 0 &&
@@ -848,6 +1020,60 @@
         }
         finishTurn(state);
       }
+      return null;
+    }
+
+    if (kind === 'lineDraw') {
+      if (state.phase !== 'line_continue' || !state.pending) return 'You are not Line Fishing right now.';
+      if (state.fishBag.length === 0 || emptyRackSlots(player.rack) <= 0) {
+        finishTurn(state);
+        return null;
+      }
+      const [drawn] = drawFromFishBag(state, 1);
+      const anchor = state.pending.lineAnchor;
+      const matches = drawn.color === anchor.color || drawn.species === anchor.species;
+      state.revision += 1;
+      const spName = SPECIES.find((s) => s.id === drawn.species)?.short || drawn.species;
+      const colName = FISH_COLORS.find((c) => c.id === drawn.color)?.name || drawn.color;
+
+      if (matches) {
+        pushLog(state, `Boat ${actorIndex + 1} hooked a matching ${colName} ${spName}!`);
+        state.last = { kind: 'line_match', player: actorIndex, fish: drawn };
+        state.phase = 'place_fish';
+        state.pending = {
+          source: 'line',
+          drawn: [drawn],
+          remainingPlacements: 1,
+          returnUnused: false,
+          lineAnchor: anchor,
+          lineCaught: state.pending.lineCaught,
+          lineMax: state.pending.lineMax,
+          lineMulligans: state.pending.lineMulligans,
+        };
+        return null;
+      }
+
+      returnToFishBag(state, [drawn], rng);
+      if (state.pending.lineMulligans > 0) {
+        state.pending.lineMulligans -= 1;
+        state.pending.lastMiss = { species: drawn.species, color: drawn.color };
+        pushLog(state, `Boat ${actorIndex + 1} released non-matching ${colName} ${spName} (Extra Line keeps fishing!).`);
+        state.last = { kind: 'line_miss_saved', player: actorIndex, fish: drawn };
+        return null;
+      }
+
+      pushLog(state, `Boat ${actorIndex + 1} drew non-matching ${colName} ${spName} and reeled in the line.`);
+      state.last = { kind: 'line_miss', player: actorIndex, fish: drawn };
+      finishTurn(state);
+      return null;
+    }
+
+    if (kind === 'lineStop') {
+      if (state.phase !== 'line_continue' || !state.pending) return 'You are not Line Fishing right now.';
+      state.revision += 1;
+      pushLog(state, `Boat ${actorIndex + 1} reeled in the line after catching ${state.pending.lineCaught} fish.`);
+      state.last = { kind: 'line_stop', player: actorIndex, caught: state.pending.lineCaught };
+      finishTurn(state);
       return null;
     }
 
@@ -864,6 +1090,9 @@
     if (kind === 'trapDraw') {
       if (state.phase !== 'trap' || !state.pending) return 'You are not hauling a crustacean trap.';
       if (state.crustaceanBag.length === 0) return 'The crustacean bag is empty — stop and bank your haul.';
+      if (state.pending.drawn.length >= state.pending.maxDraws) {
+        return `Maximum ${state.pending.maxDraws} tokens drawn — stop and bank your haul.`;
+      }
       const token = state.crustaceanBag.pop();
       state.pending.drawn.push(token);
       state.revision += 1;
@@ -890,6 +1119,10 @@
           return null;
         }
         pushLog(state, `Boat ${actorIndex + 1} pulled a Crab (${state.pending.crabs}/${state.pending.crabLimit} before bust).`);
+        if (state.pending.drawn.length >= state.pending.maxDraws) {
+          bankTrapHaul(state, player, actorIndex, rng);
+          return null;
+        }
         state.last = { kind: 'trap_draw', player: actorIndex, token };
         return null;
       }
@@ -897,6 +1130,10 @@
       state.pending.shrimpValue += token.value;
       state.pending.shrimpCount += 1;
       pushLog(state, `Boat ${actorIndex + 1} pulled a ${token.value}-VP Shrimp (haul: ${state.pending.shrimpValue} VP).`);
+      if (state.pending.drawn.length >= state.pending.maxDraws) {
+        bankTrapHaul(state, player, actorIndex, rng);
+        return null;
+      }
       state.last = { kind: 'trap_draw', player: actorIndex, token };
       return null;
     }
@@ -906,25 +1143,8 @@
       if (state.pending.drawn.length === 0 && state.crustaceanBag.length > 0) {
         return 'Draw at least one token from the crustacean bag first.';
       }
-      const bankedShrimp = state.pending.drawn.filter((t) => t.kind === 'shrimp');
-      const returnedCrabs = state.pending.drawn.filter((t) => t.kind === 'crab');
-      const gained = bankedShrimp.reduce((sum, t) => sum + t.value, 0);
-      player.crustaceanScore += gained;
-      player.shrimpCount += bankedShrimp.length;
-      for (const s of bankedShrimp) player.shrimpTokens.push(s.value);
-      if (returnedCrabs.length > 0) {
-        state.crustaceanBag.push(...returnedCrabs);
-        state.crustaceanBag = shuffle(state.crustaceanBag, rng);
-      }
       state.revision += 1;
-      pushLog(
-        state,
-        gained > 0
-          ? `Boat ${actorIndex + 1} banked ${bankedShrimp.length} Shrimp for +${gained} VP.`
-          : `Boat ${actorIndex + 1} pulled back empty-handed (+0 VP).`,
-      );
-      state.last = { kind: 'trap_bank', player: actorIndex, points: gained, count: bankedShrimp.length };
-      finishTurn(state);
+      bankTrapHaul(state, player, actorIndex, rng);
       return null;
     }
 
@@ -946,6 +1166,16 @@
       return null;
     }
 
+    if (kind === 'pickPanorama') {
+      if (state.phase !== 'pick_panorama' || !state.pending) return 'You are not choosing a Panorama card.';
+      const pano = action.panorama;
+      if (!state.pending.options.includes(pano)) return 'Choose one of your incomplete Panoramas.';
+      state.revision += 1;
+      awardPanoramaCard(state, player, pano, null);
+      finishTurn(state);
+      return null;
+    }
+
     if (kind === 'pickUpgrade') {
       if (state.phase !== 'dock' || !state.pending) return 'You are not drafting a Dock Upgrade.';
       const dock = state.docks[state.pending.dockIndex];
@@ -958,37 +1188,48 @@
       pushLog(state, `Boat ${actorIndex + 1} drafted ${upgrade.name} at ${dock.name}.`);
       state.last = { kind: 'pick_upgrade', player: actorIndex, upgrade };
 
-      if (upgrade.type === 'prawn_basket') {
-        player.dockImmediateScore += 3;
-        player.shrimpCount += 1;
-        player.shrimpTokens.push(3);
-        finishTurn(state);
-        return null;
-      }
-      if (upgrade.type === 'golden_rudder') {
-        player.dockImmediateScore += 2;
-        finishTurn(state);
-        return null;
-      }
-      if (upgrade.type === 'harbor_catch') {
+      if (upgrade.type === 'harbor_haul') {
         if (emptyRackSlots(player.rack) > 0 && state.fishBag.length > 0) {
-          startFishPlacement(state, player, 'harbor_catch', 2, 1, true, rng);
+          startFishPlacement(state, player, 'harbor_haul', 2, 1, true, rng);
         } else {
           player.dockImmediateScore += 2;
-          pushLog(state, `Boat ${actorIndex + 1} gained +2 VP from Harbor Catch (rack full).`);
+          pushLog(state, `Boat ${actorIndex + 1} gained +2 VP from Harbor Haul (rack full).`);
           finishTurn(state);
         }
         return null;
       }
-      if (upgrade.type === 'rearrange') {
+      if (upgrade.type === 'fish_swap') {
         if (countRackFish(player.rack) >= 1) {
           state.phase = 'swap_rack';
-          state.pending = { source: 'rearrange' };
+          state.pending = { source: 'fish_swap' };
         } else {
           player.dockImmediateScore += 2;
-          pushLog(state, `Boat ${actorIndex + 1} gained +2 VP from Rearrange Deck (empty rack).`);
+          pushLog(state, `Boat ${actorIndex + 1} gained +2 VP from Fish Swap (empty rack).`);
           finishTurn(state);
         }
+        return null;
+      }
+      if (upgrade.type === 'extra_panorama') {
+        const open = incompletePanoramas(player);
+        if (open.length === 0) {
+          player.dockImmediateScore += 3;
+          pushLog(state, `Boat ${actorIndex + 1} gained +3 VP from Extra Panorama (all complete).`);
+          finishTurn(state);
+        } else if (open.length === 1) {
+          awardPanoramaCard(state, player, open[0], null);
+          finishTurn(state);
+        } else {
+          state.phase = 'pick_panorama';
+          state.pending = { source: 'dock', options: open };
+        }
+        return null;
+      }
+      if (upgrade.type === 'whirlpool_blessing') {
+        resolveFloatingOffering(state, player, rng, null);
+        return null;
+      }
+      if (upgrade.type === 'shrine_insight') {
+        startSacredRockOffer(state, player, 2, null);
         return null;
       }
 
@@ -1019,7 +1260,7 @@
       state.revision += 1;
       pushLog(
         state,
-        `Boat ${actorIndex + 1} rearranged rack (${r1 + 1},${c1 + 1}) ↔ (${r2 + 1},${c2 + 1})${preview.points ? ` (+${preview.points} VP!)` : ''}.`,
+        `Boat ${actorIndex + 1} swapped rack (${r1 + 1},${c1 + 1}) ↔ (${r2 + 1},${c2 + 1})${preview.points ? ` (+${preview.points} VP!)` : ''}.`,
       );
       state.last = { kind: 'swap_rack', player: actorIndex, points: preview.points, reasons: preview.reasons };
       finishTurn(state);
@@ -1028,9 +1269,10 @@
 
     if (kind === 'skipSwap') {
       if (state.phase !== 'swap_rack' || !state.pending) return 'You are not rearranging your rack.';
-      player.dockImmediateScore += 2;
+      if (state.pending.source === 'offering') player.offeringScore += 2;
+      else player.dockImmediateScore += 2;
       state.revision += 1;
-      pushLog(state, `Boat ${actorIndex + 1} skipped rearranging for +2 VP.`);
+      pushLog(state, `Boat ${actorIndex + 1} skipped swapping for +2 VP.`);
       state.last = { kind: 'skip_swap', player: actorIndex, points: 2 };
       finishTurn(state);
       return null;
@@ -1060,6 +1302,9 @@
         crustaceanScore: p.crustaceanScore,
         shrimpCount: p.shrimpCount,
         shrimpTokens: p.shrimpTokens.slice(),
+        offeringsRemaining: p.offeringsRemaining,
+        offeringsSpent: p.offeringsSpent,
+        offeringScore: p.offeringScore,
         dockImmediateScore: p.dockImmediateScore,
         sacredRockCount: p.sacredRocks.length,
         sacredRocks: canSeeSecrets ? p.sacredRocks.map((c) => ({ ...c })) : [],
@@ -1081,6 +1326,19 @@
           drawn: state.pending.drawn.map((f) => ({ ...f })),
           remainingPlacements: state.pending.remainingPlacements,
           returnUnused: state.pending.returnUnused,
+          lineAnchor: state.pending.lineAnchor ? { ...state.pending.lineAnchor } : null,
+          lineCaught: state.pending.lineCaught ?? 0,
+          lineMax: state.pending.lineMax ?? LINE_MAX_FISH,
+          lineMulligans: state.pending.lineMulligans ?? 0,
+        };
+      } else if (state.phase === 'line_continue') {
+        pending = {
+          source: 'line',
+          lineAnchor: { ...state.pending.lineAnchor },
+          lineCaught: state.pending.lineCaught,
+          lineMax: state.pending.lineMax,
+          lineMulligans: state.pending.lineMulligans,
+          lastMiss: state.pending.lastMiss ? { ...state.pending.lastMiss } : null,
         };
       } else if (state.phase === 'trap') {
         pending = {
@@ -1089,6 +1347,12 @@
           shrimpCount: state.pending.shrimpCount,
           crabs: state.pending.crabs,
           crabLimit: state.pending.crabLimit,
+          maxDraws: state.pending.maxDraws,
+        };
+      } else if (state.phase === 'pick_panorama') {
+        pending = {
+          source: state.pending.source,
+          options: state.pending.options.slice(),
         };
       } else {
         pending = { ...state.pending };
@@ -1114,10 +1378,12 @@
         completed: d.completed,
       })),
       panoramaBonuses: { ...state.panoramaBonuses },
+      whirlpoolOfferings: state.whirlpoolOfferings.map((o) => ({ ...o })),
       fishBagCount: state.fishBag.length,
       crustaceanBagCount: state.crustaceanBag.length,
       crustaceanCrabsRemaining: crabsRemaining,
       sacredRockDeckCount: state.sacredRockDeck.length,
+      offeringDeckCount: state.offeringDeck.length,
       upgradeDeckCount: state.upgradeDeck.length,
       over: state.over,
       scores: state.scores ? state.scores.map((s) => ({ ...s, sacredItems: s.sacredItems.map((i) => ({ ...i })) })) : null,
@@ -1134,12 +1400,16 @@
     COL_VP,
     FINISH_INDEX,
     DOCK_INDICES,
+    OFFERING_TOKENS_START,
+    TRAP_MAX_DRAWS,
+    LINE_MAX_FISH,
     SPECIES,
     FISH_COLORS,
     BOAT_COLORS,
     PANORAMAS,
     STOP_TYPES,
     ROUTE,
+    OFFERING_CARDS,
     SACRED_ROCKS,
     DOCK_UPGRADES,
     newNamiji,

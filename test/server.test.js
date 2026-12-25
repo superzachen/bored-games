@@ -584,7 +584,10 @@ test('Namiji online room syncs turns, enforces furthest-back movement, and redac
     assert.equal(created.room.ready, false);
     assert.equal(created.room.state.fishBag, undefined);
     assert.equal(created.room.state.sacredRockDeck, undefined);
+    assert.equal(created.room.state.offeringDeck, undefined);
     assert.equal(created.room.state.fishBagCount, 64);
+    assert.equal(created.room.state.docks.length, 3);
+    assert.equal(created.room.state.players[0].offeringsRemaining, 4);
 
     p2.send({ type: 'join', code: created.code, playerName: 'Kenji' });
     const joined2 = await p2.next((m) => m.type === 'joined');

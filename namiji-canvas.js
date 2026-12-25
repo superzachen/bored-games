@@ -3,14 +3,25 @@
   const WIDTH = 1000;
   const HEIGHT = 1000;
 
-  // Path knots, grouped by leg. Leave extra room either side of each pier.
+  // Path knots, grouped by 4 legs (Start=0, Docks=10, 20, 30, Final Harbor=40).
   const knots = [
-    [752,99],[647,119],[594,139],[536,140],[478,136],[420,134],[362,136],[304,146],
-    [211,151],[144,221],[134,289],[135,342],[139,395],[141,448],[140,500],[135,552],
-    [133,640],[132,728],[155,793],[208,845],[276,865],[341,862],[399,852],[452,843],
-    [540,844],[625,854],[685,863],[750,849],[815,811],[857,748],[870,682],[866,624],
-    [856,540],[852,458],[858,403],[866,351],[866,295],[853,236],[775,207],[704,223],
-    [610,250],
+    [765,102],
+    // Leg 1 (1-9)
+    [670,122],[612,134],[554,136],[496,134],[438,132],[380,134],[322,140],[264,152],[208,178],
+    // Dock I (10)
+    [142,248],
+    // Leg 2 (11-19)
+    [134,338],[136,396],[140,454],[140,512],[136,570],[132,628],[138,688],[158,750],[202,812],
+    // Dock II (20)
+    [286,858],
+    // Leg 3 (21-29)
+    [378,860],[438,852],[498,846],[558,848],[618,856],[678,860],[740,848],[798,816],[844,762],
+    // Dock III (30)
+    [866,672],
+    // Leg 4 (31-39)
+    [866,580],[860,520],[856,462],[860,404],[866,346],[862,286],[836,232],[772,206],[702,222],
+    // Final Harbor (40)
+    [612,250],
   ];
 
   function buildStopCoords(route, doubles) {
@@ -76,8 +87,8 @@
     ctx.stroke();
     for (const [kind, x, y, color] of [
       ['dolphin',315,319,'#23b497'], ['octopus',466,269,'#f37768'],
-      ['whale',708,353,'#4287c7'], ['sacred',334,686,'#dc4e36'],
-      ['dock',666,686,'#ed91ab'],
+      ['whale',708,353,'#4287c7'], ['sacred',314,686,'#dc4e36'],
+      ['offering',500,722,'#e77da2'], ['dock',686,686,'#3d88bd'],
     ]) {
       ctx.save();
       ctx.translate(x,y);
@@ -96,7 +107,7 @@
       }
       ctx.fillStyle = color;
       ctx.fillRect(-28,-39,56,78);
-      ctx.fillStyle = kind === 'dock' ? '#74b6d7' : '#ffffff40';
+      ctx.fillStyle = '#ffffff40';
       for (let j = 0; j < 5; j++) {
         ctx.fill(new Path2D('M-28 0 Q-14 -9 0 0 T28 0 V9 H-28Z'));
         ctx.translate(0,9);
@@ -149,6 +160,12 @@
       fill: 'M1 4 Q16 7 31 4 L29 8 Q16 10 3 8Z M8 9 H11 L10 25 H6Z M21 9 H24 L26 25 H22Z M4 13 H28 V15 H4Z M15 8 H17 V14 H15Z',
       stroke: 'M4 28 Q10 27 16 28 T28 28',
     },
+    offering: {
+      ink: '#c93b6b',
+      fill: 'M16 4 C12 9 11 16 16 22 C21 16 20 9 16 4Z M9 10 C6 15 8 21 15 22 C13 17 12 13 9 10Z M23 10 C20 13 19 17 17 22 C24 21 26 15 23 10Z M4 16 C4 21 9 24 14 23 C10 20 7 18 4 16Z M28 16 C25 18 22 20 18 23 C23 24 28 21 28 16Z',
+      stroke: 'M4 27 Q10 25 16 27 T28 27',
+      weight: 1.8,
+    },
     dock: {
       ink: '#79502e',
       stroke: 'M16 9 V27 M9 13 H23 M4 19 Q6 26 16 28 Q26 26 28 19 M16 3 A3 3 0 1 1 15.99 3',
@@ -192,6 +209,29 @@
   }
 
   const paints = ['#ef5971','#438fea','#f9b927','#28b78b','#a566bc'];
+
+  function drawWhirlpoolOfferings(ctx, state) {
+    const tokens = state.whirlpoolOfferings || [];
+    if (!tokens.length) return;
+    for (let i = 0; i < tokens.length; i++) {
+      const o = tokens[i];
+      const angle = i * 0.78 - 0.55;
+      const radius = 50 + (i % 3) * 26 + Math.floor(i / 8) * 14;
+      const x = 500 + Math.cos(angle) * radius;
+      const y = 500 + Math.sin(angle) * radius;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.shadowColor = '#14384a66';
+      ctx.shadowBlur = 5;
+      ctx.shadowOffsetY = 3;
+      disc(ctx, 11, o.dark || '#4a2b3d', '#ffffffcc', 1.6);
+      ctx.shadowColor = 'transparent';
+      ctx.translate(0, -2);
+      disc(ctx, 10, paints[o.seat] || o.color || '#e77da2', '#ffffffdd', 1.4);
+      disc(ctx, 4.2, '#fff5f8', '#c93b6b', 1.1);
+      ctx.restore();
+    }
+  }
 
   function drawScores(ctx, state) {
     const stacks = new Map();
@@ -390,6 +430,7 @@
 
       ctx.drawImage(ensureBg(), 0, 0, WIDTH, HEIGHT);
 
+      drawWhirlpoolOfferings(ctx, state);
       drawScores(ctx, state);
       const activePlayer = state.players[state.turn];
 

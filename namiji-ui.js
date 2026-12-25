@@ -87,17 +87,17 @@
       sfx.play('waveSail');
     } else if (k === 'dock_arrive' || k === 'pick_upgrade') {
       sfx.play('dockBell');
-    } else if (k === 'place_fish' || k === 'swap_rack') {
+    } else if (k === 'place_fish' || k === 'swap_rack' || k === 'line_match') {
       sfx.play(nextLast.points > 0 ? 'rackComplete' : 'fishCatch');
-    } else if (k === 'panorama') {
+    } else if (k === 'panorama' || k === 'offering') {
       sfx.play(nextLast.bonusAwarded ? 'rackComplete' : 'fishCatch');
     } else if (k === 'trap_draw') {
       sfx.play('trapDraw');
-    } else if (k === 'trap_bust') {
+    } else if (k === 'trap_bust' || k === 'line_miss') {
       sfx.play('trapBust');
-    } else if (k === 'trap_bank') {
+    } else if (k === 'trap_bank' || k === 'line_stop') {
       sfx.play('fishCatch');
-    } else if (k === 'pick_sacred') {
+    } else if (k === 'pick_sacred' || k === 'line_miss_saved') {
       sfx.play('uiTap');
     }
   }
@@ -116,14 +116,14 @@
           <div class="namiji-rules-body">
             <section>
               <h4>1. Sea Route &amp; Turn Order</h4>
-              <p>Sail from <strong>Kamakura Bay</strong> through <strong>4 mandatory Coastal Docks</strong> to <strong>Edo Bay Harbor</strong> (35 coastal stops across 5 legs). The <strong>furthest-back boat always moves next</strong> and may sail to any open stop up to and including the next Dock.</p>
-              <p>In <strong>4–5 player games</strong>, marked double stops hold 2 boats: the 2nd boat takes the outer slot behind the 1st and therefore sails away first. At Docks, the 1st boat to arrive drafts Dock Upgrades first, while the last boat to arrive sits furthest back and departs first into the next leg.</p>
+              <p>Sail from <strong>Kamakura Bay</strong> through <strong>3 mandatory Coastal Docks</strong> to <strong>Edo Bay Harbor</strong> (36 coastal stops across 4 legs). The <strong>furthest-back boat always moves next</strong> and may sail to any open stop up to and including the next Dock.</p>
+              <p>In <strong>4–5 player games</strong>, marked double stops hold 2 boats: the 2nd boat takes the outer slot behind the 1st and therefore sails away first. At Docks, the 1st boat to arrive drafts Blue Dock Upgrades first, while the last boat to arrive sits furthest back and departs first into the next leg.</p>
             </section>
             <section>
               <h4>2. Boat 3×4 Fish Rack — Line &amp; Net Fishing</h4>
               <p>Fish come in <strong>4 species</strong> (Sea Bream, Mackerel, Pufferfish, Angelfish) and <strong>4 colors</strong> (Vermilion, Indigo, Jade, Ochre), 64 tokens total.</p>
               <ul>
-                <li>${crestSvg('line')} <strong>Line Fishing:</strong> Draw <strong>2 fish</strong> from the bag, place <strong>1</strong> on any empty space of your 3×4 rack, and return the other.</li>
+                <li>${crestSvg('line')} <strong>Line Fishing:</strong> Draw <strong>1 fish</strong> from the bag and place it on your rack. You may then keep casting 1 fish at a time (up to 4 fish): any fish matching the <strong>color OR species</strong> of your first catch is placed on your rack! Drawing a fish that matches neither ends the cast (return it to the bag; keep everything already placed).</li>
                 <li>${crestSvg('net')} <strong>Net Fishing:</strong> Draw <strong>2 fish</strong> from the bag and place <strong>both</strong> onto empty spaces of your 3×4 rack.</li>
                 <li><strong>Immediate Scoring:</strong> Completing a <strong>Row (4 fish)</strong> of matching color <em>or</em> matching species immediately scores <strong>5 VP</strong>. Completing a <strong>Column (3 fish)</strong> of matching color <em>or</em> matching species scores <strong>3 VP</strong>. Identical fish matching both color and species score both!</li>
               </ul>
@@ -134,15 +134,19 @@
             </section>
             <section>
               <h4>${crestSvg('trap')} 4. Crustacean Traps (Push-Your-Luck)</h4>
-              <p>The Crustacean Bag holds <strong>24 Shrimp</strong> (10×1 VP, 8×2 VP, 6×3 VP) and <strong>6 Crabs</strong>. Draw tokens one by one (at least 1). You may <strong>Stop &amp; Bank</strong> your Shrimp for VP at any time (returning drawn Crabs to the bag), or risk another draw — drawing a <strong>2nd Crab busts</strong> and returns your entire haul to the bag!</p>
+              <p>The Crustacean Bag holds <strong>24 Shrimp</strong> (10×1 VP, 8×2 VP, 6×3 VP) and <strong>6 Crabs</strong>. Draw up to <strong>5 tokens</strong> one by one (at least 1). You may <strong>Stop &amp; Bank</strong> your Shrimp for VP at any time (returning drawn Crabs to the bag), or risk another draw — drawing a <strong>2nd Crab busts</strong> and returns your entire haul to the bag!</p>
             </section>
             <section>
-              <h4>${crestSvg('sacred')} 5. Sacred Rocks (Secret Objectives)</h4>
-              <p>Draw <strong>2 Sacred Rock</strong> cards, keep <strong>1 privately</strong> face-down, and return the other to the bottom of the deck. Sacred Rocks remain secret until the Final Harbor, where each scores bonus VP.</p>
+              <h4>${crestSvg('offering')} 5. Floating Offerings (Pink Deck &amp; 4 Tokens)</h4>
+              <p>Each boat begins with <strong>4 Offering tokens</strong> in the 4 circular slots on its player board. When landing on a Floating Offering space, place <strong>1 Offering token</strong> into the central turquoise whirlpool and draw &amp; resolve the top <strong>Pink Offering card</strong> (immediate VP, fish, panorama advance, Shrimp, Sacred Rock, or rack swap). You cannot stop here once all 4 tokens are spent.</p>
             </section>
             <section>
-              <h4>${crestSvg('dock')} 6. Docks &amp; End-of-Voyage Scoring</h4>
-              <p>When the first boat reaches each intermediate Dock, <strong>Players + 1</strong> Dock Upgrade tokens are revealed. Each boat drafts one upon arrival (granting ongoing powers, immediate bonuses/rack swaps, or end-game VP). Once all boats moor at <strong>Edo Bay Harbor</strong>, total VP combines Fish Rack, Panoramas, Completion Bonuses, Crustaceans, Sacred Rocks, and Dock Upgrades. Ties break by Sacred Rock VP, then fish on rack.</p>
+              <h4>${crestSvg('sacred')} 6. Sacred Rocks (Red Deck — Secret Objectives)</h4>
+              <p>Draw <strong>2 Sacred Rock</strong> cards, keep <strong>1 privately</strong> face-down, and return the other to the bottom of the deck. Sacred Rocks remain secret until the Final Harbor, where each completed goal scores fixed bonus VP (4–6 VP).</p>
+            </section>
+            <section>
+              <h4>${crestSvg('dock')} 7. Docks &amp; End-of-Voyage Scoring</h4>
+              <p>When the first boat reaches each of the <strong>3 intermediate Docks</strong>, <strong>Players + 1</strong> Blue Dock Upgrade cards are revealed (Fish Swap, Harbor Haul, Extra Line, Deep Net, Reinforced Trap, Extra Panorama, Whirlpool Blessing, Shrine Insight). Once all boats moor at <strong>Edo Bay Harbor</strong>, total VP combines Fish Rack, Panoramas, Completion Bonuses, Crustaceans, Offerings, Sacred Rocks, and Dock bonuses. Ties break by Sacred Rock VP, then fish on rack.</p>
             </section>
           </div>
           <div class="namiji-modal-foot">
@@ -193,7 +197,7 @@
               <canvas class="namiji-canvas" data-part="board-canvas" aria-label="Namiji coastal route"></canvas>
             </div>
             <div class="namiji-legend">
-              ${['line', 'net', 'trap', 'dolphin', 'octopus', 'whale', 'sacred', 'dock'].map(kind =>
+              ${['line', 'net', 'trap', 'dolphin', 'octopus', 'whale', 'offering', 'sacred', 'dock'].map(kind =>
                 `<span>${crestSvg(kind)}${esc(R.STOP_TYPES[kind].short)}</span>`).join('')}
               <span class="namiji-bags" data-part="bags"></span>
             </div>
@@ -364,7 +368,7 @@
               </span>
               <span class="namiji-seat-meta">
                 <span>${esc(stop.name)}</span>
-                <span>${crestSvg('line')}${fishCount}/12 · ${crestSvg('trap')}${p.shrimpCount} · ${crestSvg('sacred')}${secretCount} · ${crestSvg('dock')}${p.upgrades.length}</span>
+                <span>${crestSvg('line')}${fishCount}/12 · ${crestSvg('offering')}${p.offeringsRemaining} · ${crestSvg('trap')}${p.shrimpCount} · ${crestSvg('sacred')}${secretCount}</span>
               </span>
             </span>
           </button>`;
@@ -403,6 +407,7 @@
                 <td>${s.fishRack}</td>
                 <td>${s.panoramas + s.panoramaBonuses}</td>
                 <td>${s.crustaceans}</td>
+                <td>${s.offerings || 0}</td>
                 <td title="${esc(sacredTip)}">${s.sacredRocks}</td>
                 <td>${s.dockBonuses}</td>
                 <td><strong>${s.total}</strong></td>
@@ -412,7 +417,7 @@
           <div class="namiji-score-wrap">
             <table class="namiji-score-table">
               <thead>
-                <tr><th>Sailor</th><th>Fish</th><th>Pano</th><th>Trap</th><th>Rock</th><th>Dock</th><th>Total</th></tr>
+                <tr><th>Sailor</th><th>Fish</th><th>Pano</th><th>Trap</th><th>Offer</th><th>Rock</th><th>Dock</th><th>Total</th></tr>
               </thead>
               <tbody>${rows}</tbody>
             </table>
@@ -450,13 +455,17 @@
       if (state.phase === 'place_fish' && state.pending) {
         const pending = state.pending;
         if (selectedFishIdx >= pending.drawn.length) selectedFishIdx = 0;
-        const srcLabel = pending.source === 'line'
-          ? 'Line Fishing'
-          : pending.source === 'net'
-            ? 'Net Fishing'
-            : 'Harbor Catch';
-        titleEl.innerHTML = `${crestSvg(pending.source)} ${esc(srcLabel)}`;
-        subEl.textContent = `Place ${pending.remainingPlacements} fish`;
+        const srcMap = {
+          line: ['line', 'Line Fishing'],
+          net: ['net', 'Net Fishing'],
+          offering: ['offering', 'Offering Catch'],
+          harbor_haul: ['dock', 'Harbor Haul'],
+        };
+        const [crestKind, srcLabel] = srcMap[pending.source] || ['dock', 'Harbor Haul'];
+        titleEl.innerHTML = `${crestSvg(crestKind)} ${esc(srcLabel)}`;
+        subEl.textContent = pending.source === 'line'
+          ? `Catch #${(pending.lineCaught || 0) + 1}/${pending.lineMax || R.LINE_MAX_FISH}`
+          : `Place ${pending.remainingPlacements} fish`;
         const fishBtns = pending.drawn.map((fish, i) => {
           const col = colorSpec(fish.color);
           const sp = speciesSpec(fish.species);
@@ -467,12 +476,54 @@
               <span><strong>${esc(sp.short)}</strong><small>${esc(col.name)}</small></span>
             </button>`;
         }).join('');
-        const hint = pending.returnUnused
-          ? `Choose ${pending.remainingPlacements} of ${pending.drawn.length} fish, then tap an empty space on your 3×4 rack below.`
-          : `Place all ${pending.remainingPlacements} fish onto empty spaces of your 3×4 rack below.`;
+        const hint = pending.source === 'line'
+          ? `Place this fish on your 3×4 rack below. Afterward you may keep casting for matching color or species!`
+          : pending.returnUnused
+            ? `Choose ${pending.remainingPlacements} of ${pending.drawn.length} fish, then tap an empty space on your 3×4 rack below.`
+            : `Place all ${pending.remainingPlacements} fish onto empty spaces of your 3×4 rack below.`;
         bodyEl.innerHTML = `
           <p class="namiji-prompt">${hint}</p>
           <div class="namiji-fish-choices">${fishBtns}</div>`;
+        return;
+      }
+
+      if (state.phase === 'line_continue' && state.pending) {
+        const lc = state.pending;
+        const anchorCol = colorSpec(lc.lineAnchor.color);
+        const anchorSp = speciesSpec(lc.lineAnchor.species);
+        const missNote = lc.lastMiss
+          ? `<p class="namiji-muted">Extra Line ignored non-matching ${esc(colorSpec(lc.lastMiss.color).name)} ${esc(speciesSpec(lc.lastMiss.species).short)}.</p>`
+          : '';
+        titleEl.innerHTML = `${crestSvg('line')} Line Fishing`;
+        subEl.textContent = `Caught ${lc.lineCaught}/${lc.lineMax}`;
+        bodyEl.innerHTML = `
+          <p class="namiji-prompt">Cast again to hook another <strong>${esc(anchorCol.name)}</strong> fish or <strong>${esc(anchorSp.name)}</strong>${lc.lineMulligans > 0 ? ` (${lc.lineMulligans} Extra Line save ready)` : ''}, or reel in now.</p>
+          ${missNote}
+          <div class="namiji-btn-row">
+            <button type="button" class="button button-primary" data-act="line-draw">Cast Again</button>
+            <button type="button" class="button button-outline" data-act="line-stop">Reel In &amp; Stop</button>
+          </div>`;
+        return;
+      }
+
+      if (state.phase === 'pick_panorama' && state.pending) {
+        const crestKind = state.pending.source === 'offering' ? 'offering' : 'dock';
+        titleEl.innerHTML = `${crestSvg(crestKind)} Choose Panorama`;
+        subEl.textContent = 'Advance 1 track';
+        const player = state.players[state.turn];
+        const btns = state.pending.options.map((key) => {
+          const spec = R.PANORAMAS[key];
+          const next = (player.panoramas[key] || 0) + 1;
+          const vp = spec.cardValues[next - 1];
+          const bonus = next === spec.length && state.panoramaBonuses[key] === null ? ' +3 bonus!' : '';
+          return `<button type="button" class="namiji-upgrade-choice" data-act="pick-panorama" data-panorama="${key}">
+            <span class="namiji-upgrade-head"><strong>${crestSvg(key)} ${esc(spec.name)} #${next}/${spec.length}</strong><em class="namiji-timing">+${vp} VP${bonus}</em></span>
+            <span>Advance your ${esc(spec.name)} panorama track.</span>
+          </button>`;
+        }).join('');
+        bodyEl.innerHTML = `
+          <p class="namiji-prompt">Pick any incomplete Marine Panorama to take its next card:</p>
+          <div class="namiji-card-choices">${btns}</div>`;
         return;
       }
 
@@ -481,16 +532,17 @@
         const bagCount = state.crustaceanBagCount ?? state.crustaceanBag.length;
         const crabsLeft = state.crustaceanCrabsRemaining ?? state.crustaceanBag.filter((x) => x.kind === 'crab').length;
         const canStop = t.drawn.length > 0 || bagCount === 0;
+        const maxDraws = t.maxDraws || R.TRAP_MAX_DRAWS;
         titleEl.innerHTML = `${crestSvg('trap')} Crustacean Trap`;
-        subEl.textContent = `Crabs: ${t.crabs}/${t.crabLimit} bust`;
+        subEl.textContent = `Draws ${t.drawn.length}/${maxDraws} · Crabs ${t.crabs}/${t.crabLimit}`;
         const haulHtml = t.drawn.length
           ? t.drawn.map(crustaceanTokenHtml).join('')
-          : `<span class="namiji-muted">Draw at least 1 token from the bag.</span>`;
+          : `<span class="namiji-muted">Draw up to ${maxDraws} tokens (bust on Crab #${t.crabLimit}).</span>`;
         bodyEl.innerHTML = `
           <div class="namiji-trap-bowl">${haulHtml}</div>
           <p class="namiji-trap-meta">Current haul: <strong>+${t.shrimpValue} VP</strong> · Bag: ${bagCount} left (${crabsLeft} crabs)</p>
           <div class="namiji-btn-row">
-            <button type="button" class="button button-primary" data-act="trap-draw" ${bagCount === 0 ? 'disabled' : ''}>Draw Token</button>
+            <button type="button" class="button button-primary" data-act="trap-draw" ${bagCount === 0 || t.drawn.length >= maxDraws ? 'disabled' : ''}>Draw Token</button>
             <button type="button" class="button button-outline" data-act="trap-stop" ${canStop ? '' : 'disabled'}>Stop &amp; Bank (+${t.shrimpValue} VP)</button>
           </div>`;
         return;
@@ -661,12 +713,20 @@
       }
       cellsHtml.push(`<span class="namiji-line-corner" aria-hidden="true">VP</span>`);
 
-      wrapEl.innerHTML = `<div class="namiji-rack-grid" style="--hull:${player.color.hex}">
-        <svg class="namiji-rack-boat" aria-hidden="true" viewBox="0 0 40 70">
-          <path fill="currentColor" d="M20 2Q0 21 7 61Q20 66 33 61Q40 21 20 2"/>
-          <path fill="white" d="M20 11Q7 26 12 56H28Q33 26 20 11"/>
-          <path stroke="currentColor" stroke-width="4" d="M10 31H30M10 46H30"/>
-        </svg>
+      const offeringSlotsHtml = Array.from({ length: R.OFFERING_TOKENS_START }, (_, i) => {
+        const filled = i < player.offeringsRemaining;
+        return `<span class="namiji-offering-slot${filled ? ' is-filled' : ''}" title="${filled ? 'Offering token ready to float into the Whirlpool' : 'Offering token floated into the Whirlpool'}"></span>`;
+      }).join('');
+
+      wrapEl.innerHTML = `<div class="namiji-rack-grid" style="--hull:${player.color.hex};--hull-dark:${player.color.dark}">
+        <div class="namiji-rack-prow" aria-label="${player.offeringsRemaining} of ${R.OFFERING_TOKENS_START} Offering tokens remaining">
+          <div class="namiji-offering-slots">${offeringSlotsHtml}</div>
+          <svg class="namiji-rack-boat" aria-hidden="true" viewBox="0 0 40 70">
+            <path fill="currentColor" d="M20 2Q0 21 7 61Q20 66 33 61Q40 21 20 2"/>
+            <path fill="white" d="M20 11Q7 26 12 56H28Q33 26 20 11"/>
+            <path stroke="currentColor" stroke-width="4" d="M10 31H30M10 46H30"/>
+          </svg>
+        </div>
         ${cellsHtml.join('')}</div>`;
     }
 
@@ -782,10 +842,12 @@
         const phaseLabels = {
           sail: 'Choose a coastal stop',
           place_fish: 'Place fish on 3×4 rack',
+          line_continue: 'Continue or stop Line Fishing',
+          pick_panorama: 'Choose a Marine Panorama',
           trap: 'Haul crustacean trap',
           sacred_rock: 'Pick a secret Sacred Rock',
-          dock: 'Draft a Dock Upgrade',
-          swap_rack: 'Rearrange 3×4 fish rack',
+          dock: 'Draft a Blue Dock Upgrade',
+          swap_rack: 'Swap 2 spaces on 3×4 rack',
         };
         const isYourTurn = ctx.online ? ctx.online.seat - 1 === state.turn : true;
         statusEl.textContent = `${isYourTurn && ctx.online ? 'Your turn' : `${activeName}’s turn`} · ${phaseLabels[state.phase] || ''}`;
@@ -797,8 +859,9 @@
 
       const fishBagCount = state.fishBagCount ?? state.fishBag.length;
       const trapCount = state.crustaceanBagCount ?? state.crustaceanBag.length;
+      const offeringCount = state.offeringDeckCount ?? state.offeringDeck.length;
       const sacredCount = state.sacredRockDeckCount ?? state.sacredRockDeck.length;
-      bagsEl.textContent = `Fish bag: ${fishBagCount} · Trap bag: ${trapCount} · Sacred deck: ${sacredCount}`;
+      bagsEl.textContent = `Fish: ${fishBagCount} · Trap: ${trapCount} · Offer: ${offeringCount} · Sacred: ${sacredCount}`;
       doubleTag.textContent = state.doubleStopsEnabled ? '4–5p Double Stops Active' : '2–3p Single Stops';
 
       logEl.innerHTML = state.log.slice(0, 14).map((entry) => `<li>${esc(entry)}</li>`).join('');
@@ -932,6 +995,18 @@
       if (act === 'skip-swap') {
         swapFrom = null;
         dispatch({ kind: 'skipSwap' });
+        return;
+      }
+      if (act === 'line-draw') {
+        dispatch({ kind: 'lineDraw' });
+        return;
+      }
+      if (act === 'line-stop') {
+        dispatch({ kind: 'lineStop' });
+        return;
+      }
+      if (act === 'pick-panorama') {
+        dispatch({ kind: 'pickPanorama', panorama: btn.dataset.panorama });
         return;
       }
       if (act === 'trap-draw') {

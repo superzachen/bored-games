@@ -108,6 +108,7 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
         canvasRatio: canvas.width / canvas.height,
         canvasW: canvas.width,
         rackCells: stage.querySelectorAll('.namiji-cell').length,
+        offeringSlots: stage.querySelectorAll('.namiji-offering-slot.is-filled').length,
         rackBottom: rack.bottom,
       };
     })()`);
@@ -115,6 +116,7 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
     assert.ok(desktopMetrics.shellBottom <= 902, `Shell bottom ${desktopMetrics.shellBottom} exceeds 900px`);
     assert.ok(Math.abs(desktopMetrics.canvasRatio - 1) < 0.04, `Unexpected canvas ratio ${desktopMetrics.canvasRatio}`);
     assert.equal(desktopMetrics.rackCells, 12);
+    assert.equal(desktopMetrics.offeringSlots, 4);
 
     // 2. Open and close Rules modal
     await host.click('#namiji-stage [data-act="open-rules"]');
@@ -122,11 +124,13 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
     await host.click('#namiji-stage [data-act="close-rules"]');
     assert.equal(await host.run(`document.querySelector('#namiji-stage [data-part="rules-modal"]').hidden`), true);
 
-    // 3. Local pass-and-play: Sail to Line Fishing (stop 1) -> place fish -> Sail to Sacred Rock (stop 6) -> privacy handoff triggers!
+    // 3. Local pass-and-play: Sail to Line Fishing (stop 1) -> place 1st fish -> stop Line Fishing -> Sail to Sacred Rock (stop 6) -> privacy handoff triggers!
     await host.click('#namiji-stage [data-act="sail"][data-stop="1"]');
-    await host.wait(`document.querySelectorAll('#namiji-stage [data-act="select-fish"]').length === 2`);
+    await host.wait(`document.querySelectorAll('#namiji-stage [data-act="select-fish"]').length === 1`);
     await host.click('#namiji-stage [data-act="rack-cell"][data-row="0"][data-col="0"]');
-    await host.wait(`document.querySelectorAll('#namiji-stage .namiji-cell.has-fish').length === 0 || document.querySelector('#namiji-stage [data-part="status"]').textContent.includes('Player 2')`);
+    await host.wait(`!!document.querySelector('#namiji-stage [data-act="line-stop"]')`);
+    await host.click('#namiji-stage [data-act="line-stop"]');
+    await host.wait(`document.querySelector('#namiji-stage [data-part="status"]').textContent.includes('Player 2')`);
 
     // Player 2 sails to Sacred Rock (stop 6) and picks a card -> hands off back to Player 1 behind privacy veil
     await host.click('#namiji-stage [data-act="sail"][data-stop="6"]');
