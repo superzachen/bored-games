@@ -3,32 +3,20 @@
   const WIDTH = 1000;
   const HEIGHT = 1000;
 
-  // Path knots, grouped by 4 legs (Start=0, Docks=10, 20, 30, Final Harbor=40).
-  const knots = [
-    [765,102],
-    // Leg 1 (1-9)
-    [670,122],[612,134],[554,136],[496,134],[438,132],[380,134],[322,140],[264,152],[208,178],
-    // Dock I (10)
-    [142,248],
-    // Leg 2 (11-19)
-    [134,338],[136,396],[140,454],[140,512],[136,570],[132,628],[138,688],[158,750],[202,812],
-    // Dock II (20)
-    [286,858],
-    // Leg 3 (21-29)
-    [378,860],[438,852],[498,846],[558,848],[618,856],[678,860],[740,848],[798,816],[844,762],
-    // Dock III (30)
-    [866,672],
-    // Leg 4 (31-39)
-    [866,580],[860,520],[856,462],[860,404],[866,346],[862,286],[836,232],[772,206],[702,222],
-    // Final Harbor (40)
-    [612,250],
-  ];
+  // Four sides with fourteen stations each; one shared starting and finishing port.
+  function knot(index, clockwise) {
+    const side = Math.floor(index / 15), step = index % 15;
+    let x = step ? 782 - (step - 1) * 564 / 13 : 883;
+    let y = 117;
+    for (let i = 0; i < side; i++) [x, y] = [y, 1000 - x];
+    return clockwise ? [1000 - y, 1000 - x] : [x, y];
+  }
 
-  function buildStopCoords(route, doubles) {
+  function buildStopCoords(route, doubles, clockwise = false) {
     return route.map((stop, index) => {
-      const [px, py] = knots[index];
-      const [ax, ay] = knots[index - 1] || knots[index];
-      const [bx, by] = knots[index + 1] || knots[index];
+      const [px, py] = knot(index, clockwise);
+      const [ax, ay] = knot((index + 59) % 60, clockwise);
+      const [bx, by] = knot((index + 1) % 60, clockwise);
       const angle = Math.atan2(by - ay, bx - ax);
       const nx = -Math.sin(angle), ny = Math.cos(angle);
       const harbor = ['start', 'dock', 'finish'].includes(stop.kind);
@@ -87,8 +75,8 @@
     ctx.stroke();
     for (const [kind, x, y, color] of [
       ['dolphin',315,319,'#23b497'], ['octopus',466,269,'#f37768'],
-      ['whale',708,353,'#4287c7'], ['sacred',314,686,'#dc4e36'],
-      ['offering',500,722,'#e77da2'], ['dock',686,686,'#3d88bd'],
+      ['whale',708,353,'#4287c7'], ['dock',314,686,'#dc4e36'],
+      ['sacred',500,722,'#e77da2'], ['net',686,686,'#3d88bd'],
     ]) {
       ctx.save();
       ctx.translate(x,y);
@@ -263,12 +251,13 @@
       ctx.font = 'bold 16px Georgia';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#344f62';
-      ctx.fillText(c.stop.name,0, c.index === 0 ? -36 : 46);
+      ctx.fillText(c.stop.name,0, c.py < 500 ? 45 : -36);
       if (legal) {
         ctx.fillStyle = hovered ? '#ffe195' : '#fff1c2';
         ctx.fillRect(-69,-30,138,60);
       }
-      for (let i = -2; i <= 2; i++) {
+      const half = (NamijiRules.boats(state).length - 1) / 2;
+      for (let i = -half; i <= half; i++) {
         ctx.fillStyle = c.stop.kind === 'dock' ? '#e44930' : '#be8053';
         ctx.fillRect(i*28-5,-24,10,48);
         ctx.fillStyle = '#ffffff80';
@@ -293,8 +282,9 @@
         ctx.translate(c.px,c.py);
         disc(ctx,3,'white','#399697',2);
         ctx.translate(pos.x-c.px,pos.y-c.py);
-        if (legal && occupied === slot) disc(ctx,26,'#fff3c4',hovered ? '#d97815' : '#efb732',3);
-        disc(ctx,21,crest.ink+'20',crest.ink,2);
+        if (legal && occupied === slot) disc(ctx,20,'#fff3c4',hovered ? '#d97815' : '#efb732',3);
+        disc(ctx,18,crest.ink+'20',crest.ink,2);
+        ctx.scale(0.87,0.87);
         drawCrest(ctx,crest);
         ctx.restore();
       }
@@ -375,13 +365,12 @@
 
     function targetBoatPos(s, player) {
       const coord = coords[player.stop];
-      const occ = NamijiRules.occupantsAt(s, player.stop);
-      return boatPosition(coord, player.slot, occ.length);
+      return boatPosition(coord, player.slot, NamijiRules.boats(s).length);
     }
 
     function updateState(nextState, nextCanAct) {
-      if (nextState.doubleStopsEnabled !== state?.doubleStopsEnabled) {
-        coords = buildStopCoords(NamijiRules.ROUTE, nextState.doubleStopsEnabled);
+      if (nextState.doubleStopsEnabled !== state?.doubleStopsEnabled || coords[1].stop !== NamijiRules.route(nextState)[1]) {
+        coords = buildStopCoords(NamijiRules.route(nextState), nextState.doubleStopsEnabled, nextState.clockwise);
         bgCanvas = null;
       }
       const prevState = state;
@@ -398,7 +387,7 @@
       if (state) {
         const now = performance.now();
         const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        for (const p of state.players) {
+        for (const p of NamijiRules.boats(state)) {
           const target = targetBoatPos(state, p);
           const prev = boatVisuals.get(p.seat);
           if (!prev || !prevState || prevState.playerCount !== state.playerCount || reduced) {
@@ -432,7 +421,7 @@
 
       drawWhirlpoolOfferings(ctx, state);
       drawScores(ctx, state);
-      const activePlayer = state.players[state.turn];
+      const activePlayer = NamijiRules.mover(state);
 
       // Preview sailing wake when hovering a legal destination
       if (canAct && hoveredStop !== null && legalSet.has(hoveredStop) && activePlayer) {
@@ -449,8 +438,9 @@
         ctx.restore();
       }
 
-      // Draw all 41 stops
+      const starting = NamijiRules.boats(state).some(b => b.stop === 0);
       for (const coord of coords) {
+        if (coord.index === (starting ? NamijiRules.FINISH_INDEX : 0)) continue;
         const isLegal = legalSet.has(coord.index);
         const isHovered = hoveredStop === coord.index;
         drawStation(ctx, coord, state, isLegal, isHovered);
@@ -458,9 +448,9 @@
 
       // Update & draw boats (active boat drawn last so it stands out)
       let animating = false;
-      const order = state.players.slice().sort((a, b) => {
-        if (a.seat === state.turn) return 1;
-        if (b.seat === state.turn) return -1;
+      const order = NamijiRules.boats(state).slice().sort((a, b) => {
+        if (a === activePlayer) return 1;
+        if (b === activePlayer) return -1;
         return a.slot - b.slot;
       });
       for (const p of order) {
@@ -479,7 +469,7 @@
             animating = true;
           }
         }
-        drawBoat(ctx, vis.x, vis.y, p, !state.over && p.seat === state.turn, coords[p.stop].harbor && coords[p.stop]);
+        drawBoat(ctx, vis.x, vis.y, p, !state.over && p === activePlayer, coords[p.stop].harbor && coords[p.stop]);
       }
 
       // Hover tooltip pill near hovered stop
@@ -533,6 +523,7 @@
       let best = null;
       let bestDist = 34;
       for (const c of coords) {
+        if (c.index === 0) continue;
         if (c.harbor) {
           const dx = pt.x - c.x, dy = pt.y - c.y;
           if (Math.abs(dx*c.ny - dy*c.nx) < 69 && Math.abs(dx*c.nx + dy*c.ny) < 32) return c.index;

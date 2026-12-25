@@ -585,10 +585,19 @@ test('Namiji online room syncs turns, enforces furthest-back movement, and redac
     assert.equal(created.room.state.fishBag, undefined);
     assert.equal(created.room.state.sacredRockDeck, undefined);
     assert.equal(created.room.state.offeringDeck, undefined);
-    assert.equal(created.room.state.fishBagCount, 64);
+    assert.equal(created.room.state.fishBagCount, 47);
+    assert.equal(created.room.state.school.length, 1);
+    assert.equal(created.room.state.netDeck, undefined);
     assert.equal(created.room.state.docks.length, 3);
     assert.equal(created.room.state.players[0].offeringsRemaining, 4);
 
+    // Pin the randomized fleet for this seat-specific privacy scenario.
+    const game = app.rooms.get(created.code).state;
+    game.players[0].slot = 2;
+    game.players[1].slot = 1;
+    game.neutral.slot = 0;
+    game.turn = 0;
+    game.movingNeutral = false;
     p2.send({ type: 'join', code: created.code, playerName: 'Kenji' });
     const joined2 = await p2.next((m) => m.type === 'joined');
     assert.equal(joined2.room.ready, true);
@@ -598,9 +607,9 @@ test('Namiji online room syncs turns, enforces furthest-back movement, and redac
     p2.send({ type: 'move', kind: 'sail', to: 2, revision: 0 });
     const err = await p2.next((m) => m.type === 'error');
     assert.match(err.message, /not your turn/i);
+    // Player 1 sails to Sacred Rock (stop 8) -> offered cards visible ONLY to Player 1
+    p1.send({ type: 'move', kind: 'sail', to: 8, revision: 0 });
 
-    // Player 1 sails to Sacred Rock (stop 6) -> offered cards visible ONLY to Player 1
-    p1.send({ type: 'move', kind: 'sail', to: 6, revision: 0 });
     const [s1, s2] = await Promise.all([
       p1.next((m) => m.type === 'state' && m.room.state.revision === 1),
       p2.next((m) => m.type === 'state' && m.room.state.revision === 1),
@@ -609,6 +618,9 @@ test('Namiji online room syncs turns, enforces furthest-back movement, and redac
     assert.equal(s1.room.state.pending.offered.length, 2);
     assert.equal(s2.room.state.pending.offered, null);
     assert.equal(s2.room.state.pending.offeredCount, 2);
+    for (const card of s1.room.state.pending.offered) {
+      assert.ok(!JSON.stringify(s2).includes(card.name));
+    }
 
     // Player 1 picks a Sacred Rock card -> kept card stays strictly private from Player 2
     const picked = s1.room.state.pending.offered[0];
@@ -628,15 +640,16 @@ test('Namiji online room syncs turns, enforces furthest-back movement, and redac
     p2.send({ type: 'move', kind: 'sail', to: 2, revision: 1 });
     const revErr = await p2.next((m) => m.type === 'error');
     assert.match(revErr.message, /changed/i);
+    // Player 2 sails to Dolphin. The leading player now steers Neutral.
+    p2.send({ type: 'move', kind: 'sail', to: 1, revision: 2 });
 
-    // Player 2 sails to Dolphin Panorama (stop 2), remains furthest back (2 < 6), so moves again!
-    p2.send({ type: 'move', kind: 'sail', to: 2, revision: 2 });
     const [b1, b2] = await Promise.all([
       p1.next((m) => m.type === 'state' && m.room.state.revision === 3),
       p2.next((m) => m.type === 'state' && m.room.state.revision === 3),
     ]);
+    assert.equal(b2.room.state.turn, 0);
+    assert.equal(b2.room.state.movingNeutral, true);
     assert.equal(b1.room.state.players[1].panoramas.dolphin, 1);
-    assert.equal(b2.room.state.turn, 1);
 
     // Reconnect retains private Sacred Rock for Player 1
     await p1.close();

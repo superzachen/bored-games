@@ -10,7 +10,7 @@ A responsive board-game site with eight games playable both locally (pass-and-pl
 - **Rummikub (2–4 players, online & local):** Classic 106-tile rummy game with 30-point initial melds, runs & groups, jokers, full table rearrangement with undo/reset, private online racks, and pass-and-play handoff screens.
 
 - **Trekking the World (2–5 players, online & local):** The 2020 first-edition routes, all 48 destinations and six airports, optional flights, exact-distance Trek movement, 48 Tours, 12 Journeys, and suitcase-set scoring. Local turns use a private handoff. Live rooms reveal only your own Trek cards and claimed region stamp values until scoring.
-- **Namiji (2–5 players, online & local):** Coastal Japanese voyage by Antoine Bauza from Kamakura Bay through 4 mandatory Docks to Edo Bay Harbor. Furthest-back boat moves next, with 4–5p double stops, Line & Net Fishing onto a 3×4 boat fish rack (5 VP matching rows / 3 VP matching columns), escalating Dolphin/Octopus/Whale panoramas with +3 VP first-to-complete bonuses, push-your-luck Crustacean Traps, Dock Upgrades, and private Sacred Rock secret objectives (redacted per seat online and behind local pass-and-play handoff screens).
+- **Namiji (2–5 players, online & local):** Sail a circuit through three mandatory Docks, fill a fishing rack, collect marine panoramas and pursue private Sacred Rock objectives. Live rooms redact cards per seat; local play hides them behind handoffs.
 
 ## Run locally (with live multiplayer)
 
@@ -52,7 +52,19 @@ to make a new set. On touchscreens, swipe to scroll crowded tables or racks;
 hold a tile briefly before dragging. Pinch the table to resize tiles. In local play,
 tap the player count before placing tiles to deal for 2–4 players.
 
-**Namiji:** Tap any glowing buoy on the coastal sea route (or use the stop list) to sail the furthest-back boat forward up to the next Dock. At fishing stops, pick a drawn fish and hover or tap your 3×4 boat rack to preview row (+5 VP) and column (+3 VP) completions. Haul Crustacean Traps one draw at a time and bank before a second crab busts your haul. Tap **Rules** in the header at any time for the full guide.
+**Namiji:** Tap a glowing station or use the stop list. Tap **Rules** for the guide. On your rack, choose the upper or left half of a Net after setting its orientation.
+
+- **Sea Route:** Choose clockwise or counterclockwise before moving. Start in random order. The last boat sails to any open station ahead, never past a Dock. If still last, sail again. Each of four legs has 14 stations. Only in 4–5 player games may a second boat use a marked double station; it leaves first.
+- **Angling & Net Casting:** Take one visible or hidden Fish from the School (48 Fish, one initially visible). Flip another hidden Fish if available. Place the catch or release it face up. At Net Casting reveal the top of 12 Nets instead. Place the whole matching pair horizontally or vertically, or return it face down to the bottom.
+- **Rack:** Cover the upper-left space first. Every later token must touch an existing token by an edge. Never overlap, overhang, move or remove tokens. A full line matching in shape or color scores once, even if both match. Rows top down: 5/7/9 VP. Columns left to right: 3/4/5/6 VP.
+- **Whirlpool & Trap:** Float the top Offering into the Whirlpool. No fishing or cards. With 4/3/2/1/0 left, subtract 15/10/6/3/0 VP at the end. At a Trap draw one token at a time (30 shrimp, 20 crabs). Stop after 1–5; keep each for 1 VP, including a crab. A second crab returns the whole haul to the bag for zero.
+- **Panoramas:** Collect the lowest missing section and score its number. Dolphin has 3, Octopus 4 and Whale 5 sections (60 cards in all). First to finish each earns 3 extra VP. You may work on several types but cannot revisit a completed type.
+- **Sacred Rock:** Privately draw two, keep one face down and return the other under the deck. Reveal at the end for the printed VP if fulfilled, otherwise zero.
+- **Docks:** All boats must stop at three Docks. Pick any empty slot. Once all arrive, privately draft from one more card than boats, closest slot first. Take one face up, pass the rest and put the leftover under the deck. Depart in reverse slot order. Meals score immediately. Each permanent Upgrade may be used once per matching visit; different cards can combine.
+- **Two players:** Include a randomly placed third boat. When Neutral is last, the leading human moves it. It blocks stations but collects and scores nothing. Draft four cards; discard one randomly face down on its pick. Discard the highest unclaimed Early Bird when it finishes.
+- **Finish Port:** Return to the starting port. Take the highest remaining Early Bird (7/5/3/2/1; use only as many as boats). After all arrive, add objectives and subtract the Offering penalty. Highest total wins; tied leaders share victory.
+
+**Namiji component limits:** The supplied booklet specifies 20 Sacred Rocks and 20 Dock cards but only illustrates part of each deck. This implementation repeats the nine illustrated objectives and seven Dock cards, not a verified reproduction of the full inventories. The illustrated Upgrades are Kokiriko (choose a missing Whale section), Stubborn Bait (angle again after a spiral fish), Windmill (float another Offering), and Talisman (search instead of drawing two). Meals are Maki (5 VP), Dango and Onigiri (4 VP each). Fish and Nets assume equal distribution across four shapes and three colors (four Fish and one Net per combination); the exact mix isn’t listed.
 
 **Trekking the World:** Choose an open airport. On your turn, fly if eligible,
 then pay Trek numbers for an exact-distance route and choose one action: draw

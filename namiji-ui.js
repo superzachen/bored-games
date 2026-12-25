@@ -38,13 +38,9 @@
         <path d="M17 17 L20 22 M23 16 L26 22 M29 17 L31 22" stroke="${col.tint}" stroke-width="1.7" stroke-linecap="round"/>
         <circle cx="12.5" cy="21" r="2" fill="#fbf7ec"/>
         <circle cx="12.2" cy="21" r="1" fill="#1b1b1b"/>`;
-    } else if (fish.species === 'puffer') {
-      // Spiky round Pufferfish (Fugu)
-      shape = `
-        <path d="M22 7 L24 12 L29 9 L28 14 L34 14 L31 19 L36 22 L31 25 L34 30 L28 30 L29 35 L24 32 L22 37 L20 32 L15 35 L16 30 L10 30 L13 25 L8 22 L13 19 L10 14 L16 14 L15 9 L20 12 Z" fill="${col.hex}" stroke="${col.stroke}" stroke-width="1.6" stroke-linejoin="round"/>
-        <path d="M35 22 L44 16 L44 28 Z" fill="${col.hex}" stroke="${col.stroke}" stroke-width="1.7" stroke-linejoin="round"/>
-        <circle cx="17" cy="20" r="2.3" fill="#fbf7ec"/>
-        <circle cx="16.6" cy="20" r="1.2" fill="#1b1b1b"/>`;
+    } else if (fish.species === 'spiral') {
+      shape = `<path d="M10 14 C-2 40 41 45 41 21 S12 4 17 21 Q21 30 29 20" fill="none" stroke="${col.hex}" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="10" cy="14" r="2" fill="#15243b"/>`;
     } else {
       // Tall diamond Angelfish / Flatfish
       shape = `
@@ -60,7 +56,7 @@
   function panoramaStrip(kind, earned) {
     const spec = R.PANORAMAS[kind];
     return spec.cardValues.map((vp, i) => `
-      <span class="namiji-pano-card${i < earned ? ' is-earned' : ''}" title="${esc(spec.name)} #${i + 1}: ${vp} VP">
+      <span class="namiji-pano-card${earned.includes(vp) ? ' is-earned' : ''}" title="${esc(spec.name)} #${i + 1}: ${vp} VP">
         <img src="assets/namiji/panorama-${kind}-${i + 1}.webp" alt="">
         <span class="namiji-pano-vp">${vp}</span>
       </span>`).join('');
@@ -87,17 +83,17 @@
       sfx.play('waveSail');
     } else if (k === 'dock_arrive' || k === 'pick_upgrade') {
       sfx.play('dockBell');
-    } else if (k === 'place_fish' || k === 'swap_rack' || k === 'line_match') {
+    } else if (k === 'place_fish') {
       sfx.play(nextLast.points > 0 ? 'rackComplete' : 'fishCatch');
     } else if (k === 'panorama' || k === 'offering') {
       sfx.play(nextLast.bonusAwarded ? 'rackComplete' : 'fishCatch');
     } else if (k === 'trap_draw') {
       sfx.play('trapDraw');
-    } else if (k === 'trap_bust' || k === 'line_miss') {
+    } else if (k === 'trap_bust') {
       sfx.play('trapBust');
-    } else if (k === 'trap_bank' || k === 'line_stop') {
+    } else if (k === 'trap_bank') {
       sfx.play('fishCatch');
-    } else if (k === 'pick_sacred' || k === 'line_miss_saved') {
+    } else if (k === 'pick_sacred') {
       sfx.play('uiTap');
     }
   }
@@ -114,40 +110,26 @@
             <button type="button" class="icon-button" data-act="close-rules" aria-label="Close rules">×</button>
           </div>
           <div class="namiji-rules-body">
-            <section>
-              <h4>1. Sea Route &amp; Turn Order</h4>
-              <p>Sail from <strong>Kamakura Bay</strong> through <strong>3 mandatory Coastal Docks</strong> to <strong>Edo Bay Harbor</strong> (36 coastal stops across 4 legs). The <strong>furthest-back boat always moves next</strong> and may sail to any open stop up to and including the next Dock.</p>
-              <p>In <strong>4–5 player games</strong>, marked double stops hold 2 boats: the 2nd boat takes the outer slot behind the 1st and therefore sails away first. At Docks, the 1st boat to arrive drafts Blue Dock Upgrades first, while the last boat to arrive sits furthest back and departs first into the next leg.</p>
-            </section>
-            <section>
-              <h4>2. Boat 3×4 Fish Rack — Line &amp; Net Fishing</h4>
-              <p>Fish come in <strong>4 species</strong> (Sea Bream, Mackerel, Pufferfish, Angelfish) and <strong>4 colors</strong> (Vermilion, Indigo, Jade, Ochre), 64 tokens total.</p>
-              <ul>
-                <li>${crestSvg('line')} <strong>Line Fishing:</strong> Draw <strong>1 fish</strong> from the bag and place it on your rack. You may then keep casting 1 fish at a time (up to 4 fish): any fish matching the <strong>color OR species</strong> of your first catch is placed on your rack! Drawing a fish that matches neither ends the cast (return it to the bag; keep everything already placed).</li>
-                <li>${crestSvg('net')} <strong>Net Fishing:</strong> Draw <strong>2 fish</strong> from the bag and place <strong>both</strong> onto empty spaces of your 3×4 rack.</li>
-                <li><strong>Immediate Scoring:</strong> Completing a <strong>Row (4 fish)</strong> of matching color <em>or</em> matching species immediately scores <strong>5 VP</strong>. Completing a <strong>Column (3 fish)</strong> of matching color <em>or</em> matching species scores <strong>3 VP</strong>. Identical fish matching both color and species score both!</li>
-              </ul>
-            </section>
-            <section>
-              <h4>3. Marine Panoramas</h4>
-              <p>Collect escalating cards across three tracks: ${crestSvg('dolphin')} <strong>Dolphin</strong> (3 cards: 1, 2, 3 VP), ${crestSvg('octopus')} <strong>Octopus</strong> (4 cards: 1, 2, 3, 4 VP), and ${crestSvg('whale')} <strong>Whale</strong> (5 cards: 1, 2, 3, 4, 5 VP). The first sailor to finish each track immediately claims its <strong>+3 VP completion bonus</strong>. Once you complete a track, you cannot stop on its spaces again.</p>
-            </section>
-            <section>
-              <h4>${crestSvg('trap')} 4. Crustacean Traps (Push-Your-Luck)</h4>
-              <p>The Crustacean Bag holds <strong>24 Shrimp</strong> (10×1 VP, 8×2 VP, 6×3 VP) and <strong>6 Crabs</strong>. Draw up to <strong>5 tokens</strong> one by one (at least 1). You may <strong>Stop &amp; Bank</strong> your Shrimp for VP at any time (returning drawn Crabs to the bag), or risk another draw — drawing a <strong>2nd Crab busts</strong> and returns your entire haul to the bag!</p>
-            </section>
-            <section>
-              <h4>${crestSvg('offering')} 5. Floating Offerings (Pink Deck &amp; 4 Tokens)</h4>
-              <p>Each boat begins with <strong>4 Offering tokens</strong> in the 4 circular slots on its player board. When landing on a Floating Offering space, place <strong>1 Offering token</strong> into the central turquoise whirlpool and draw &amp; resolve the top <strong>Pink Offering card</strong> (immediate VP, fish, panorama advance, Shrimp, Sacred Rock, or rack swap). You cannot stop here once all 4 tokens are spent.</p>
-            </section>
-            <section>
-              <h4>${crestSvg('sacred')} 6. Sacred Rocks (Red Deck — Secret Objectives)</h4>
-              <p>Draw <strong>2 Sacred Rock</strong> cards, keep <strong>1 privately</strong> face-down, and return the other to the bottom of the deck. Sacred Rocks remain secret until the Final Harbor, where each completed goal scores fixed bonus VP (4–6 VP).</p>
-            </section>
-            <section>
-              <h4>${crestSvg('dock')} 7. Docks &amp; End-of-Voyage Scoring</h4>
-              <p>When the first boat reaches each of the <strong>3 intermediate Docks</strong>, <strong>Players + 1</strong> Blue Dock Upgrade cards are revealed (Fish Swap, Harbor Haul, Extra Line, Deep Net, Reinforced Trap, Extra Panorama, Whirlpool Blessing, Shrine Insight). Once all boats moor at <strong>Edo Bay Harbor</strong>, total VP combines Fish Rack, Panoramas, Completion Bonuses, Crustaceans, Offerings, Sacred Rocks, and Dock bonuses. Ties break by Sacred Rock VP, then fish on rack.</p>
-            </section>
+            <section><h4>Sea Route</h4>
+              <p>Choose clockwise or counterclockwise before moving. Start in random order. The boat farthest back sails to any open station ahead, never past a Dock. If still last, sail again. Each of four legs has 14 stations. Only in 4–5 player games may a second boat use a marked double station; it leaves first.</p></section>
+            <section><h4>Angling & Net Casting</h4>
+              <p>Take one visible or hidden Fish from the School (48 Fish, one initially visible). Flip another hidden Fish if available. Place the catch or release it face up. At Net Casting reveal the top of 12 Nets instead. Place the whole matching pair horizontally or vertically, or return it face down to the bottom.</p></section>
+            <section><h4>Rack</h4>
+              <p>Cover the upper-left space first. Every later token must touch an existing token by an edge. Never overlap, overhang, move or remove tokens. A full line matching in shape or color scores once, even if both match. Rows top down: 5/7/9 VP. Columns left to right: 3/4/5/6 VP.</p></section>
+            <section><h4>Whirlpool & Trap</h4>
+              <p>Float the top Offering into the Whirlpool. No fishing or cards. With 4/3/2/1/0 left, subtract 15/10/6/3/0 VP at the end. At a Trap draw one token at a time (30 shrimp, 20 crabs). Stop after 1–5; keep each for 1 VP, including a crab. A second crab returns the whole haul to the bag for zero.</p></section>
+            <section><h4>Panoramas</h4>
+              <p>Collect the lowest missing section and score its number. Dolphin has 3, Octopus 4 and Whale 5 sections (60 cards in all). First to finish each earns 3 extra VP. You may work on several types but cannot revisit a completed type.</p></section>
+            <section><h4>Sacred Rock</h4>
+              <p>Privately draw two, keep one face down and return the other under the deck. Reveal at the end for the printed VP if fulfilled, otherwise zero.</p></section>
+            <section><h4>Docks</h4>
+              <p>All boats must stop at three Docks. Pick any empty slot. Once all arrive, privately draft from one more card than boats, closest slot first. Take one face up, pass the rest and put the leftover under the deck. Depart in reverse slot order. Meals score immediately. Each permanent Upgrade may be used once per matching visit; different cards can combine.</p></section>
+            <section><h4>Two players</h4>
+              <p>Include a randomly placed third boat. When Neutral is last, the leading human moves it. It blocks stations but collects and scores nothing. Draft four cards; discard one randomly face down on its pick. Discard the highest unclaimed Early Bird when it finishes.</p></section>
+            <section><h4>Finish Port</h4>
+              <p>Return to the starting port. Take the highest remaining Early Bird (7/5/3/2/1; use only as many as boats). After all arrive, add objectives and subtract the Offering penalty. Highest total wins; tied leaders share victory.</p></section>
+            <section><h4>Component note</h4>
+              <p>The booklet illustrates only part of the two 20-card decks. This version repeats illustrated cards to fill them and assumes an even mix of the four shapes and three colors.</p></section>
           </div>
           <div class="namiji-modal-foot">
             <button type="button" class="button button-primary" data-act="close-rules">Back to the Sea</button>
@@ -173,7 +155,7 @@
           <div class="namiji-controls">
             <div class="namiji-room-chip" data-part="room-chip" hidden></div>
             <label class="namiji-players-label" data-part="players-wrap" hidden>
-              <span>Boats</span>
+              <span>Players</span>
               <select class="namiji-select" data-part="players-select" aria-label="Number of players">
                 <option value="2">2</option>
                 <option value="3">3</option>
@@ -231,7 +213,7 @@
           <div class="namiji-panel namiji-rack-panel">
             <div class="namiji-panel-head">
               <h3 data-part="rack-title">3×4 Boat Fish Rack</h3>
-              <span class="namiji-sub" data-part="rack-preview-note">Rows: 5 VP · Cols: 3 VP</span>
+              <span class="namiji-sub" data-part="rack-preview-note">Rows 5/7/9 · Cols 3/4/5/6</span>
             </div>
             <div class="namiji-rack-wrap" data-part="rack"></div>
           </div>
@@ -246,7 +228,7 @@
 
           <div class="namiji-panel namiji-secrets-panel">
             <div class="namiji-panel-head">
-              <h3 data-part="secrets-title">Sacred Rocks &amp; Upgrades</h3>
+              <h3 data-part="secrets-title">Sacred Rocks &amp; Dock cards</h3>
               <span class="namiji-sub" data-part="shrimp-summary"></span>
             </div>
             <div class="namiji-secrets" data-part="secrets"></div>
@@ -269,10 +251,9 @@
     const part = (name) => container.querySelector(`[data-part="${name}"]`);
     const boardCanvasEl = part('board-canvas');
     let ctx = null;
-    let selectedFishIdx = 0;
-    let hoveredCell = null; // { row, col }
-    let swapFrom = null; // { row, col }
-    let viewedSeatOverride = null; // allows inspecting another boat's public rack/panoramas
+    let vertical = false;
+    let hoveredCell = null;
+    let viewedSeatOverride = null;
     let localRevealedSeat = 0;
     let localHandoffOpen = false;
     let lastRevision = -1;
@@ -300,7 +281,7 @@
       ctx.notice.textContent = '';
       // If active player changed in local play and game isn't over, engage privacy handoff
       if (!ctx.state.over && ctx.state.turn !== localRevealedSeat) {
-        const anySecrets = ctx.state.players.some((p) => p.sacredRocks.length > 0) || ctx.state.phase === 'sacred_rock';
+        const anySecrets = ctx.state.players.some((p) => p.sacredRocks.length > 0) || ['sacred_rock','dock','talisman'].includes(ctx.state.phase);
         if (anySecrets) {
           localHandoffOpen = true;
         } else {
@@ -352,7 +333,7 @@
         const isTurn = !state.over && state.turn === p.seat;
         const isViewing = viewing === p.seat;
         const isMe = ctx.online && ctx.online.seat - 1 === p.seat;
-        const stop = R.ROUTE[p.stop];
+        const stop = R.route(state)[p.stop];
         const score = state.over && state.scores ? state.scores[p.seat].total : R.visibleScore(p);
         const fishCount = R.countRackFish(p.rack);
         const secretCount = p.sacredRockCount ?? p.sacredRocks.length;
@@ -367,8 +348,8 @@
                 <span class="namiji-seat-vp">${score} VP</span>
               </span>
               <span class="namiji-seat-meta">
-                <span>${esc(stop.name)}</span>
-                <span>${crestSvg('line')}${fishCount}/12 · ${crestSvg('offering')}${p.offeringsRemaining} · ${crestSvg('trap')}${p.shrimpCount} · ${crestSvg('sacred')}${secretCount}</span>
+                <span>${esc(stop.name)}${stop.kind === 'dock' || stop.kind === 'start' ? ' · Slot ' + (p.slot + 1) : ''}</span>
+                <span>${crestSvg('line')}${fishCount}/12 · ${crestSvg('offering')}${p.offeringsRemaining} · ${crestSvg('trap')}${p.crustaceanScore} · ${crestSvg('sacred')}${secretCount}</span>
               </span>
             </span>
           </button>`;
@@ -396,7 +377,7 @@
         subEl.textContent = `${winnerNames} won!`;
         const rows = state.scores
           .slice()
-          .sort((a, b) => b.total - a.total || b.sacredRocks - a.sacredRocks || b.fishCount - a.fishCount)
+          .sort((a, b) => b.total - a.total)
           .map((s) => {
             const p = state.players[s.seat];
             const isWin = state.winners.includes(s.seat);
@@ -409,7 +390,7 @@
                 <td>${s.crustaceans}</td>
                 <td>${s.offerings || 0}</td>
                 <td title="${esc(sacredTip)}">${s.sacredRocks}</td>
-                <td>${s.dockBonuses}</td>
+                <td>${s.dockBonuses}</td><td>${s.earlyBird}</td>
                 <td><strong>${s.total}</strong></td>
               </tr>`;
           }).join('');
@@ -417,7 +398,7 @@
           <div class="namiji-score-wrap">
             <table class="namiji-score-table">
               <thead>
-                <tr><th>Sailor</th><th>Fish</th><th>Pano</th><th>Trap</th><th>Offer</th><th>Rock</th><th>Dock</th><th>Total</th></tr>
+                <tr><th>Sailor</th><th>Fish</th><th>Pano</th><th>Trap</th><th>Offer</th><th>Rock</th><th>Meal</th><th>Bird</th><th>Total</th></tr>
               </thead>
               <tbody>${rows}</tbody>
             </table>
@@ -434,12 +415,14 @@
         return;
       }
 
+      const button = (act, label, value = '') =>
+        `<button type="button" class="button button-outline" data-act="${act}" data-value="${value}">${label}</button>`;
       if (state.phase === 'sail') {
         const moves = R.legalMoves(state, state.turn);
         titleEl.textContent = 'Chart Your Course';
-        subEl.textContent = `${moves.length} open ${moves.length === 1 ? 'stop' : 'stops'}`;
+        subEl.textContent = `${moves.length} open · ${state.clockwise ? 'CW' : 'CCW'}`;
         const chips = moves.map((idx) => {
-          const st = R.ROUTE[idx];
+          const st = R.route(state)[idx];
           const spec = R.STOP_TYPES[st.kind];
           return `<button type="button" class="namiji-stop-chip" data-act="sail" data-stop="${idx}">
             ${crestSvg(st.kind)}
@@ -447,83 +430,52 @@
           </button>`;
         }).join('');
         bodyEl.innerHTML = `
-          <p class="namiji-prompt">Tap any glowing buoy on the sea route or pick a destination below:</p>
+          <p class="namiji-prompt">${state.movingNeutral ? 'Move Neutral (gold). No station rewards.' : 'Choose an open station.'}</p>
+          ${!R.boats(state).some(b => b.stop) ? button('reverse', (state.clockwise ? 'Clockwise' : 'Counterclockwise') + ' · Reverse') : ''}
           <div class="namiji-stop-list">${chips}</div>`;
         return;
       }
 
-      if (state.phase === 'place_fish' && state.pending) {
-        const pending = state.pending;
-        if (selectedFishIdx >= pending.drawn.length) selectedFishIdx = 0;
-        const srcMap = {
-          line: ['line', 'Line Fishing'],
-          net: ['net', 'Net Fishing'],
-          offering: ['offering', 'Offering Catch'],
-          harbor_haul: ['dock', 'Harbor Haul'],
-        };
-        const [crestKind, srcLabel] = srcMap[pending.source] || ['dock', 'Harbor Haul'];
-        titleEl.innerHTML = `${crestSvg(crestKind)} ${esc(srcLabel)}`;
-        subEl.textContent = pending.source === 'line'
-          ? `Catch #${(pending.lineCaught || 0) + 1}/${pending.lineMax || R.LINE_MAX_FISH}`
-          : `Place ${pending.remainingPlacements} fish`;
-        const fishBtns = pending.drawn.map((fish, i) => {
-          const col = colorSpec(fish.color);
-          const sp = speciesSpec(fish.species);
-          const sel = i === selectedFishIdx;
-          return `
-            <button type="button" class="namiji-fish-choice${sel ? ' is-selected' : ''}" data-act="select-fish" data-index="${i}" aria-pressed="${sel}">
-              ${fishSvg(fish, 42)}
-              <span><strong>${esc(sp.short)}</strong><small>${esc(col.name)}</small></span>
-            </button>`;
-        }).join('');
-        const hint = pending.source === 'line'
-          ? `Place this fish on your 3×4 rack below. Afterward you may keep casting for matching color or species!`
-          : pending.returnUnused
-            ? `Choose ${pending.remainingPlacements} of ${pending.drawn.length} fish, then tap an empty space on your 3×4 rack below.`
-            : `Place all ${pending.remainingPlacements} fish onto empty spaces of your 3×4 rack below.`;
-        bodyEl.innerHTML = `
-          <p class="namiji-prompt">${hint}</p>
-          <div class="namiji-fish-choices">${fishBtns}</div>`;
+      const pending = state.pending;
+      subEl.textContent = '';
+      if (state.phase === 'berth') {
+        titleEl.textContent = state.movingNeutral ? 'Neutral berth' : 'Choose your berth';
+        bodyEl.innerHTML = '<p class="namiji-prompt">Slot 1 drafts first. Highest slot departs first.</p>'
+          + pending.slots.map(i => button('berth', 'Slot ' + (i+1), i)).join('');
         return;
       }
-
-      if (state.phase === 'line_continue' && state.pending) {
-        const lc = state.pending;
-        const anchorCol = colorSpec(lc.lineAnchor.color);
-        const anchorSp = speciesSpec(lc.lineAnchor.species);
-        const missNote = lc.lastMiss
-          ? `<p class="namiji-muted">Extra Line ignored non-matching ${esc(colorSpec(lc.lastMiss.color).name)} ${esc(speciesSpec(lc.lastMiss.species).short)}.</p>`
-          : '';
-        titleEl.innerHTML = `${crestSvg('line')} Line Fishing`;
-        subEl.textContent = `Caught ${lc.lineCaught}/${lc.lineMax}`;
-        bodyEl.innerHTML = `
-          <p class="namiji-prompt">Cast again to hook another <strong>${esc(anchorCol.name)}</strong> fish or <strong>${esc(anchorSp.name)}</strong>${lc.lineMulligans > 0 ? ` (${lc.lineMulligans} Extra Line save ready)` : ''}, or reel in now.</p>
-          ${missNote}
-          <div class="namiji-btn-row">
-            <button type="button" class="button button-primary" data-act="line-draw">Cast Again</button>
-            <button type="button" class="button button-outline" data-act="line-stop">Reel In &amp; Stop</button>
-          </div>`;
+      if (state.phase === 'angle') {
+        titleEl.textContent = pending.optional ? 'Stubborn Bait' : 'Angling';
+        const hidden = state.fishBagCount ?? state.fishBag.length;
+        bodyEl.innerHTML = '<p class="namiji-prompt">Take one Fish. Turn another face up.</p>'
+          + (hidden ? button('angle', 'Face down (' + hidden + ')', 'hidden') : '')
+          + '<div class="namiji-fish-choices">' + state.school.map(f =>
+            `<button class="namiji-fish-choice" data-act="angle" data-value="${f.id}">${fishSvg(f)}${colorSpec(f.color).name} ${speciesSpec(f.species).name}</button>`).join('') + '</div>'
+          + (pending.optional ? button('pass', 'Stop') : '');
         return;
       }
-
-      if (state.phase === 'pick_panorama' && state.pending) {
-        const crestKind = state.pending.source === 'offering' ? 'offering' : 'dock';
-        titleEl.innerHTML = `${crestSvg(crestKind)} Choose Panorama`;
-        subEl.textContent = 'Advance 1 track';
-        const player = state.players[state.turn];
-        const btns = state.pending.options.map((key) => {
-          const spec = R.PANORAMAS[key];
-          const next = (player.panoramas[key] || 0) + 1;
-          const vp = spec.cardValues[next - 1];
-          const bonus = next === spec.length && state.panoramaBonuses[key] === null ? ' +3 bonus!' : '';
-          return `<button type="button" class="namiji-upgrade-choice" data-act="pick-panorama" data-panorama="${key}">
-            <span class="namiji-upgrade-head"><strong>${crestSvg(key)} ${esc(spec.name)} #${next}/${spec.length}</strong><em class="namiji-timing">+${vp} VP${bonus}</em></span>
-            <span>Advance your ${esc(spec.name)} panorama track.</span>
-          </button>`;
-        }).join('');
-        bodyEl.innerHTML = `
-          <p class="namiji-prompt">Pick any incomplete Marine Panorama to take its next card:</p>
-          <div class="namiji-card-choices">${btns}</div>`;
+      if (state.phase === 'place_fish') {
+        const f = pending.fish;
+        titleEl.textContent = f.net ? 'Net Casting' : 'Angling';
+        bodyEl.innerHTML = `<div class="namiji-btn-row">${fishSvg(f)}${f.net ? fishSvg(f) : ''}${colorSpec(f.color).name} ${speciesSpec(f.species).name}</div>
+          <p class="namiji-prompt">Choose a highlighted space on your rack${f.net ? ' for the first half' : ''}.</p>
+          ${f.net ? button('rotate', vertical ? '↓ Vertical · Rotate' : '→ Horizontal · Rotate') : ''}
+          ${button('release', f.net ? 'Release under Net deck' : 'Release face up')}`;
+        return;
+      }
+      if (state.phase === 'whale') {
+        titleEl.textContent = 'Kokiriko';
+        bodyEl.innerHTML = pending.options.map(v => button('section', 'Whale +' + v, v)).join('');
+        return;
+      }
+      if (state.phase === 'wind') {
+        titleEl.textContent = 'Windmill';
+        bodyEl.innerHTML = button('float', 'Float another Offering') + button('pass', 'Stop');
+        return;
+      }
+      if (state.phase === 'talisman') {
+        titleEl.textContent = 'Talisman';
+        bodyEl.innerHTML = button('search', 'Search Sacred Rock deck') + button('normal', 'Draw two');
         return;
       }
 
@@ -532,18 +484,18 @@
         const bagCount = state.crustaceanBagCount ?? state.crustaceanBag.length;
         const crabsLeft = state.crustaceanCrabsRemaining ?? state.crustaceanBag.filter((x) => x.kind === 'crab').length;
         const canStop = t.drawn.length > 0 || bagCount === 0;
-        const maxDraws = t.maxDraws || R.TRAP_MAX_DRAWS;
+        const maxDraws = R.TRAP_MAX_DRAWS;
         titleEl.innerHTML = `${crestSvg('trap')} Crustacean Trap`;
-        subEl.textContent = `Draws ${t.drawn.length}/${maxDraws} · Crabs ${t.crabs}/${t.crabLimit}`;
+        subEl.textContent = `Draws ${t.drawn.length}/${maxDraws} · Crabs ${t.crabs}/2`;
         const haulHtml = t.drawn.length
           ? t.drawn.map(crustaceanTokenHtml).join('')
-          : `<span class="namiji-muted">Draw up to ${maxDraws} tokens (bust on Crab #${t.crabLimit}).</span>`;
+          : `<span class="namiji-muted">Draw up to ${maxDraws} tokens (bust on Crab #2).</span>`;
         bodyEl.innerHTML = `
           <div class="namiji-trap-bowl">${haulHtml}</div>
-          <p class="namiji-trap-meta">Current haul: <strong>+${t.shrimpValue} VP</strong> · Bag: ${bagCount} left (${crabsLeft} crabs)</p>
+          <p class="namiji-trap-meta">Current haul: <strong>+${t.drawn.length} VP</strong> · Bag: ${bagCount} left (${crabsLeft} crabs)</p>
           <div class="namiji-btn-row">
             <button type="button" class="button button-primary" data-act="trap-draw" ${bagCount === 0 || t.drawn.length >= maxDraws ? 'disabled' : ''}>Draw Token</button>
-            <button type="button" class="button button-outline" data-act="trap-stop" ${canStop ? '' : 'disabled'}>Stop &amp; Bank (+${t.shrimpValue} VP)</button>
+            <button type="button" class="button button-outline" data-act="trap-stop" ${canStop ? '' : 'disabled'}>Stop &amp; Bank (+${t.drawn.length} VP)</button>
           </div>`;
         return;
       }
@@ -557,7 +509,7 @@
             <span>${esc(card.text)}</span>
           </button>`).join('');
         bodyEl.innerHTML = `
-          <p class="namiji-prompt">Select 1 secret objective to keep until Edo Bay (the other returns to the deck):</p>
+          <p class="namiji-prompt">Select 1 secret objective to keep until voyage end (return the rest under the deck):</p>
           <div class="namiji-card-choices">${cards}</div>`;
         return;
       }
@@ -565,28 +517,19 @@
       if (state.phase === 'dock' && state.pending) {
         const dock = state.docks[state.pending.dockIndex];
         titleEl.innerHTML = `${crestSvg('dock')} ${esc(dock.name)}`;
-        subEl.textContent = 'Draft 1 Dock Upgrade';
-        const cards = dock.revealed.map((u) => `
+        subEl.textContent = 'Draft 1 card';
+        const cards = state.pending.offered.map((u) => `
           <button type="button" class="namiji-upgrade-choice" data-act="pick-upgrade" data-upgrade="${esc(u.id)}">
             <span class="namiji-upgrade-head"><strong>${crestSvg('dock')} ${esc(u.name)}</strong><em class="namiji-timing">${esc(u.timing)}</em></span>
             <span>${esc(u.summary)}</span>
           </button>`).join('');
         bodyEl.innerHTML = `
-          <p class="namiji-prompt">Choose a Dock Upgrade for your boat:</p>
+          <p class="namiji-prompt">Keep a Meal or Upgrade face up:</p>
           <div class="namiji-card-choices">${cards}</div>`;
         return;
       }
 
-      if (state.phase === 'swap_rack') {
-        titleEl.innerHTML = `${crestSvg('dock')} Rearrange Deck`;
-        subEl.textContent = swapFrom ? `Selected (${swapFrom.row + 1},${swapFrom.col + 1})` : 'Pick 2 rack spaces';
-        bodyEl.innerHTML = `
-          <p class="namiji-prompt">${swapFrom ? 'Now tap a second space on your 3×4 rack to swap them.' : 'Tap any space with a fish on your 3×4 rack, then tap another space to swap.'}</p>
-          <div class="namiji-btn-row">
-            ${swapFrom ? `<button type="button" class="button button-outline" data-act="cancel-swap">Clear pick</button>` : ''}
-            <button type="button" class="button button-outline" data-act="skip-swap">Skip Swap (+2 VP)</button>
-          </div>`;
-      }
+
     }
 
     function renderRack(state, canAct) {
@@ -597,124 +540,39 @@
       const wrapEl = part('rack');
 
       const isPlacing = canAct && state.phase === 'place_fish' && state.pending && seat === state.turn;
-      const isSwapping = canAct && state.phase === 'swap_rack' && seat === state.turn;
-      const activeFish = isPlacing ? state.pending.drawn[selectedFishIdx] : null;
-
-      titleEl.textContent = `${seatName(seat)}’s 3×4 Fish Rack (${player.fishScore} VP)`;
-
-      // Compute hover preview summary
-      let hoverPreview = null;
-      if (hoveredCell && isPlacing && activeFish) {
-        hoverPreview = R.previewRackPlacement(
-          player.rack, activeFish, hoveredCell.row, hoveredCell.col,
-          player.scoredRowColor, player.scoredRowSpecies, player.scoredColColor, player.scoredColSpecies,
-        );
-      } else if (hoveredCell && isSwapping && swapFrom) {
-        hoverPreview = R.previewRackSwap(
-          player.rack, swapFrom, hoveredCell,
-          player.scoredRowColor, player.scoredRowSpecies, player.scoredColColor, player.scoredColSpecies,
-        );
-      }
-
-      if (hoverPreview && hoverPreview.valid && hoverPreview.points > 0) {
-        noteEl.textContent = `Preview: +${hoverPreview.points} VP (${hoverPreview.reasons.join(', ')})`;
-        noteEl.classList.add('is-hot');
-      } else if (isPlacing) {
-        noteEl.textContent = 'Tap an empty slot to place fish · Rows 5 VP · Cols 3 VP';
-        noteEl.classList.remove('is-hot');
-      } else if (isSwapping) {
-        noteEl.textContent = swapFrom ? 'Tap destination space to swap' : 'Tap a fish to swap';
-        noteEl.classList.remove('is-hot');
-      } else {
-        noteEl.textContent = 'Rows: 5 VP · Columns: 3 VP';
-        noteEl.classList.remove('is-hot');
-      }
-
+      const active = isPlacing && state.pending.fish;
+      const previewAt = (r,c) => active && R.previewRackPlacement(player.rack, active, r, c, vertical);
+      const hover = hoveredCell && previewAt(hoveredCell.row, hoveredCell.col);
+      titleEl.textContent = seatName(seat) + ' · Fish rack';
+      noteEl.textContent = hover ? '+' + hover.points + ' VP' :
+        'Offerings −' + R.PENALTIES[player.offeringsRemaining] + ' · Early Bird +' + player.earlyBird;
       const cellsHtml = [];
-      for (let r = 0; r < R.RACK_ROWS; r++) {
-        for (let c = 0; c < R.RACK_COLS; c++) {
-          const fish = player.rack[r][c];
-          const isHover = hoveredCell && hoveredCell.row === r && hoveredCell.col === c;
-          const isSwapFrom = isSwapping && swapFrom && swapFrom.row === r && swapFrom.col === c;
-
-          let preview = null;
-          let clickable = false;
-          if (isPlacing && activeFish && !fish) {
-            preview = R.previewRackPlacement(
-              player.rack, activeFish, r, c,
-              player.scoredRowColor, player.scoredRowSpecies, player.scoredColColor, player.scoredColSpecies,
-            );
-            clickable = preview.valid;
-          } else if (isSwapping) {
-            if (!swapFrom) {
-              clickable = Boolean(fish);
-            } else if (!isSwapFrom) {
-              preview = R.previewRackSwap(
-                player.rack, swapFrom, { row: r, col: c },
-                player.scoredRowColor, player.scoredRowSpecies, player.scoredColColor, player.scoredColSpecies,
-              );
-              clickable = preview.valid;
-            }
-          }
-
-          const lineLit = hoverPreview && hoverPreview.valid && (
-            (hoverPreview.rowCompletes && hoveredCell.row === r) ||
-            (hoverPreview.colCompletes && hoveredCell.col === c)
-          );
-
-          const classes = [
-            'namiji-cell',
-            fish ? 'has-fish' : 'is-empty',
-            clickable ? 'is-target' : '',
-            isHover && clickable ? 'is-hovered' : '',
-            preview && preview.points > 0 ? 'will-score' : '',
-            lineLit ? 'is-line-lit' : '',
-            isSwapFrom ? 'is-swap-from' : '',
-          ].filter(Boolean).join(' ');
-
-          let inner = '';
-          if (fish) {
-            const col = colorSpec(fish.color);
-            const sp = speciesSpec(fish.species);
-            inner = `${fishSvg(fish, 42)}<span class="namiji-cell-tag">${col.letter}·${sp.glyph}</span>`;
-          } else if (isHover && isPlacing && activeFish) {
-            inner = `<span class="namiji-ghost">${fishSvg(activeFish, 38)}</span>`;
-          }
-
-          if (preview && preview.points > 0) {
-            inner += `<span class="namiji-score-pip">+${preview.points}</span>`;
-          }
-
-          const label = fish
-            ? `Row ${r + 1} Col ${c + 1}: ${colorSpec(fish.color).name} ${speciesSpec(fish.species).name}`
-            : `Row ${r + 1} Col ${c + 1}: empty${preview && preview.points > 0 ? `, scores +${preview.points} VP` : ''}`;
-
-          cellsHtml.push(`
-            <button type="button" class="${classes}" data-act="rack-cell" data-row="${r}" data-col="${c}" ${clickable || isSwapFrom ? '' : 'disabled'} aria-label="${esc(label)}">
-              ${inner}
-            </button>`);
-        }
-
-        // Row completion badge
-        const rDone = player.scoredRowColor[r] || player.scoredRowSpecies[r];
-        const rBoth = player.scoredRowColor[r] && player.scoredRowSpecies[r];
-        const rWill = hoverPreview && hoverPreview.valid && hoverPreview.rowCompletes && hoveredCell.row === r;
-        const rTag = rBoth ? '10' : rDone ? '✓5' : '5';
-        cellsHtml.push(`<span class="namiji-line-badge${rDone ? ' is-done' : ''}${rWill ? ' is-preview' : ''}" title="Row ${r + 1}: ${R.ROW_VP} VP for 4 matching color or species">${rTag}</span>`);
+      function badge(vp, line) {
+        const done = R.matches(line(player.rack));
+        const will = hover && !done && R.matches(line(hover.rack));
+        cellsHtml.push(`<span class="namiji-line-badge${done ? ' is-done' : will ? ' is-preview' : ''}">${done ? '✓' : ''}${vp}</span>`);
       }
-
-      // Column completion badges along bottom
-      for (let c = 0; c < R.RACK_COLS; c++) {
-        const cDone = player.scoredColColor[c] || player.scoredColSpecies[c];
-        const cBoth = player.scoredColColor[c] && player.scoredColSpecies[c];
-        const cWill = hoverPreview && hoverPreview.valid && hoverPreview.colCompletes && hoveredCell.col === c;
-        const cTag = cBoth ? '6' : cDone ? '✓3' : '3';
-        cellsHtml.push(`<span class="namiji-line-badge namiji-col-badge${cDone ? ' is-done' : ''}${cWill ? ' is-preview' : ''}" title="Column ${c + 1}: ${R.COL_VP} VP for 3 matching color or species">${cTag}</span>`);
-      }
-      cellsHtml.push(`<span class="namiji-line-corner" aria-hidden="true">VP</span>`);
+      player.rack.forEach((row,r) => {
+        row.forEach((fish,c) => {
+          const preview = previewAt(r,c);
+          const bridge = fish?.net && row[c+1]?.id === fish.id ? 'net-right'
+            : fish?.net && player.rack[r+1]?.[c]?.id === fish.id ? 'net-down' : '';
+          const ghost = hover?.cells?.some(([y,x]) => y === r && x === c);
+          const name = fish ? colorSpec(fish.color).name + ' ' + speciesSpec(fish.species).name : 'Empty';
+          const tag = fish ? colorSpec(fish.color).letter + ' ' + speciesSpec(fish.species).glyph : '';
+          cellsHtml.push(`<button type="button" class="namiji-cell ${bridge} ${fish ? 'has-fish' : 'is-empty'} ${preview ? 'is-target' : ''} ${ghost ? 'is-line-lit' : ''}"
+            data-act="rack-cell" data-row="${r}" data-col="${c}" ${preview ? '' : 'disabled'} aria-label="Row ${r+1} column ${c+1}: ${name}">
+            ${fish ? fishSvg(fish,42) + '<span class="namiji-cell-tag">' + tag + '</span>' : ghost ? fishSvg(active) : ''}
+            ${preview?.points ? '<span class="namiji-score-pip">+' + preview.points + '</span>' : ''}
+          </button>`);
+        });
+        badge(R.ROW_VP[r], rack => rack[r]);
+      });
+      R.COL_VP.forEach((vp,c) => badge(vp, rack => R.column(rack,c)));
+      cellsHtml.push('<span class="namiji-line-corner">VP</span>');
 
       const offeringSlotsHtml = Array.from({ length: R.OFFERING_TOKENS_START }, (_, i) => {
-        const filled = i < player.offeringsRemaining;
+        const filled = i >= player.offeringsSpent;
         return `<span class="namiji-offering-slot${filled ? ' is-filled' : ''}" title="${filled ? 'Offering token ready to float into the Whirlpool' : 'Offering token floated into the Whirlpool'}"></span>`;
       }).join('');
 
@@ -750,7 +608,7 @@
               <small>${earned}/${spec.length}</small>
               <span class="namiji-bonus-pill${holder === seat ? ' is-mine' : holder !== null ? ' is-taken' : ''}">${esc(bonusLabel)}</span>
             </div>
-            <div class="namiji-pano-strip">${panoramaStrip(key, earned)}</div>
+            <div class="namiji-pano-strip">${panoramaStrip(key, player.sections[key])}</div>
           </div>`;
       }).join('');
     }
@@ -764,14 +622,14 @@
 
       const canSeePrivate = state.over || (ctx.online ? seat === ctx.online.seat - 1 : (!localHandoffOpen && seat === state.turn));
       const secretCount = player.sacredRockCount ?? player.sacredRocks.length;
-      titleEl.textContent = `${seatName(seat)}’s Sacred Rocks & Upgrades`;
-      shrimpEl.innerHTML = `${crestSvg('trap')} ${player.shrimpCount} (${player.crustaceanScore} VP)`;
+      titleEl.textContent = `${seatName(seat)}’s Sacred Rocks & Dock cards`;
+      shrimpEl.innerHTML = `${crestSvg('trap')} ${player.shrimpCount} shrimp · ${player.crustaceanScore - player.shrimpCount} crab · ${player.crustaceanScore} VP`;
 
       let sacredHtml = '';
       if (secretCount === 0) {
         sacredHtml = `<p class="namiji-muted">No Sacred Rock cards yet.</p>`;
       } else if (!canSeePrivate) {
-        sacredHtml = `<div class="namiji-secret-hidden">${crestSvg('sacred')} ${secretCount} hidden Sacred Rock ${secretCount === 1 ? 'card' : 'cards'} (private until Edo Bay)</div>`;
+        sacredHtml = `<div class="namiji-secret-hidden">${crestSvg('sacred')} ${secretCount} hidden Sacred Rock ${secretCount === 1 ? 'card' : 'cards'} (private until voyage end)</div>`;
       } else {
         sacredHtml = `<div class="namiji-secret-list">${player.sacredRocks.map((card) => {
           const pts = R.scoreSacredRock(card, player);
@@ -785,7 +643,7 @@
 
       const upgradesHtml = player.upgrades.length
         ? `<div class="namiji-upgrade-tags">${player.upgrades.map((u) => `<span class="namiji-upgrade-pill" title="${esc(u.summary)}">${crestSvg('dock')} ${esc(u.name)}</span>`).join('')}</div>`
-        : `<p class="namiji-muted">No Dock Upgrades drafted yet.</p>`;
+        : `<p class="namiji-muted">No Dock cards drafted yet.</p>`;
 
       el.innerHTML = `${sacredHtml}${upgradesHtml}`;
     }
@@ -842,27 +700,28 @@
         const phaseLabels = {
           sail: 'Choose a coastal stop',
           place_fish: 'Place fish on 3×4 rack',
-          line_continue: 'Continue or stop Line Fishing',
-          pick_panorama: 'Choose a Marine Panorama',
+          angle: 'Take one Fish', berth: 'Choose a Dock slot', whale: 'Choose a section',
+          wind: 'Float another Offering?', talisman: 'Search or draw?',
           trap: 'Haul crustacean trap',
           sacred_rock: 'Pick a secret Sacred Rock',
-          dock: 'Draft a Blue Dock Upgrade',
-          swap_rack: 'Swap 2 spaces on 3×4 rack',
+          dock: 'Draft a Dock card',
         };
         const isYourTurn = ctx.online ? ctx.online.seat - 1 === state.turn : true;
-        statusEl.textContent = `${isYourTurn && ctx.online ? 'Your turn' : `${activeName}’s turn`} · ${phaseLabels[state.phase] || ''}`;
+        statusEl.textContent = `${isYourTurn && ctx.online ? 'Your turn' : `${activeName}’s turn`} · ${state.movingNeutral ? 'Neutral · ' : ''}${phaseLabels[state.phase] || ''}`;
       }
 
       const noticeMsg = ctx.notice?.textContent || '';
       noticeEl.textContent = noticeMsg;
       noticeEl.hidden = !noticeMsg;
 
-      const fishBagCount = state.fishBagCount ?? state.fishBag.length;
+      const fishBagCount = (state.fishBagCount ?? state.fishBag.length) + state.school.length;
       const trapCount = state.crustaceanBagCount ?? state.crustaceanBag.length;
-      const offeringCount = state.offeringDeckCount ?? state.offeringDeck.length;
+      const netCount = state.netDeckCount ?? state.netDeck.length;
       const sacredCount = state.sacredRockDeckCount ?? state.sacredRockDeck.length;
-      bagsEl.textContent = `Fish: ${fishBagCount} · Trap: ${trapCount} · Offer: ${offeringCount} · Sacred: ${sacredCount}`;
-      doubleTag.textContent = state.doubleStopsEnabled ? '4–5p Double Stops Active' : '2–3p Single Stops';
+      bagsEl.textContent = `Fish: ${fishBagCount} · Trap: ${trapCount} · Nets: ${netCount} · Sacred: ${sacredCount}`;
+      doubleTag.textContent = state.neutral
+        ? 'Gold: Neutral · ' + R.route(state)[state.neutral.stop].name
+        : state.doubleStopsEnabled ? 'Double slots active' : 'Single slots';
 
       logEl.innerHTML = state.log.slice(0, 14).map((entry) => `<li>${esc(entry)}</li>`).join('');
 
@@ -870,7 +729,7 @@
       if (!ctx.online && localHandoffOpen && !state.over) {
         handoffEl.hidden = false;
         part('handoff-title').textContent = `Pass the helm to ${seatName(state.turn)}`;
-        part('handoff-copy').textContent = `Tap below when ${seatName(state.turn)} is ready so private Sacred Rock objectives stay hidden.`;
+        part('handoff-copy').textContent = `Tap below when ${seatName(state.turn)} is ready so private cards stay hidden.`;
       } else {
         handoffEl.hidden = true;
       }
@@ -878,9 +737,8 @@
       // Reset viewed seat back to active/own seat whenever turn changes
       if (state.revision !== lastRevision) {
         viewedSeatOverride = null;
-        selectedFishIdx = 0;
         hoveredCell = null;
-        swapFrom = null;
+        vertical = false;
         lastRevision = state.revision;
       }
 
@@ -901,6 +759,7 @@
       const btn = event.target.closest('[data-act]');
       if (!btn || !ctx) return;
       const act = btn.dataset.act;
+      if (localHandoffOpen && !['reveal-turn','exit','restart'].includes(act)) return;
 
       if (act === 'open-rules') {
         part('rules-modal').hidden = false;
@@ -960,53 +819,19 @@
         dispatch({ kind: 'sail', to: Number(btn.dataset.stop) });
         return;
       }
-      if (act === 'select-fish') {
-        selectedFishIdx = Number(btn.dataset.index) || 0;
-        globalThis.GameSfx?.play('uiTap');
+      if (act === 'rotate') {
+        vertical = !vertical;
+        hoveredCell = null;
         renderUi();
         return;
       }
       if (act === 'rack-cell') {
-        const row = Number(btn.dataset.row);
-        const col = Number(btn.dataset.col);
-        if (ctx.state.phase === 'place_fish') {
-          dispatch({ kind: 'placeFish', fishIndex: selectedFishIdx, row, col });
-        } else if (ctx.state.phase === 'swap_rack') {
-          if (!swapFrom) {
-            swapFrom = { row, col };
-            globalThis.GameSfx?.play('uiTap');
-            renderUi();
-          } else if (swapFrom.row === row && swapFrom.col === col) {
-            swapFrom = null;
-            renderUi();
-          } else {
-            const from = swapFrom;
-            swapFrom = null;
-            dispatch({ kind: 'swapRack', from, to: { row, col } });
-          }
-        }
+        dispatch({ kind: 'placeFish', row: Number(btn.dataset.row), col: Number(btn.dataset.col), vertical });
         return;
       }
-      if (act === 'cancel-swap') {
-        swapFrom = null;
-        renderUi();
-        return;
-      }
-      if (act === 'skip-swap') {
-        swapFrom = null;
-        dispatch({ kind: 'skipSwap' });
-        return;
-      }
-      if (act === 'line-draw') {
-        dispatch({ kind: 'lineDraw' });
-        return;
-      }
-      if (act === 'line-stop') {
-        dispatch({ kind: 'lineStop' });
-        return;
-      }
-      if (act === 'pick-panorama') {
-        dispatch({ kind: 'pickPanorama', panorama: btn.dataset.panorama });
+      if (['angle','pass','release','float','reverse','berth','section','normal','search'].includes(act)) {
+        const value = btn.dataset.value;
+        dispatch({ kind: act, id: value, slot: Number(value), value: Number(value) });
         return;
       }
       if (act === 'trap-draw') {
@@ -1045,7 +870,7 @@
         return;
       }
       const cell = event.target.closest('[data-act="rack-cell"]');
-      if (cell && !cell.disabled && ctx && (ctx.state.phase === 'place_fish' || ctx.state.phase === 'swap_rack')) {
+      if (cell && !cell.disabled && ctx && ctx.state.phase === 'place_fish') {
         const r = Number(cell.dataset.row);
         const c = Number(cell.dataset.col);
         if (!hoveredCell || hoveredCell.row !== r || hoveredCell.col !== c) {

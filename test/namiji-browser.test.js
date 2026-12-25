@@ -94,7 +94,9 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
 
     // 1. Desktop single-viewport check (1440x900)
     await viewport(host, 1440, 900);
+    await host.run('window.savedRandom = Math.random; Math.random = () => 0.999');
     await host.click('[data-game="7"]');
+    await host.run('Math.random = window.savedRandom');
     await host.wait(`!document.querySelector('#namiji-stage').hidden && document.querySelector('#namiji-stage canvas')?.width > 0`);
 
     const desktopMetrics = await host.run(`(() => {
@@ -124,19 +126,23 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
     await host.click('#namiji-stage [data-act="close-rules"]');
     assert.equal(await host.run(`document.querySelector('#namiji-stage [data-part="rules-modal"]').hidden`), true);
 
-    // 3. Local pass-and-play: Sail to Line Fishing (stop 1) -> place 1st fish -> stop Line Fishing -> Sail to Sacred Rock (stop 6) -> privacy handoff triggers!
-    await host.click('#namiji-stage [data-act="sail"][data-stop="1"]');
-    await host.wait(`document.querySelectorAll('#namiji-stage [data-act="select-fish"]').length === 1`);
+    // Inspect the previous player's public rack after the turn advances.
+    // Place a Net vertically as a single token. Player 1 will steer Neutral after Player 2.
+    await host.click('#namiji-stage [data-act="sail"][data-stop="14"]');
+    await host.click('#namiji-stage [data-act="rotate"]');
     await host.click('#namiji-stage [data-act="rack-cell"][data-row="0"][data-col="0"]');
-    await host.wait(`!!document.querySelector('#namiji-stage [data-act="line-stop"]')`);
-    await host.click('#namiji-stage [data-act="line-stop"]');
+    await host.click('#namiji-stage [data-act="view-seat"][data-seat="0"]');
+    assert.equal(await host.run(`document.querySelectorAll('#namiji-stage .namiji-cell.has-fish[data-col="0"]').length`), 2);
     await host.wait(`document.querySelector('#namiji-stage [data-part="status"]').textContent.includes('Player 2')`);
 
-    // Player 2 sails to Sacred Rock (stop 6) and picks a card -> hands off back to Player 1 behind privacy veil
-    await host.click('#namiji-stage [data-act="sail"][data-stop="6"]');
+    // Player 2 chooses privately before handing off to Player 1.
+    await host.click('#namiji-stage [data-act="sail"][data-stop="8"]');
     await host.wait(`document.querySelectorAll('#namiji-stage [data-act="pick-sacred"]').length === 2`);
+    const privateTitles = await host.run(`Array.from(document.querySelectorAll('#namiji-stage [data-act="pick-sacred"] strong'), el => el.textContent.replace('⛩ ', '').trim())`);
     await host.click('#namiji-stage [data-act="pick-sacred"]');
     await host.wait(`!document.querySelector('#namiji-stage [data-part="handoff"]').hidden`);
+    const handoffText = await host.run(`document.querySelector('#namiji-stage').textContent`);
+    for (const title of privateTitles) assert.ok(!handoffText.includes(title));
     await host.click('#namiji-stage [data-act="reveal-turn"]');
     assert.equal(await host.run(`document.querySelector('#namiji-stage [data-part="handoff"]').hidden`), true);
 
@@ -166,12 +172,18 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
     await viewport(host, 1280, 800);
     await viewport(guest, 1280, 800);
     const code = await host.run(`BoardGameMultiplayer.createRoom({ game: 'namiji', maxPlayers: 2, playerName: 'Hana' }).then(x => x.code)`);
+    const state = app.rooms.get(code).state;
+    state.players[0].slot = 2;
+    state.players[1].slot = 1;
+    state.neutral.slot = 0;
+    state.turn = 0;
+    state.movingNeutral = false;
     await guest.run(`BoardGameMultiplayer.joinRoom({ code: ${JSON.stringify(code)}, playerName: 'Kenji' })`);
     await host.wait(`document.querySelector('#namiji-stage [data-part="action-title"]')?.textContent.includes('Chart Your Course')`);
     await guest.wait(`document.querySelector('#namiji-stage [data-part="status"]')?.textContent.includes('Hana')`);
 
-    // Host sails to Sacred Rock (stop 6) and picks a secret card
-    await host.click('#namiji-stage [data-act="sail"][data-stop="6"]');
+    // Host sails to Sacred Rock and picks a secret card
+    await host.click('#namiji-stage [data-act="sail"][data-stop="8"]');
     await host.wait(`document.querySelectorAll('#namiji-stage [data-act="pick-sacred"]').length === 2`);
     const secretTitle = await host.run(`document.querySelector('#namiji-stage [data-act="pick-sacred"] strong').textContent.replace('⛩ ', '').trim()`);
     // Guest cannot see offered cards in DOM

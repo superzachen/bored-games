@@ -702,7 +702,7 @@ dialog p{color:var(--muted);font-size:13.5px}
 .namiji-rack-wrap{display:grid;place-items:center;flex:1;width:min(100%,460px);margin:auto;container-type:inline-size}
 .namiji-rack-grid{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 27px;grid-template-rows:repeat(3,46px) 20px;gap:4px;width:100%;padding:15px 6% 14px 18%;border-radius:30px;background:linear-gradient(115deg,#e1f4fc,#fafefe);border:1px solid #c1dee9;box-shadow:inset 4px 0 var(--hull)}
 .namiji-rack-prow{position:absolute;left:3.2%;top:12px;bottom:12px;width:12.5%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;pointer-events:none}
-.namiji-offering-slots{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;width:100%;max-width:44px;justify-items:center}
+.namiji-offering-slots{display:grid;grid-template-columns:1fr;gap:5px;width:100%;max-width:44px;justify-items:center}
 .namiji-offering-slot{width:17px;height:17px;border-radius:50%;background:white;box-shadow:inset 0 2px 4px #36779a40;border:1.5px solid #aaceda;position:relative;pointer-events:auto}
 .namiji-offering-slot.is-filled{background:radial-gradient(circle at 38% 35%,#fff5f8 0 24%,var(--hull) 28% 82%,var(--hull-dark,#3b2230) 100%);border-color:var(--hull-dark,#4a2b3d);box-shadow:0 2px 4px #1c3d5540,inset 0 0 0 1.5px #ffffffaa}
 .namiji-rack-boat{width:64%;max-width:34px;color:var(--hull);margin:auto 0 2px}
@@ -712,7 +712,13 @@ dialog p{color:var(--muted);font-size:13.5px}
 .namiji-cell.is-target:hover,.namiji-cell.is-hovered{background:#ffecab;border-color:#b67813;transform:scale(1.03)}
 .namiji-cell.will-score{border-color:#4ade80;box-shadow:0 0 0 1.5px #4ade8088}
 .namiji-cell.is-line-lit{box-shadow:0 0 0 2px #fde047,0 0 10px #ffdb55;background:#fff2bd}
-.namiji-cell.is-swap-from{border-color:#38bdf8;box-shadow:0 0 0 2px #38bdf8aa}
+.namiji-cell.has-fish{background:#fbfeff}
+.namiji-cell.net-right::after,.namiji-cell.net-down::after{content:"";position:absolute;z-index:1;border-radius:3px;background:#548caa}
+.namiji-cell.net-right::after{width:12px;height:5px;right:-9px}
+.namiji-cell.net-down::after{height:12px;width:5px;bottom:-9px}
+.namiji-action-body>.button{flex-shrink:0}
+.namiji-fish-choice{font-size:12px;overflow-wrap:anywhere}
+.namiji-fish-choice .namiji-fish-svg{flex-shrink:0}
 .namiji-fish-svg{display:block;filter:saturate(1.35) drop-shadow(0 2px 1px #42260959);max-width:100%;max-height:100%}
 .namiji-ghost{opacity:.62;pointer-events:none}
 .namiji-cell-tag{position:absolute;bottom:1px;right:2px;padding:0 3px;border-radius:4px;font-size:8.5px;font-weight:850;background:#165952;color:white;line-height:1.25;letter-spacing:.02em;box-shadow:var(--nm-shadow)}
