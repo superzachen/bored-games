@@ -622,7 +622,12 @@ dialog p{color:var(--muted);font-size:13.5px}
 #namiji-stage .namiji-canvas{width:min(100%,219.35cqh);height:auto;max-height:100%;aspect-ratio:1360/620;touch-action:manipulation;border-radius:8px}
 .namiji-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:2px 4px;font-size:11px;color:#455d63}
 .namiji-legend span{display:inline-flex;align-items:center;gap:4px}
-.namiji-legend i{width:9px;height:9px;border-radius:50%;display:inline-block;border:1px solid var(--nm-edge)}
+.namiji-crest{display:inline-block;vertical-align:middle;flex:none;width:1.35em;height:1.35em;pointer-events:none}
+.namiji-legend .namiji-crest,.namiji-rules-body .namiji-crest{width:21px;height:21px}
+.namiji-legend span,.namiji-stop-chip b{color:var(--nm-ink)}
+.namiji-panel-head h3 .namiji-crest{width:24px;height:24px}
+.namiji-seat-meta .namiji-crest{margin-right:2px}
+.namiji-pano-meta .namiji-crest{width:18px;height:18px}
 .namiji-bags{margin-left:auto;color:#96352a;font-weight:650;font-size:11px}
 
 .namiji-sideboard{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0;min-width:0}
@@ -655,8 +660,8 @@ dialog p{color:var(--muted);font-size:13.5px}
 
 .namiji-stop-list{display:grid;gap:4px}
 .namiji-stop-chip{display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:6px 8px;border-radius:8px;background:#fffdf8;border:1px solid var(--nm-edge);color:var(--nm-ink);font-size:12px;transition:border-color .14s,background .14s}
-.namiji-stop-chip:hover{background:#dbefed;border-color:var(--nm-edge)}
-.namiji-chip-dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--chip-color);border:1.5px solid var(--nm-edge)}
+.namiji-stop-chip:is(:hover,:focus-visible){background:#e3f1eb;border-color:#76a19a}
+.namiji-stop-chip .namiji-crest{width:32px;height:32px;padding:4px;border-radius:50%;border:1px solid #bca275;background:#fdfbf5;box-shadow:inset 0 0 0 2px #fdfbf5,inset 0 0 0 3px #38535324,0 2px 3px #593e1817}
 
 .namiji-fish-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px}
 .namiji-fish-choice{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:9px;background:#f4ebd4;color:#1b2634;border:2px solid #b8a37e;text-align:left;transition:transform .12s,border-color .12s}

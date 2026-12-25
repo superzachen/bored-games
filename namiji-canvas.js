@@ -14,7 +14,10 @@
     ];
     return route.map((stop, index) => {
       const [x, y] = points[index];
-      // Fan the second berths outward around the tight eastern turn.
+      // Angle companion rings away from plaques and the tight eastern turn.
+      if (index === 1) return { index, stop, x, y, nx: -0.32, ny: 0.95 };
+      if (index === 25) return { index, stop, x, y, nx: -0.35, ny: -0.94 };
+      if (index === 19 || index === 20) return { index, stop, x, y, nx: 0, ny: -1 };
       if (index === 21) return { index, stop, x, y, nx: 0.6, ny: -0.8 };
       if (index === 22) return { index, stop, x, y, nx: 1, ny: 0 };
       return { index, stop, x, y, nx: 0, ny: Math.sign(22 - index) };
@@ -23,8 +26,8 @@
 
   function secondarySlotPos(coord) {
     return {
-      x: coord.x + coord.nx * 41,
-      y: coord.y + coord.ny * 41,
+      x: coord.x + coord.nx * 46,
+      y: coord.y + coord.ny * 46,
     };
   }
 
@@ -33,12 +36,12 @@
       // Arrange up to 5 moored boats neatly at the harbor/dock berth.
       // Slot 0 = front-most arrival; higher slot = further back (departs first).
       const count = Math.max(1, totalAtStop);
-      const offset = (slot - (count - 1) / 2) * 34;
+      const offset = (slot - (count - 1) / 2) * 38;
       const isTop = coord.index < 20;
       const dir = isTop ? -1 : 1; // higher slot sits slightly further back along approach
       return {
-        x: coord.x + offset * dir,
-        y: coord.y + (isTop ? -54 : 54) + (slot % 2 === 0 ? -4 : 5),
+        x: coord.x + offset * dir + (coord.index === 16 ? 42 : 0),
+        y: coord.y + (isTop ? -74 : 62),
       };
     }
     if (slot === 1) {
@@ -78,264 +81,206 @@
     }
     traceRoute(ctx, coords, 0, coords.length - 1);
     ctx.strokeStyle = '#fffdf4';
-    ctx.lineWidth = 11;
+    ctx.lineWidth = 8;
     ctx.stroke();
-    ctx.strokeStyle = '#429ca7';
-    ctx.lineWidth = 6;
-    ctx.stroke();
-  }
-
-  function drawStopIcon(ctx, kind, x, y, r) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.strokeStyle = '#fbf7ec';
-    ctx.fillStyle = '#fbf7ec';
-    ctx.lineWidth = 1.9;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    if (kind === 'line') {
-      // Fishing hook
-      ctx.beginPath();
-      ctx.moveTo(3, -r * 0.55);
-      ctx.lineTo(3, r * 0.22);
-      ctx.arc(-1.5, r * 0.22, 4.5, 0, Math.PI, false);
-      ctx.lineTo(-6, -r * 0.05);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-6, -r * 0.05);
-      ctx.lineTo(-2.5, r * 0.08);
-      ctx.stroke();
-    } else if (kind === 'net') {
-      // Cross-hatched fishing net diamond
-      const s = r * 0.48;
-      ctx.beginPath();
-      ctx.moveTo(0, -s);
-      ctx.lineTo(s, 0);
-      ctx.lineTo(0, s);
-      ctx.lineTo(-s, 0);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.5, -s * 0.5);
-      ctx.lineTo(s * 0.5, s * 0.5);
-      ctx.moveTo(s * 0.5, -s * 0.5);
-      ctx.lineTo(-s * 0.5, s * 0.5);
-      ctx.stroke();
-    } else if (kind === 'trap') {
-      // Stylized curled shrimp silhouette
-      ctx.beginPath();
-      ctx.arc(0, 1, r * 0.36, Math.PI * 0.85, Math.PI * 2.15);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(-4.5, -3.5, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-6, -5);
-      ctx.lineTo(-9, -8);
-      ctx.moveTo(-5, -6);
-      ctx.lineTo(-7, -9);
-      ctx.stroke();
-    } else if (kind === 'dolphin') {
-      ctx.fill(new Path2D('M-8 4 Q-6 -3 -3 -4 L-4 -8 Q0 -8 2 -5 Q7 -5 9 0 L12 2 Q9 3 6 1 Q3 -1 1 0 L2 4 L-2 1 Q-5 2 -6 5 L-5 9 L-9 6 L-12 6 Z'));
-    } else if (kind === 'octopus') {
-      // Octopus dome + tentacles
-      ctx.beginPath();
-      ctx.arc(0, -3, 5.2, Math.PI, Math.PI * 2);
-      ctx.lineTo(5.2, 1);
-      ctx.lineTo(-5.2, 1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      for (const dx of [-5, -1.7, 1.7, 5]) {
-        ctx.beginPath();
-        ctx.moveTo(dx * 0.7, 1);
-        ctx.quadraticCurveTo(dx * 1.15, 5, dx * 0.9, 8);
-        ctx.stroke();
-      }
-    } else if (kind === 'whale') {
-      ctx.fill(new Path2D('M-3 7 Q-1 2 -6 0 Q-10 -1 -11 -7 Q-4 -8 0 -3 Q4 -8 11 -7 Q10 -1 6 0 Q1 2 3 7 Z'));
-    } else if (kind === 'sacred') {
-      // Vermilion-accented Torii gate
-      ctx.lineWidth = 2.1;
-      ctx.beginPath();
-      ctx.moveTo(-9, -6);
-      ctx.quadraticCurveTo(0, -4, 9, -6);
-      ctx.moveTo(-7, -2);
-      ctx.lineTo(7, -2);
-      ctx.moveTo(-4.5, -5);
-      ctx.lineTo(-5, 7);
-      ctx.moveTo(4.5, -5);
-      ctx.lineTo(5, 7);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawHarborNode(ctx, coord, isLegal, isHovered, stop) {
-    const { x, y } = coord;
-    const isTop = coord.index < 20;
-    ctx.save();
-
-    if (isLegal) {
-      ctx.beginPath();
-      ctx.roundRect(x - 30, y - 22, 60, 44, 12);
-      ctx.fillStyle = isHovered ? 'rgba(253, 224, 71, 0.34)' : 'rgba(250, 204, 21, 0.22)';
-      ctx.fill();
-      ctx.strokeStyle = isHovered ? '#fef08a' : '#facc15';
-      ctx.lineWidth = isHovered ? 3 : 2.2;
-      ctx.stroke();
-    }
-
-    // Wooden pier badge
-    ctx.beginPath();
-    ctx.roundRect(x - 24, y - 16, 48, 32, 9);
-    const grad = ctx.createLinearGradient(x, y - 16, x, y + 16);
-    if (stop.kind === 'start') {
-      grad.addColorStop(0, '#a17548');
-      grad.addColorStop(1, '#6b4728');
-    } else if (stop.kind === 'finish') {
-      grad.addColorStop(0, '#b54a3a');
-      grad.addColorStop(1, '#7a2c22');
-    } else {
-      grad.addColorStop(0, '#8d6640');
-      grad.addColorStop(1, '#593d24');
-    }
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.strokeStyle = isLegal ? '#fde047' : '#f2e5c6';
-    ctx.lineWidth = isLegal ? 2.4 : 1.8;
-    ctx.stroke();
-
-    ctx.fillStyle = '#edbb73';
-    for (const dx of [-21, 17]) {
-      ctx.fillRect(x + dx, y - 19, 4, 38);
-      ctx.strokeStyle = '#785130';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + dx, y - 19, 4, 38);
-    }
-    ctx.fillStyle = '#fbf7ec';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (stop.kind === 'start') {
-      ctx.font = '800 10px system-ui, sans-serif';
-      ctx.fillText('START', x, y + 0.5);
-    } else if (stop.kind === 'finish') {
-      ctx.font = '800 10px system-ui, sans-serif';
-      ctx.fillText('EDO', x, y + 0.5);
-    } else {
-      const numerals = ['I', 'II', 'III', 'IV'];
-      ctx.font = '800 9px system-ui, sans-serif';
-      ctx.fillText('DOCK', x, y - 4.5);
-      ctx.font = '800 11px Georgia, serif';
-      ctx.fillText(numerals[stop.dockIndex] || '', x, y + 7);
-    }
-
-    // Parchment name ribbon slightly below/above pier
-    const labelY = isTop ? y + 29 : y - 29;
-    ctx.font = '700 10px system-ui, sans-serif';
-    const tw = ctx.measureText(stop.name).width + 12;
-    ctx.fillStyle = 'rgba(246, 238, 217, 0.92)';
-    ctx.beginPath();
-    ctx.roundRect(x - tw / 2, labelY - 8, tw, 16, 6);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(92, 65, 38, 0.55)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = '#2d2116';
-    ctx.fillText(stop.name, x, labelY + 0.5);
-
-    ctx.restore();
-  }
-
-  function drawRegularStop(ctx, coord, state, isLegal, isHovered, pulse) {
-    const stop = coord.stop;
-    const spec = NamijiRules.STOP_TYPES[stop.kind];
-    const r = 21;
-    const occ = NamijiRules.occupantsAt(state, coord.index);
-    const hasDouble = state.doubleStopsEnabled && stop.double;
-
-    ctx.save();
-
-    // Draw secondary double-stop buoy in 4-5p games
-    if (hasDouble) {
-      const sec = secondarySlotPos(coord);
-      ctx.beginPath();
-      ctx.moveTo(coord.x, coord.y);
-      ctx.lineTo(sec.x, sec.y);
-      ctx.strokeStyle = 'rgba(245, 237, 216, 0.42)';
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([3, 3]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const secOpen = occ.length === 1 && isLegal;
-      if (secOpen) {
-        ctx.beginPath();
-        ctx.arc(sec.x, sec.y, 16 + pulse * 3, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
-        ctx.fill();
-      }
-      ctx.beginPath();
-      ctx.arc(sec.x, sec.y, 13.5, 0, Math.PI * 2);
-      ctx.fillStyle = spec.color;
-      ctx.fill();
-      ctx.strokeStyle = secOpen ? '#fde047' : 'rgba(248, 241, 224, 0.85)';
-      ctx.lineWidth = secOpen ? 2.4 : 1.6;
-      ctx.stroke();
-
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.font = '800 11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('×2', sec.x, sec.y + 0.5);
-    }
-
-    // Pulse glow for legal destinations
-    if (isLegal) {
-      ctx.beginPath();
-      ctx.arc(coord.x, coord.y, r + 5 + pulse * 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = isHovered ? 'rgba(254, 240, 138, 0.38)' : 'rgba(250, 204, 21, 0.24)';
-      ctx.fill();
-      ctx.shadowColor = '#ffae00';
-      ctx.shadowBlur = 12;
-      ctx.strokeStyle = isHovered ? '#c84231' : '#cb8110';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-    }
-
-    // Stop drop shadow
-    ctx.beginPath();
-    ctx.arc(coord.x, coord.y + 2, r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(5, 18, 32, 0.42)';
-    ctx.fill();
-
-    // Main circular buoy medallion
-    ctx.beginPath();
-    ctx.arc(coord.x, coord.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = spec.color;
-    ctx.fill();
-    const glaze = ctx.createLinearGradient(0, coord.y - r, 0, coord.y + r);
-    glaze.addColorStop(0, '#ffffff3b');
-    glaze.addColorStop(1, '#10284455');
-    ctx.fillStyle = glaze;
-    ctx.fill();
-    ctx.strokeStyle = '#fffdf4';
+    ctx.strokeStyle = '#528e92';
     ctx.lineWidth = 3;
     ctx.stroke();
+  }
 
-    // Inner parchment ring
+  // One 32-unit engraving per station. Solid cuts and hairlines are shared
+  // verbatim between the printed canvas pieces and the inline SVG key.
+  const crests = {
+    line: {
+      ink: '#20557b',
+      fill: 'M3 24 Q6 4 24 5 Q9 7 6 25 Z M2 28 L3 25 L6 26 L5 29Z',
+      stroke: 'M24 5 Q26 5 26 7 V21 C26 29 16 29 16 22 V19 L19 22',
+      weight: 1.7,
+    },
+    net: {
+      ink: '#14655f',
+      stroke: 'M16 3 L2 22 Q16 30 30 22 Z M12.5 8 L25 24 M9 12.5 L19 26 M5.5 17 L12 25 M19.5 8 L7 24 M23 12.5 L13 26 M26.5 17 L20 25',
+      weight: 1.45,
+      fill: 'M14 2 H18 L17 5 H15Z ' +
+        [[2,23],[9,26],[16,27.5],[23,26],[30,23]].map(([x,y]) =>
+          `M${x - 1.5} ${y}a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0`).join(''),
+    },
+    dolphin: {
+      ink: '#087c80',
+      fill: 'M5 21 Q5 13 11 9 Q11 6 8 4 Q13 4 16 7 C23 6 26 10 28 14 L31 16 Q31 18 26 16 Q22 13 18 14 Q17 17 13 18 L14 15 Q9 16 7 21 Q9 22 9 25 L5 23 L1 24 Q2 21 5 21Z',
+      stroke: 'M3 28 C10 24 21 31 29 26',
+    },
+    octopus: {
+      ink: '#b64e3e',
+      fill: 'M12 16 C12 13 9 12 9 8 A7 7 0 0 1 23 8 C23 12 20 13 20 16 Q16 14 12 16Z',
+      stroke: 'M16 14 C11 14 11 22 5 22 C0 22 1 15 5 16 Q8 17 6 19 M16 14 C21 14 21 22 27 22 C32 22 31 15 27 16 Q24 17 26 19 M16 15 C12 19 16 29 9 29 C4 29 6 23 9 25 M16 15 C20 19 16 29 23 29 C28 29 26 23 23 25',
+      weight: 2.1,
+    },
+    whale: {
+      ink: '#303f67',
+      fill: 'M12 23 C14 17 10 17 6 14 Q2 11 1 4 C6 7 12 4 16 12 C20 4 26 7 31 4 Q30 11 26 14 C22 17 18 17 20 23 Q16 21 12 23Z',
+      stroke: 'M3 26 Q9 27 16 26 T29 26',
+    },
+    trap: {
+      ink: '#9e5726',
+      fill: 'M7 5 Q16 3 25 5 L24 8 Q16 7 8 8Z M6 26 H26 L25 29 H7Z',
+      stroke: 'M10 8 Q3 15 6 26 H26 Q29 15 22 8 M13 8 Q9 16 11 26 M19 8 Q23 16 21 26 M16 8 V26 M7 13 Q16 12 25 13 M5 20 Q16 19 27 20',
+    },
+    sacred: {
+      ink: '#b33928',
+      fill: 'M1 4 Q16 7 31 4 L29 8 Q16 10 3 8Z M8 9 H11 L10 25 H6Z M21 9 H24 L26 25 H22Z M4 13 H28 V15 H4Z M15 8 H17 V14 H15Z',
+      stroke: 'M4 28 Q10 27 16 28 T28 28',
+    },
+    dock: {
+      ink: '#79502e',
+      stroke: 'M16 9 V27 M9 13 H23 M4 19 Q6 26 16 28 Q26 26 28 19 M16 3 A3 3 0 1 1 15.99 3',
+      weight: 2.3,
+      fill: 'M2 23 L3 16 L9 20Z M30 23 L29 16 L23 20Z',
+    },
+  };
+
+  function crestSvg(kind) {
+    const { ink, fill, stroke, weight = 1.8 } = crests[kind] || crests.dock;
+    return `<svg class="namiji-crest" viewBox="-2 -2 36 36" aria-hidden="true" style="color:${ink}">
+      <path fill="currentColor" d="${fill}"/>
+      <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="${weight}" d="${stroke}"/>
+    </svg>`;
+  }
+
+  function drawCrest(ctx, crest) {
+    crest.solid ??= new Path2D(crest.fill);
+    crest.lines ??= new Path2D(crest.stroke);
+    ctx.save();
+    ctx.scale(0.94, 0.94);
+    ctx.translate(-16, -16);
+    ctx.fillStyle = ctx.strokeStyle = crest.ink;
+    ctx.lineWidth = crest.weight || 1.8;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.fill(crest.solid);
+    ctx.stroke(crest.lines);
+    ctx.restore();
+  }
+
+  function disc(ctx, radius, fill, edge, width = 1) {
     ctx.beginPath();
-    ctx.arc(coord.x, coord.y, r - 3.2, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255, 250, 238, 0.24)';
-    ctx.lineWidth = 1;
+    ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = width;
     ctx.stroke();
+  }
 
-    ctx.translate(coord.x, coord.y);
-    ctx.scale(1.3, 1.3);
-    drawStopIcon(ctx, stop.kind, 0, 0, 17);
+  function porcelain(ctx, radius, ink, legal, hovered) {
+    if (legal || hovered) {
+      const wash = ctx.createRadialGradient(0, 0, radius, 0, 0, radius + 12);
+      wash.addColorStop(0, hovered ? '#72bea9' : '#eebd58');
+      wash.addColorStop(1, hovered ? '#72bea900' : '#eebd5800');
+      disc(ctx, radius + 12, wash, 'transparent');
+      disc(ctx, radius + 3, null, hovered ? '#236d61' : '#ac742a', 1.6);
+    }
+    ctx.save();
+    ctx.shadowColor = '#16393766';
+    ctx.shadowOffsetY = hovered ? 5 : 3;
+    ctx.shadowBlur = 5;
+    disc(ctx, radius, '#fdfbf5', '#8c734a', 1.1);
+    ctx.restore();
+    disc(ctx, radius - 3, null, ink + '80', 1.25);
+  }
+
+  // Each plaque faces into open water, clear of adjacent double berths.
+  const plaqueCenters = {
+    0: [82, 451], 8: [489, 291], 16: [915, 288],
+    24: [1145, 445], 32: [676, 448], 40: [226, 448],
+  };
+
+  function drawHarbor(ctx, coord, state) {
+    const { x, y, stop } = coord;
+    // Keep each inlay centered beneath its boat as the harbor fills.
+    const boats = NamijiRules.occupantsAt(state, coord.index);
+    for (const boat of boats) {
+      const berth = boatPosition(coord, boat.slot, boats.length, stop.kind);
+      ctx.save();
+      ctx.translate(berth.x, berth.y + 5);
+      disc(ctx, 17, '#fdfbf5cc', '#9e7441', 1.5);
+      disc(ctx, 15, '#58958d45', '#7a6047aa');
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.font = 'bold 13px Georgia, serif';
+    const half = Math.ceil(ctx.measureText(stop.name).width / 2) + 10;
+    const [px, py] = plaqueCenters[coord.index];
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = '#fff9e8';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.strokeStyle = '#ab8547';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.translate(px, py);
+    const wood = ctx.createLinearGradient(0, -13, 0, 13);
+    wood.addColorStop(0, '#ffe3ae');
+    wood.addColorStop(0.5, '#e2b274');
+    wood.addColorStop(1, '#ae7440');
+    for (const inset of [0, 3]) {
+      const w = half - inset, h = 13 - inset;
+      ctx.beginPath();
+      ctx.moveTo(-w + 5, -h);
+      ctx.lineTo(w - 5, -h);
+      ctx.lineTo(w, -h + 5);
+      ctx.lineTo(w, h - 5);
+      ctx.lineTo(w - 5, h);
+      ctx.lineTo(-w + 5, h);
+      ctx.lineTo(-w, h - 5);
+      ctx.lineTo(-w, -h + 5);
+      ctx.closePath();
+      ctx.fillStyle = inset ? '#fdfbf5' : wood;
+      ctx.fill();
+      ctx.strokeStyle = inset ? '#c7a364' : '#805b33';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#45331e';
+    ctx.fillText(stop.name, 0, 1);
+    ctx.restore();
+  }
+
+  function drawStation(ctx, coord, state, legal, hovered) {
+    const { x, y, stop } = coord;
+    const crest = crests[stop.kind] || crests.dock;
+    const double = state.doubleStopsEnabled && stop.double;
+    const secondOpen = double && legal && NamijiRules.occupantsAt(state, coord.index).length === 1;
+    if (plaqueCenters[coord.index]) drawHarbor(ctx, coord, state);
+    if (double) {
+      const sec = secondarySlotPos(coord);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(sec.x, sec.y);
+      ctx.strokeStyle = '#58827b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = '#fffaf0';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([3, 2]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.translate(sec.x, sec.y);
+      porcelain(ctx, 12, crest.ink, secondOpen, hovered && secondOpen);
+      disc(ctx, 4, crest.ink + '28', crest.ink);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(x, y - (hovered ? 3 : legal && !secondOpen ? 1 : 0));
+    porcelain(ctx, 24, crest.ink, legal && !secondOpen, hovered && !secondOpen);
+    drawCrest(ctx, crest);
     ctx.restore();
   }
 
@@ -352,7 +297,7 @@
     if (isActive) {
       ctx.beginPath();
       ctx.ellipse(0, 9, 20, 7.5, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = '#fde047';
+      ctx.strokeStyle = '#c48d39';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
@@ -401,9 +346,7 @@
     let legalSet = new Set();
     let hoveredStop = null;
     let animFrame = null;
-    let startTime = performance.now();
     let boatVisuals = new Map(); // seat -> { x, y, fromX, fromY, toX, toY, t0 }
-    let dpr = 1;
     const board = new Image();
     board.onload = () => {
       bgCanvas = null;
@@ -425,7 +368,7 @@
     function syncSize() {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return false;
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
       const targetW = Math.round(rect.width * dpr);
       const targetH = Math.round(rect.height * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -487,7 +430,6 @@
 
       ctx.drawImage(ensureBg(), 0, 0, WIDTH, HEIGHT);
 
-      const pulse = 0.5 + 0.5 * Math.sin((now - startTime) / 360);
       const activePlayer = state.players[state.turn];
 
       // Preview sailing wake when hovering a legal destination
@@ -495,7 +437,7 @@
         const startIdx = activePlayer.stop;
         ctx.save();
         traceRoute(ctx, coords, startIdx, hoveredStop);
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+        ctx.strokeStyle = '#e5bb69';
         ctx.lineWidth = 4.5;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -509,12 +451,7 @@
       for (const coord of coords) {
         const isLegal = legalSet.has(coord.index);
         const isHovered = hoveredStop === coord.index;
-        const k = coord.stop.kind;
-        if (k === 'start' || k === 'dock' || k === 'finish') {
-          drawHarborNode(ctx, coord, isLegal, isHovered, coord.stop);
-        } else {
-          drawRegularStop(ctx, coord, state, isLegal, isHovered, pulse);
-        }
+        drawStation(ctx, coord, state, isLegal, isHovered);
       }
 
       // Update & draw boats (active boat drawn last so it stands out)
@@ -558,7 +495,7 @@
         ctx.beginPath();
         ctx.roundRect(tx - tw / 2, ty - 14, tw, 28, 8);
         ctx.fill();
-        ctx.strokeStyle = legalSet.has(hoveredStop) ? '#fde047' : 'rgba(243, 233, 210, 0.5)';
+        ctx.strokeStyle = legalSet.has(hoveredStop) ? '#deb871' : 'rgba(243, 233, 210, 0.5)';
         ctx.lineWidth = 1.4;
         ctx.stroke();
         ctx.fillStyle = '#fbf7ec';
@@ -570,7 +507,7 @@
 
       ctx.restore();
 
-      if (animating || (canAct && legalSet.size > 0)) {
+      if (animating) {
         animFrame = requestAnimationFrame(draw);
       }
     }
@@ -595,6 +532,8 @@
       let best = null;
       let bestDist = 34;
       for (const c of coords) {
+        const plaque = plaqueCenters[c.index];
+        if (plaque && Math.abs(pt.x - plaque[0]) < 48 && Math.abs(pt.y - plaque[1]) < 14) return c.index;
         const d1 = Math.hypot(pt.x - c.x, pt.y - c.y);
         if (d1 < bestDist) {
           bestDist = d1;
@@ -671,5 +610,5 @@
     };
   }
 
-  globalThis.NamijiCanvas = { WIDTH, HEIGHT, create, buildStopCoords };
+  globalThis.NamijiCanvas = { WIDTH, HEIGHT, create, buildStopCoords, crestSvg };
 })();

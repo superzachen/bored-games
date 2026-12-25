@@ -1,6 +1,7 @@
 // Responsive Japanese ukiyo-e tabletop UI for Namiji (local pass-and-play & live online rooms).
 (() => {
   const R = NamijiRules;
+  const { crestSvg } = NamijiCanvas;
 
   function esc(text) {
     return String(text ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -122,25 +123,25 @@
               <h4>2. Boat 3×4 Fish Rack — Line &amp; Net Fishing</h4>
               <p>Fish come in <strong>4 species</strong> (Sea Bream, Mackerel, Pufferfish, Angelfish) and <strong>4 colors</strong> (Vermilion, Indigo, Jade, Ochre), 64 tokens total.</p>
               <ul>
-                <li><strong>Line Fishing:</strong> Draw <strong>2 fish</strong> from the bag, place <strong>1</strong> on any empty space of your 3×4 rack, and return the other.</li>
-                <li><strong>Net Fishing:</strong> Draw <strong>2 fish</strong> from the bag and place <strong>both</strong> onto empty spaces of your 3×4 rack.</li>
+                <li>${crestSvg('line')} <strong>Line Fishing:</strong> Draw <strong>2 fish</strong> from the bag, place <strong>1</strong> on any empty space of your 3×4 rack, and return the other.</li>
+                <li>${crestSvg('net')} <strong>Net Fishing:</strong> Draw <strong>2 fish</strong> from the bag and place <strong>both</strong> onto empty spaces of your 3×4 rack.</li>
                 <li><strong>Immediate Scoring:</strong> Completing a <strong>Row (4 fish)</strong> of matching color <em>or</em> matching species immediately scores <strong>5 VP</strong>. Completing a <strong>Column (3 fish)</strong> of matching color <em>or</em> matching species scores <strong>3 VP</strong>. Identical fish matching both color and species score both!</li>
               </ul>
             </section>
             <section>
               <h4>3. Marine Panoramas</h4>
-              <p>Collect escalating cards across three tracks: <strong>Dolphin</strong> (3 cards: 1, 2, 3 VP), <strong>Octopus</strong> (4 cards: 1, 2, 3, 4 VP), and <strong>Whale</strong> (5 cards: 1, 2, 3, 4, 5 VP). The first sailor to finish each track immediately claims its <strong>+3 VP completion bonus</strong>. Once you complete a track, you cannot stop on its spaces again.</p>
+              <p>Collect escalating cards across three tracks: ${crestSvg('dolphin')} <strong>Dolphin</strong> (3 cards: 1, 2, 3 VP), ${crestSvg('octopus')} <strong>Octopus</strong> (4 cards: 1, 2, 3, 4 VP), and ${crestSvg('whale')} <strong>Whale</strong> (5 cards: 1, 2, 3, 4, 5 VP). The first sailor to finish each track immediately claims its <strong>+3 VP completion bonus</strong>. Once you complete a track, you cannot stop on its spaces again.</p>
             </section>
             <section>
-              <h4>4. Crustacean Traps (Push-Your-Luck)</h4>
+              <h4>${crestSvg('trap')} 4. Crustacean Traps (Push-Your-Luck)</h4>
               <p>The Crustacean Bag holds <strong>24 Shrimp</strong> (10×1 VP, 8×2 VP, 6×3 VP) and <strong>6 Crabs</strong>. Draw tokens one by one (at least 1). You may <strong>Stop &amp; Bank</strong> your Shrimp for VP at any time (returning drawn Crabs to the bag), or risk another draw — drawing a <strong>2nd Crab busts</strong> and returns your entire haul to the bag!</p>
             </section>
             <section>
-              <h4>5. Sacred Rocks (Secret Objectives)</h4>
+              <h4>${crestSvg('sacred')} 5. Sacred Rocks (Secret Objectives)</h4>
               <p>Draw <strong>2 Sacred Rock</strong> cards, keep <strong>1 privately</strong> face-down, and return the other to the bottom of the deck. Sacred Rocks remain secret until the Final Harbor, where each scores bonus VP.</p>
             </section>
             <section>
-              <h4>6. Docks &amp; End-of-Voyage Scoring</h4>
+              <h4>${crestSvg('dock')} 6. Docks &amp; End-of-Voyage Scoring</h4>
               <p>When the first boat reaches each intermediate Dock, <strong>Players + 1</strong> Dock Upgrade tokens are revealed. Each boat drafts one upon arrival (granting ongoing powers, immediate bonuses/rack swaps, or end-game VP). Once all boats moor at <strong>Edo Bay Harbor</strong>, total VP combines Fish Rack, Panoramas, Completion Bonuses, Crustaceans, Sacred Rocks, and Dock Upgrades. Ties break by Sacred Rock VP, then fish on rack.</p>
             </section>
           </div>
@@ -192,14 +193,8 @@
               <canvas class="namiji-canvas" data-part="board-canvas" aria-label="Namiji coastal route"></canvas>
             </div>
             <div class="namiji-legend">
-              <span><i style="background:#2a7f9e"></i>Line</span>
-              <span><i style="background:#c48329"></i>Net</span>
-              <span><i style="background:#cf4c3a"></i>Trap</span>
-              <span><i style="background:#2b95b5"></i>Dolphin</span>
-              <span><i style="background:#8450a6"></i>Octopus</span>
-              <span><i style="background:#254a8a"></i>Whale</span>
-              <span><i style="background:#b53a32"></i>Sacred</span>
-              <span><i style="background:#7c5534"></i>Dock</span>
+              ${['line', 'net', 'trap', 'dolphin', 'octopus', 'whale', 'sacred', 'dock'].map(kind =>
+                `<span>${crestSvg(kind)}${esc(R.STOP_TYPES[kind].short)}</span>`).join('')}
               <span class="namiji-bags" data-part="bags"></span>
             </div>
           </section>
@@ -369,7 +364,7 @@
               </span>
               <span class="namiji-seat-meta">
                 <span>${esc(stop.name)}</span>
-                <span>🐟${fishCount}/12 · 🦐${p.shrimpCount} · ⛩${secretCount} · ⚓${p.upgrades.length}</span>
+                <span>${crestSvg('line')}${fishCount}/12 · ${crestSvg('trap')}${p.shrimpCount} · ${crestSvg('sacred')}${secretCount} · ${crestSvg('dock')}${p.upgrades.length}</span>
               </span>
             </span>
           </button>`;
@@ -441,8 +436,8 @@
         const chips = moves.map((idx) => {
           const st = R.ROUTE[idx];
           const spec = R.STOP_TYPES[st.kind];
-          return `<button type="button" class="namiji-stop-chip" data-act="sail" data-stop="${idx}" style="--chip-color:${spec.color}">
-            <span class="namiji-chip-dot"></span>
+          return `<button type="button" class="namiji-stop-chip" data-act="sail" data-stop="${idx}">
+            ${crestSvg(st.kind)}
             <span><b>${esc(spec.short)}</b> ${esc(st.name)}</span>
           </button>`;
         }).join('');
@@ -460,7 +455,7 @@
           : pending.source === 'net'
             ? 'Net Fishing'
             : 'Harbor Catch';
-        titleEl.textContent = srcLabel;
+        titleEl.innerHTML = `${crestSvg(pending.source)} ${esc(srcLabel)}`;
         subEl.textContent = `Place ${pending.remainingPlacements} fish`;
         const fishBtns = pending.drawn.map((fish, i) => {
           const col = colorSpec(fish.color);
@@ -486,7 +481,7 @@
         const bagCount = state.crustaceanBagCount ?? state.crustaceanBag.length;
         const crabsLeft = state.crustaceanCrabsRemaining ?? state.crustaceanBag.filter((x) => x.kind === 'crab').length;
         const canStop = t.drawn.length > 0 || bagCount === 0;
-        titleEl.textContent = 'Crustacean Trap';
+        titleEl.innerHTML = `${crestSvg('trap')} Crustacean Trap`;
         subEl.textContent = `Crabs: ${t.crabs}/${t.crabLimit} bust`;
         const haulHtml = t.drawn.length
           ? t.drawn.map(crustaceanTokenHtml).join('')
@@ -502,11 +497,11 @@
       }
 
       if (state.phase === 'sacred_rock' && state.pending) {
-        titleEl.textContent = 'Sacred Rock';
+        titleEl.innerHTML = `${crestSvg('sacred')} Sacred Rock`;
         subEl.textContent = 'Choose 1 secret card';
         const cards = (state.pending.offered || []).map((card) => `
           <button type="button" class="namiji-sacred-choice" data-act="pick-sacred" data-card="${esc(card.id)}">
-            <strong>⛩ ${esc(card.name)}</strong>
+            <strong>${crestSvg('sacred')} ${esc(card.name)}</strong>
             <span>${esc(card.text)}</span>
           </button>`).join('');
         bodyEl.innerHTML = `
@@ -517,11 +512,11 @@
 
       if (state.phase === 'dock' && state.pending) {
         const dock = state.docks[state.pending.dockIndex];
-        titleEl.textContent = dock.name;
+        titleEl.innerHTML = `${crestSvg('dock')} ${esc(dock.name)}`;
         subEl.textContent = 'Draft 1 Dock Upgrade';
         const cards = dock.revealed.map((u) => `
           <button type="button" class="namiji-upgrade-choice" data-act="pick-upgrade" data-upgrade="${esc(u.id)}">
-            <span class="namiji-upgrade-head"><strong>⚓ ${esc(u.name)}</strong><em class="namiji-timing">${esc(u.timing)}</em></span>
+            <span class="namiji-upgrade-head"><strong>${crestSvg('dock')} ${esc(u.name)}</strong><em class="namiji-timing">${esc(u.timing)}</em></span>
             <span>${esc(u.summary)}</span>
           </button>`).join('');
         bodyEl.innerHTML = `
@@ -531,7 +526,7 @@
       }
 
       if (state.phase === 'swap_rack') {
-        titleEl.textContent = 'Rearrange Deck';
+        titleEl.innerHTML = `${crestSvg('dock')} Rearrange Deck`;
         subEl.textContent = swapFrom ? `Selected (${swapFrom.row + 1},${swapFrom.col + 1})` : 'Pick 2 rack spaces';
         bodyEl.innerHTML = `
           <p class="namiji-prompt">${swapFrom ? 'Now tap a second space on your 3×4 rack to swap them.' : 'Tap any space with a fish on your 3×4 rack, then tap another space to swap.'}</p>
@@ -685,7 +680,7 @@
         return `
           <div class="namiji-pano-row">
             <div class="namiji-pano-meta">
-              <strong>${esc(spec.name)}</strong>
+              <strong>${crestSvg(key)} ${esc(spec.name)}</strong>
               <small>${earned}/${spec.length}</small>
               <span class="namiji-bonus-pill${holder === seat ? ' is-mine' : holder !== null ? ' is-taken' : ''}">${esc(bonusLabel)}</span>
             </div>
@@ -704,26 +699,26 @@
       const canSeePrivate = state.over || (ctx.online ? seat === ctx.online.seat - 1 : (!localHandoffOpen && seat === state.turn));
       const secretCount = player.sacredRockCount ?? player.sacredRocks.length;
       titleEl.textContent = `${seatName(seat)}’s Sacred Rocks & Upgrades`;
-      shrimpEl.textContent = `🦐 ${player.shrimpCount} (${player.crustaceanScore} VP)`;
+      shrimpEl.innerHTML = `${crestSvg('trap')} ${player.shrimpCount} (${player.crustaceanScore} VP)`;
 
       let sacredHtml = '';
       if (secretCount === 0) {
         sacredHtml = `<p class="namiji-muted">No Sacred Rock cards yet.</p>`;
       } else if (!canSeePrivate) {
-        sacredHtml = `<div class="namiji-secret-hidden">⛩ ${secretCount} hidden Sacred Rock ${secretCount === 1 ? 'card' : 'cards'} (private until Edo Bay)</div>`;
+        sacredHtml = `<div class="namiji-secret-hidden">${crestSvg('sacred')} ${secretCount} hidden Sacred Rock ${secretCount === 1 ? 'card' : 'cards'} (private until Edo Bay)</div>`;
       } else {
         sacredHtml = `<div class="namiji-secret-list">${player.sacredRocks.map((card) => {
           const pts = R.scoreSacredRock(card, player);
           return `
             <div class="namiji-secret-card">
-              <div class="namiji-secret-head"><strong>⛩ ${esc(card.name)}</strong><span>${pts} VP</span></div>
+              <div class="namiji-secret-head"><strong>${crestSvg('sacred')} ${esc(card.name)}</strong><span>${pts} VP</span></div>
               <small>${esc(card.text)}</small>
             </div>`;
         }).join('')}</div>`;
       }
 
       const upgradesHtml = player.upgrades.length
-        ? `<div class="namiji-upgrade-tags">${player.upgrades.map((u) => `<span class="namiji-upgrade-pill" title="${esc(u.summary)}">⚓ ${esc(u.name)}</span>`).join('')}</div>`
+        ? `<div class="namiji-upgrade-tags">${player.upgrades.map((u) => `<span class="namiji-upgrade-pill" title="${esc(u.summary)}">${crestSvg('dock')} ${esc(u.name)}</span>`).join('')}</div>`
         : `<p class="namiji-muted">No Dock Upgrades drafted yet.</p>`;
 
       el.innerHTML = `${sacredHtml}${upgradesHtml}`;
