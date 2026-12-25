@@ -574,7 +574,7 @@
         noteEl.textContent = swapFrom ? 'Tap destination space to swap' : 'Tap a fish to swap';
         noteEl.classList.remove('is-hot');
       } else {
-        noteEl.textContent = 'Matching Row: 5 VP · Matching Col: 3 VP';
+        noteEl.textContent = 'Rows: 5 VP · Columns: 3 VP';
         noteEl.classList.remove('is-hot');
       }
 
@@ -661,7 +661,13 @@
       }
       cellsHtml.push(`<span class="namiji-line-corner" aria-hidden="true">VP</span>`);
 
-      wrapEl.innerHTML = `<div class="namiji-rack-grid" style="--hull:${player.color.hex}">${cellsHtml.join('')}</div>`;
+      wrapEl.innerHTML = `<div class="namiji-rack-grid" style="--hull:${player.color.hex}">
+        <svg class="namiji-rack-boat" aria-hidden="true" viewBox="0 0 40 70">
+          <path fill="currentColor" d="M20 2Q0 21 7 61Q20 66 33 61Q40 21 20 2"/>
+          <path fill="white" d="M20 11Q7 26 12 56H28Q33 26 20 11"/>
+          <path stroke="currentColor" stroke-width="4" d="M10 31H30M10 46H30"/>
+        </svg>
+        ${cellsHtml.join('')}</div>`;
     }
 
     function renderPanoramas(state) {

@@ -585,15 +585,15 @@ dialog p{color:var(--muted);font-size:13.5px}
 #namiji-stage{
   --nm-ink:#1c2a33;
   --nm-edge:rgba(29,42,50,.14);
-  --nm-shadow:0 3px 9px #72491b1a,0 1px 2px #72491b16;
+  --nm-shadow:0 3px 12px #23516d12,0 1px 2px #23516d0a;
   --nm-serif:Georgia,'Noto Serif JP','Times New Roman',serif;
   min-height:100%;box-sizing:border-box;color:var(--nm-ink);
-  background:#faf7f0 url('assets/namiji/tabletop.webp') center/cover;
+  background:#f3f6f8;
   padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))
 }
 #namiji-stage[hidden]{display:none}
 .namiji-shell{position:relative;display:grid;grid-template-rows:auto auto 1fr auto;gap:8px;max-width:1600px;margin:0 auto;min-height:calc(100dvh - 20px)}
-.namiji-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:7px 12px;border-radius:12px;background:#fffdf8;border:1px solid var(--nm-edge);box-shadow:var(--nm-shadow)}
+.namiji-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:7px 12px;border-radius:12px;background:#fff;border:1px solid var(--nm-edge);box-shadow:var(--nm-shadow)}
 .namiji-brand{display:flex;align-items:center;gap:10px;min-width:0}
 .namiji-seal{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:8px;background:linear-gradient(145deg,#d94b3d,#9f2c22);color:#fbf6ea;font:800 13px/1 var(--nm-serif);letter-spacing:.04em;border:1.5px solid #f4d2a8;box-shadow:0 2px 6px #06121f80}
 .namiji-title-wrap{min-width:0}
@@ -617,9 +617,9 @@ dialog p{color:var(--muted);font-size:13.5px}
 .namiji-notice{padding:6px 12px;border-radius:9px;background:#fffdf8;border:1px solid var(--nm-edge);color:var(--nm-ink);font-size:12.5px;font-weight:650}
 
 .namiji-main{grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:8px;min-height:0;align-items:stretch}
-.namiji-board-panel{display:flex;flex-direction:column;gap:5px;min-width:0;min-height:0;padding:7px;border-radius:12px;background:#fffdf8;border:1px solid var(--nm-edge);box-shadow:var(--nm-shadow)}
-.namiji-board-frame{flex:1;min-height:0;display:grid;place-items:center;container-type:size;border-radius:9px;overflow:hidden;border:1px solid var(--nm-edge);background:#fffdf8}
-#namiji-stage .namiji-canvas{width:min(100cqw,calc(100cqh * 68 / 31));height:auto;aspect-ratio:68/31;place-self:center;min-width:0;min-height:0;touch-action:manipulation;border-radius:8px}
+.namiji-board-panel{display:flex;flex-direction:column;gap:5px;min-width:0;min-height:0;padding:7px;border-radius:12px;background:#fff;border:1px solid var(--nm-edge);box-shadow:var(--nm-shadow)}
+.namiji-board-frame{flex:1;min-height:0;display:grid;place-items:center;container-type:size;border-radius:9px;overflow:hidden;background:#fff}
+#namiji-stage .namiji-canvas{width:min(100cqw,100cqh);height:auto;aspect-ratio:1;place-self:center;min-width:0;min-height:0;touch-action:manipulation;border-radius:8px}
 .namiji-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:2px 4px;font-size:11px;color:#455d63}
 .namiji-legend span{display:inline-flex;align-items:center;gap:4px}
 .namiji-crest{display:inline-block;vertical-align:middle;flex:none;width:1.35em;height:1.35em;pointer-events:none}
@@ -631,7 +631,7 @@ dialog p{color:var(--muted);font-size:13.5px}
 .namiji-bags{margin-left:auto;color:#96352a;font-weight:650;font-size:11px}
 
 .namiji-sideboard{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0;min-width:0}
-.namiji-panel{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:11px;background:#fffdf8;border:1px solid var(--nm-edge);box-shadow:var(--nm-shadow);min-height:0;min-width:0}
+.namiji-panel{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:11px;background:#fff;border:1px solid var(--nm-edge);box-shadow:var(--nm-shadow);min-height:0;min-width:0}
 .namiji-panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid var(--nm-edge);padding-bottom:4px}
 .namiji-panel-head h3{margin:0;font:700 15px/1.15 var(--nm-serif);color:var(--nm-ink);letter-spacing:.01em}
 .namiji-sub{font-size:11px;color:#455d63;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -700,12 +700,15 @@ dialog p{color:var(--muted);font-size:13.5px}
 
 /* Interactive 3x4 Fish Rack */
 .namiji-rack-wrap{display:grid;place-items:center;flex:1;width:min(100%,460px);margin:auto;container-type:inline-size}
-.namiji-rack-grid{--deck-height:199px;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 27px;grid-template-rows:repeat(3,46px) 20px;gap:4px;width:100%;padding:15px 7% 14px 16%;filter:drop-shadow(0 3px 3px #69381045)}
-.namiji-rack-grid::before{content:"";position:absolute;inset:50% auto auto 50%;box-sizing:border-box;width:var(--deck-height);height:100cqw;transform:translate(-50%,-50%) rotate(-90deg);z-index:-1;background:url('assets/namiji/boat-deck.webp') center/107% 102%;border:3px solid var(--hull);border-radius:50% 50% 13% 13% / 20% 20% 38% 38%}
-.namiji-cell{position:relative;display:grid;place-items:center;padding:2px;border-radius:7px;border:1.5px solid #96704b;background:linear-gradient(180deg,#f5ecd7,#e6d6b4);transition:transform .1s,border-color .12s,box-shadow .12s}
-.namiji-cell.is-empty{background:#773c1866;border-color:#895728;box-shadow:inset 0 3px 6px #66371288,0 1px #fff0c3}
-.namiji-cell.is-target{cursor:pointer;border-color:#fde047;background:#594025b0;box-shadow:inset 0 0 0 1px #fde04744}
-.namiji-cell.is-target:hover,.namiji-cell.is-hovered{background:#f4ebd438;border-color:#ffffff;transform:scale(1.03)}
+.namiji-rack-grid{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 27px;grid-template-rows:repeat(3,46px) 20px;gap:4px;width:100%;padding:15px 7% 14px 16%;border-radius:30px;background:linear-gradient(115deg,#e1f4fc,#fafefe);border:1px solid #c1dee9;box-shadow:inset 4px 0 var(--hull)}
+.namiji-rack-boat{position:absolute;left:4%;width:10%;top:50%;transform:translateY(-50%);color:var(--hull)}
+.namiji-rack-grid::before,.namiji-rack-grid::after{content:"";position:absolute;left:6%;width:6%;aspect-ratio:1;border-radius:50%;background:white;box-shadow:inset 0 2px 4px #36779a40;border:1px solid #aaceda}
+.namiji-rack-grid::before{top:12%}
+.namiji-rack-grid::after{bottom:12%}
+.namiji-cell{position:relative;display:grid;place-items:center;padding:2px;border-radius:7px;border:1.5px solid #91bccc;background:white;transition:transform .1s,border-color .12s,box-shadow .12s}
+.namiji-cell.is-empty{background:repeating-linear-gradient(45deg,#def0f6 0 1px,transparent 1px 9px),repeating-linear-gradient(-45deg,#def0f6 0 1px,#fff 1px 9px)}
+.namiji-cell.is-target{cursor:pointer;border-color:#da9719;background:#fff7da;box-shadow:inset 0 0 0 1px #fde04744}
+.namiji-cell.is-target:hover,.namiji-cell.is-hovered{background:#ffecab;border-color:#b67813;transform:scale(1.03)}
 .namiji-cell.will-score{border-color:#4ade80;box-shadow:0 0 0 1.5px #4ade8088}
 .namiji-cell.is-line-lit{box-shadow:0 0 0 2px #fde047,0 0 10px #ffdb55;background:#fff2bd}
 .namiji-cell.is-swap-from{border-color:#38bdf8;box-shadow:0 0 0 2px #38bdf8aa}
@@ -713,7 +716,7 @@ dialog p{color:var(--muted);font-size:13.5px}
 .namiji-ghost{opacity:.62;pointer-events:none}
 .namiji-cell-tag{position:absolute;bottom:1px;right:2px;padding:0 3px;border-radius:4px;font-size:8.5px;font-weight:850;background:#165952;color:white;line-height:1.25;letter-spacing:.02em;box-shadow:var(--nm-shadow)}
 .namiji-score-pip{position:absolute;top:-5px;right:-4px;padding:1px 4px;border-radius:99px;background:#165952;color:white;font-size:9.5px;font-weight:850;border:1px solid var(--nm-edge);box-shadow:var(--nm-shadow);pointer-events:none}
-.namiji-line-badge{display:grid;place-items:center;border-radius:6px;background:#2d1d12;border:1px solid #8a6642;color:#dcc39a;font-size:10.5px;font-weight:800}
+.namiji-line-badge{display:grid;place-items:center;border-radius:6px;background:#d5ecf6;border:1px solid #b5d8e5;color:#255468;font-size:10.5px;font-weight:800}
 .namiji-line-badge.is-done{background:#ca8a04;border-color:#fef08a;color:#1b1206}
 .namiji-line-badge.is-preview{border-color:var(--nm-edge);background:#165952;color:white;transform:scale(1.06)}
 .namiji-line-corner{background:#fff6df;border-radius:6px;display:grid;place-items:center;font-size:9.5px;font-weight:800;color:var(--nm-ink)}
@@ -772,9 +775,21 @@ dialog p{color:var(--muted);font-size:13.5px}
 @media(min-width:1020px) and (min-height:660px){
   .canvas-stage:has(#namiji-stage:not([hidden])){overflow:hidden}
   #namiji-stage{height:100dvh;overflow:hidden}
-  .namiji-shell{height:100%;min-height:0;grid-template-rows:auto auto minmax(0,1fr) 244px}
-  .namiji-bottom{min-height:0;height:244px}
-  .namiji-rack-grid{--deck-height:193px;grid-template-rows:repeat(3,44px) 20px}
+  .namiji-shell{height:100%;min-height:0;grid-template-columns:minmax(0,1fr) clamp(520px,46%,720px);grid-template-rows:auto auto minmax(0,1fr) 244px clamp(98px,16vh,160px)}
+  .namiji-header,.namiji-notice{grid-column:1/-1}
+  .namiji-main{display:contents}
+  .namiji-board-panel{grid-area:3/1/6/2}
+  .namiji-sideboard{grid-area:3/2;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:minmax(0,1fr) auto}
+  .namiji-roster{overflow:auto}
+  .namiji-rack-panel .namiji-panel-head{display:grid;gap:2px}
+  .namiji-rack-panel h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .namiji-action-panel{grid-area:1/2/3/3}
+  .namiji-bottom{display:grid;grid-area:4/2/6/3;grid-template-columns:1fr 1fr;grid-template-rows:244px minmax(0,1fr);min-height:0}
+  .namiji-secrets-panel{grid-column:1/-1}
+  .namiji-pano-row{container-type:inline-size;grid-template-columns:76px 1fr;padding:0 2px}
+  .namiji-pano-card{width:min(40px,calc((100cqw - 82px)/5))}
+
+  .namiji-rack-grid{padding-block:8px;grid-template-rows:repeat(3,42px) 20px}
   .namiji-stop-list{grid-template-columns:repeat(2,minmax(0,1fr))}
   .namiji-stop-chip b{display:block;color:#175b62;font-size:12px}
   .namiji-stop-chip{font-size:11.5px;gap:5px;padding:6px}
@@ -790,7 +805,7 @@ dialog p{color:var(--muted);font-size:13.5px}
   #namiji-stage .namiji-canvas{width:100%}
   #namiji-stage :is(.namiji-stop-chip,.button,.namiji-players-label){min-height:42px}
   .namiji-pano-card{width:clamp(28px,11vw,52px)}
-  .namiji-rack-grid{--deck-height:207px;grid-template-rows:repeat(3,48px) 22px}
+  .namiji-rack-grid{grid-template-rows:repeat(3,48px) 22px}
   .namiji-panel-head{flex-wrap:wrap;gap:4px}
   .namiji-sub{white-space:normal}
   .namiji-controls .icon-button{width:42px;height:42px}

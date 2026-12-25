@@ -34,6 +34,8 @@ async function openTab(debugUrl, url, errors) {
       else resolve(data.result);
     } else if (data.method === 'Runtime.exceptionThrown') {
       errors.push(data.params.exceptionDetails.exception?.description || data.params.exceptionDetails.text);
+    } else if (data.method === 'Runtime.consoleAPICalled' && data.params.type === 'error') {
+      errors.push(data.params.args.map(arg => arg.value ?? arg.description).join(' '));
     } else if (data.method === 'Network.responseReceived' && data.params.response.status >= 400 && data.params.response.url.startsWith(url)) {
       errors.push(`${data.params.response.status} ${data.params.response.url}`);
     }
@@ -111,7 +113,7 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
     })()`);
     assert.ok(desktopMetrics.stageOverflowY <= 2, `Desktop stage should fit in one viewport (overflow=${desktopMetrics.stageOverflowY})`);
     assert.ok(desktopMetrics.shellBottom <= 902, `Shell bottom ${desktopMetrics.shellBottom} exceeds 900px`);
-    assert.ok(Math.abs(desktopMetrics.canvasRatio - 1360 / 620) < 0.04, `Unexpected canvas ratio ${desktopMetrics.canvasRatio}`);
+    assert.ok(Math.abs(desktopMetrics.canvasRatio - 1) < 0.04, `Unexpected canvas ratio ${desktopMetrics.canvasRatio}`);
     assert.equal(desktopMetrics.rackCells, 12);
 
     // 2. Open and close Rules modal

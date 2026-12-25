@@ -1,111 +1,113 @@
 // High-DPI Japanese ukiyo-e / watercolor coastal sea route board for Namiji.
 (() => {
-  const WIDTH = 1360;
-  const HEIGHT = 620;
+  const WIDTH = 1000;
+  const HEIGHT = 1000;
 
-  // March clockwise by distance, not angle: equal angles crowd the two
-  // narrow ends of an ellipse. Leave an unsailed channel between the ports.
-  const bay = { x: WIDTH / 2, y: 363, rx: 551, ry: 178 };
-  const harbors = {
-    // Plaque and midpoint of the inlaid mooring row, on the inside shore.
-    0:  { plaque: [245, 318], row: [430, 330] },
-    8:  { plaque: [599, 239], row: [599, 286] },
-    16: { plaque: [1020, 287], row: [976, 334] },
-    24: { plaque: [1020, 439], row: [976, 392] },
-    32: { plaque: [599, 487], row: [599, 440] },
-    40: { plaque: [245, 408], row: [430, 396] },
-  };
+  // Path knots, grouped by leg. Leave extra room either side of each pier.
+  const knots = [
+    [752,99],[647,119],[594,139],[536,140],[478,136],[420,134],[362,136],[304,146],
+    [211,151],[144,221],[134,289],[135,342],[139,395],[141,448],[140,500],[135,552],
+    [133,640],[132,728],[155,793],[208,845],[276,865],[341,862],[399,852],[452,843],
+    [540,844],[625,854],[685,863],[750,849],[815,811],[857,748],[870,682],[866,624],
+    [856,540],[852,458],[858,403],[866,351],[866,295],[853,236],[775,207],[704,223],
+    [610,250],
+  ];
 
-  function buildStopCoords(route) {
-    const { x, y, rx, ry } = bay;
-    const step = Math.PI / 512;
-    const lengths = [0];
-    for (let i = 1; i <= 1024; i++) {
-      const mid = (i - 0.5) * step;
-      lengths.push(lengths[i - 1] + step * Math.hypot(rx * Math.sin(mid), ry * Math.cos(mid)));
-    }
-    const portGap = 148;
-    const spacing = (lengths.at(-1) - portGap) / (route.length - 1);
-    let i = 1;
+  function buildStopCoords(route, doubles) {
     return route.map((stop, index) => {
-      const distance = portGap / 2 + index * spacing;
-      while (lengths[i] < distance) i++;
-      const fraction = (distance - lengths[i - 1]) / (lengths[i] - lengths[i - 1]);
-      const angle = Math.PI + (i - 1 + fraction) * step;
-      const cos = Math.cos(angle), sin = Math.sin(angle);
-      const normal = Math.hypot(cos / rx, sin / ry);
-      return {
-        index, stop, angle, x: x + rx * cos, y: y + ry * sin,
-        nx: cos / rx / normal, ny: sin / ry / normal,
-      };
+      const [px, py] = knots[index];
+      const [ax, ay] = knots[index - 1] || knots[index];
+      const [bx, by] = knots[index + 1] || knots[index];
+      const angle = Math.atan2(by - ay, bx - ax);
+      const nx = -Math.sin(angle), ny = Math.cos(angle);
+      const harbor = ['start', 'dock', 'finish'].includes(stop.kind);
+      const offset = harbor ? 0 : (doubles && stop.double || index % 2 ? -46 : 46);
+      return { index, stop, px, py, nx, ny, harbor, angle,
+        x: px + nx * offset, y: py + ny * offset };
     });
   }
 
-  function secondarySlotPos(coord) {
-    return { x: coord.x + coord.nx * 51, y: coord.y + coord.ny * 51 };
+  function secondarySlotPos(c) {
+    return { x: c.px + c.nx * 46, y: c.py + c.ny * 46 };
   }
 
-  function boatPosition(coord, slot, count) {
-    const harbor = harbors[coord.index];
-    if (harbor) {
-      const [x, y] = harbor.row;
-      const offset = ((count - 1) / 2 - slot) * 49;
-      return { x: x + (coord.index < 20 ? offset : -offset), y };
-    }
-    return slot === 1 ? secondarySlotPos(coord) : coord;
+  function boatPosition(c, slot, count) {
+    if (!c.harbor) return slot === 1 ? secondarySlotPos(c) : c;
+    const offset = ((count - 1) / 2 - slot) * 28;
+    return { x: c.x + c.ny * offset, y: c.y - c.nx * offset };
   }
 
   function traceRoute(ctx, coords, start, end) {
     ctx.beginPath();
-    ctx.ellipse(bay.x, bay.y, bay.rx, bay.ry, 0, coords[start].angle, coords[end].angle);
+    ctx.moveTo(coords[start].px, coords[start].py);
+    for (let i = start; i < end; i++) {
+      const a = coords[i], b = coords[i + 1];
+      const step = Math.hypot(b.px - a.px, b.py - a.py) / 3;
+      ctx.bezierCurveTo(a.px + a.ny * step, a.py - a.nx * step,
+        b.px - b.ny * step, b.py + b.nx * step, b.px, b.py);
+    }
   }
 
-  function drawCurrents(ctx, coords) {
-    // Paired brush strokes just inside the track point along its tangent.
-    for (let i = 2; i < coords.length; i += 4) {
-      const { x, y, nx, ny } = coords[i];
+  function scorePoint(n) {
+    const step = (n % 25) * 960 / 25;
+    if (n < 25) return [980 - step, 20];
+    if (n < 50) return [20, 20 + step];
+    if (n < 75) return [20 + step, 980];
+    return [980, 980 - step];
+  }
+
+  function paintStaticBackground(ctx, coords, board) {
+    ctx.fillStyle = '#fcfdfb';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    if (board.naturalWidth) ctx.drawImage(board, 0, 0, WIDTH, HEIGHT);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 16px system-ui';
+    for (let i = 0; i < 100; i++) {
+      const [x, y] = scorePoint(i);
+      ctx.fillStyle = i % 5 ? '#e0f2f8' : '#b7e1ef';
+      ctx.fillRect(x - 17, y - 17, 34, 34);
+      ctx.fillStyle = '#42748d';
+      ctx.fillText(i, x, y);
+    }
+    traceRoute(ctx, coords, 0, coords.length - 1);
+    ctx.strokeStyle = '#64baba';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    for (const [kind, x, y, color] of [
+      ['dolphin',315,319,'#23b497'], ['octopus',466,269,'#f37768'],
+      ['whale',708,353,'#4287c7'], ['sacred',334,686,'#dc4e36'],
+      ['dock',666,686,'#ed91ab'],
+    ]) {
       ctx.save();
-      ctx.translate(x - 41 * nx, y - 41 * ny);
-      ctx.rotate(Math.atan2(nx, -ny));
-      const wake = new Path2D('M-11 -7 Q-5 -2 0 0 Q-5 2 -11 7 L-6 0 Z M-2 -7 Q6 -2 12 0 Q6 2 -2 7 L4 0 Z');
-      ctx.strokeStyle = '#fffdf5cc';
-      ctx.lineWidth = 2;
-      ctx.stroke(wake);
-      ctx.fillStyle = '#306f74';
-      ctx.fill(wake);
+      ctx.translate(x,y);
+      ctx.shadowColor = '#26496255';
+      ctx.shadowOffsetY = 5;
+      ctx.shadowBlur = 9;
+      for (let i = 3; i >= 0; i--) {
+        ctx.beginPath();
+        ctx.roundRect(-32, i * 2 - 43, 64, 86, 6);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = '#a7c3d0';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.fillStyle = color;
+      ctx.fillRect(-28,-39,56,78);
+      ctx.fillStyle = kind === 'dock' ? '#74b6d7' : '#ffffff40';
+      for (let j = 0; j < 5; j++) {
+        ctx.fill(new Path2D('M-28 0 Q-14 -9 0 0 T28 0 V9 H-28Z'));
+        ctx.translate(0,9);
+      }
+      ctx.translate(0,-51);
+      disc(ctx,21,'white',color);
+      drawCrest(ctx,crests[kind]);
       ctx.restore();
     }
   }
 
-  function paintStaticBackground(ctx, coords, board) {
-    if (board.naturalWidth) {
-      ctx.drawImage(board, 0, 0, WIDTH, HEIGHT);
-    } else {
-      const wash = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-      wash.addColorStop(0, '#fffdf8');
-      wash.addColorStop(1, '#72caca');
-      ctx.fillStyle = wash;
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    }
-    ctx.strokeStyle = '#ffffff88';
-    ctx.lineWidth = 1.5;
-    for (const { x, y } of coords) {
-      ctx.beginPath();
-      ctx.ellipse(x, y + 12, 30, 10, 0, 0, Math.PI);
-      ctx.stroke();
-    }
-    traceRoute(ctx, coords, 0, coords.length - 1);
-    ctx.strokeStyle = '#fffdf4';
-    ctx.lineWidth = 8;
-    ctx.stroke();
-    ctx.strokeStyle = '#528e92';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    drawCurrents(ctx, coords);
-  }
-
-  // One 32-unit engraving per station. Solid cuts and hairlines are shared
-  // verbatim between the printed canvas pieces and the inline SVG key.
   const crests = {
     line: {
       ink: '#20557b',
@@ -189,185 +191,110 @@
     ctx.stroke();
   }
 
-  function porcelain(ctx, radius, ink, legal, hovered) {
-    if (legal || hovered) {
-      const wash = ctx.createRadialGradient(0, 0, radius, 0, 0, radius + 12);
-      wash.addColorStop(0, hovered ? '#72bea9' : '#eebd58');
-      wash.addColorStop(1, hovered ? '#72bea900' : '#eebd5800');
-      disc(ctx, radius + 12, wash, 'transparent');
-      disc(ctx, radius + 3, null, hovered ? '#236d61' : '#ac742a', 1.6);
-    }
-    ctx.save();
-    ctx.shadowColor = '#16393766';
-    ctx.shadowOffsetY = hovered ? 5 : 3;
-    ctx.shadowBlur = 5;
-    disc(ctx, radius, '#fdfbf5', '#8c734a', 1.1);
-    ctx.restore();
-    disc(ctx, radius - 3, null, ink + '80', 1.25);
-  }
+  const paints = ['#ef5971','#438fea','#f9b927','#28b78b','#a566bc'];
 
-  function drawHarbor(ctx, coord, state) {
-    const { x, y, stop } = coord;
-    // Keep each inlay centered beneath its boat as the harbor fills.
-    const boats = NamijiRules.occupantsAt(state, coord.index);
-    for (const boat of boats) {
-      const berth = boatPosition(coord, boat.slot, boats.length);
+  function drawScores(ctx, state) {
+    const stacks = new Map();
+    for (const p of state.players) {
+      const score = state.scores?.[p.seat]?.total ?? NamijiRules.visibleScore(p);
+      const mark = (score % 100 + 100) % 100;
+      const [x, y] = scorePoint(mark);
+      const level = stacks.get(mark) || 0;
+      stacks.set(mark, level + 1);
       ctx.save();
-      ctx.translate(berth.x, berth.y);
-      disc(ctx, 23, '#fdfbf5cc', '#9e7441', 1.5);
-      disc(ctx, 20, '#58958d45', '#7a6047aa');
+      // Fan tied discs inward, away from the next score.
+      const shift = level * (mark % 25 === 0 ? 6 : 8);
+      const dx = x === 20 ? shift : x === 980 ? -shift : 0;
+      const dy = y === 20 ? shift : y === 980 ? -shift : 0;
+      ctx.translate(x + dx, y + dy);
+      disc(ctx,13,p.color.dark,'white');
+      ctx.translate(0,-3);
+      disc(ctx,12,paints[p.seat],p.color.dark);
+      disc(ctx,9,null,'#ffffff99');
       ctx.restore();
     }
+  }
 
+  function drawStation(ctx, c, state, legal, hovered) {
     ctx.save();
-    ctx.font = 'bold 13px Georgia, serif';
-    const half = Math.ceil(ctx.measureText(stop.name).width / 2) + 10;
-    const [px, py] = harbors[coord.index].plaque;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(px, py);
-    ctx.strokeStyle = '#fff9e8';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.strokeStyle = '#ab8547';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.translate(px, py);
-    const wood = ctx.createLinearGradient(0, -13, 0, 13);
-    wood.addColorStop(0, '#ffe3ae');
-    wood.addColorStop(0.5, '#e2b274');
-    wood.addColorStop(1, '#ae7440');
-    for (const inset of [0, 3]) {
-      const w = half - inset, h = 13 - inset;
+    if (c.harbor) {
+      ctx.translate(c.x,c.y);
+      ctx.rotate(c.angle + (c.ny < 0 ? Math.PI : 0));
+      ctx.font = 'bold 16px Georgia';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#344f62';
+      ctx.fillText(c.stop.name,0, c.index === 0 ? -36 : 46);
+      if (legal) {
+        ctx.fillStyle = hovered ? '#ffe195' : '#fff1c2';
+        ctx.fillRect(-69,-30,138,60);
+      }
+      for (let i = -2; i <= 2; i++) {
+        ctx.fillStyle = c.stop.kind === 'dock' ? '#e44930' : '#be8053';
+        ctx.fillRect(i*28-5,-24,10,48);
+        ctx.fillStyle = '#ffffff80';
+        ctx.fillRect(i*28-4,-23,2,45);
+        ctx.fillRect(i*28-2,16,4,4);
+      }
+    } else {
+      const crest = crests[c.stop.kind];
+      const positions = [c];
+      if (state.doubleStopsEnabled && c.stop.double) positions.push(secondarySlotPos(c));
+      const occupied = NamijiRules.occupantsAt(state,c.index).length;
+      for (const [slot, pos] of positions.entries()) {
+        ctx.save();
+        ctx.strokeStyle = '#399697';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([3,4]);
+        ctx.beginPath();
+        ctx.moveTo(c.px,c.py);
+        ctx.lineTo(pos.x,pos.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.translate(c.px,c.py);
+        disc(ctx,3,'white','#399697',2);
+        ctx.translate(pos.x-c.px,pos.y-c.py);
+        if (legal && occupied === slot) disc(ctx,26,'#fff3c4',hovered ? '#d97815' : '#efb732',3);
+        disc(ctx,21,crest.ink+'20',crest.ink,2);
+        drawCrest(ctx,crest);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBoat(ctx, x, y, player, isActive, berth) {
+    ctx.save();
+    ctx.translate(x,y);
+    if (berth) ctx.rotate(berth.angle + Math.PI / 2);
+    if (isActive) {
+      ctx.fillStyle = '#ffd25a';
       ctx.beginPath();
-      ctx.moveTo(-w + 5, -h);
-      ctx.lineTo(w - 5, -h);
-      ctx.lineTo(w, -h + 5);
-      ctx.lineTo(w, h - 5);
-      ctx.lineTo(w - 5, h);
-      ctx.lineTo(-w + 5, h);
-      ctx.lineTo(-w, h - 5);
-      ctx.lineTo(-w, -h + 5);
-      ctx.closePath();
-      ctx.fillStyle = inset ? '#fdfbf5' : wood;
+      ctx.ellipse(0,0,28,15,0,0,Math.PI*2);
       ctx.fill();
-      ctx.strokeStyle = inset ? '#c7a364' : '#805b33';
-      ctx.lineWidth = 1;
-      ctx.stroke();
     }
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#45331e';
-    ctx.fillText(stop.name, 0, 1);
-    ctx.restore();
-  }
-
-  function drawStation(ctx, coord, state, legal, hovered) {
-    const { x, y, stop } = coord;
-    const crest = crests[stop.kind] || crests.dock;
-    const double = state.doubleStopsEnabled && stop.double;
-    const occupied = NamijiRules.occupantsAt(state, coord.index).length;
-    const secondOpen = double && legal && occupied === 1;
-    if (harbors[coord.index]) drawHarbor(ctx, coord, state);
-    if (double) {
-      const sec = secondarySlotPos(coord);
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(sec.x, sec.y);
-      ctx.strokeStyle = '#58827b';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.strokeStyle = '#fffaf0';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([3, 2]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.translate(sec.x, sec.y);
-      porcelain(ctx, occupied === 2 ? 23 : 12, crest.ink, secondOpen, hovered && secondOpen);
-      if (occupied < 2) disc(ctx, 4, crest.ink + '28', crest.ink);
-      ctx.restore();
-    }
-    ctx.save();
-    ctx.translate(x, y - (hovered && !occupied ? 3 : legal && !secondOpen ? 1 : 0));
-    porcelain(ctx, 24, crest.ink, legal && !secondOpen, hovered && !secondOpen);
-    if (!occupied || harbors[coord.index]) drawCrest(ctx, crest);
-    ctx.restore();
-  }
-
-  // A front-facing carved miniature stays upright throughout the voyage.
-  // The outermost points of the prow and finial fit within a 22-unit radius.
-  function drawBoat(ctx, x, y, player, isActive) {
-    const { hex, dark, sail } = player.color;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.lineJoin = ctx.lineCap = 'round';
-    const paint = (d, fill, edge, width = 1) => {
-      const path = new Path2D(d);
-      if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill(path);
-      }
-      if (edge) {
-        ctx.strokeStyle = edge;
-        ctx.lineWidth = width;
-        ctx.stroke(path);
-      }
-    };
-    const bevel = (shade, light) => {
-      const g = ctx.createLinearGradient(-20, 0, 20, 0);
-      g.addColorStop(0, shade);
-      g.addColorStop(0.48, light);
-      g.addColorStop(1, shade);
-      return g;
-    };
-
-    if (isActive) disc(ctx, 21.5, '#fce6a4', '#bc8329', 1.6);
-    ctx.beginPath();
-    ctx.ellipse(0, 14, 17, 6, 0, 0, 2 * Math.PI);
-    ctx.fillStyle = '#17494d38';
-    ctx.fill();
-    ctx.strokeStyle = '#ffffffda';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // Hinoki keel, enamel strake, then the inset planked deck.
-    const rim = '#57351f';
-    ctx.save();
-    ctx.shadowColor = '#133c4277';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetY = 3;
-    paint('M-20 6 Q0 1 20 6 Q17 14 10 17 Q0 19 -10 17 Q-17 14 -20 6Z',
-      bevel('#94502a', '#ffce81'), rim, 1.4);
-    ctx.restore();
-    paint('M-19 8 Q0 13 19 8 L15 13 Q0 18 -15 13Z', bevel(dark, hex), dark, 0.8);
-    paint('M-20 5 Q0 1 20 5 Q0 15 -20 5Z', bevel('#c08244', '#ffe4ab'), rim, 1.4);
-    paint('M-13 5 L-11 7 M-8 5 L-7 8 M-3 5 V9 M3 5 V9 M8 5 L7 8 M13 5 L11 7', null, '#996035', 0.75);
-
-    // Lacquered yard and round brass mast cap above a bowed square sail.
-    paint('M-16 5 L-11 -14 M16 5 L11 -14', null, '#805938', 0.9);
-    paint('M0 -19 V7 M-13 -15 H13', null, rim, 2);
-    paint('M-11 -15 Q0 -14 11 -15 Q15 -6 11 3 Q0 1 -11 3 Q-15 -6 -11 -15Z',
-      bevel('#dbbf92', sail), dark, 1.2);
-    paint('M-9 -12 Q-11 -6 -9 1 M9 -12 Q11 -6 9 1', null, '#af864d70', 0.8);
-    paint('M-11 -15 Q0 -14 11 -15 L12 -12 Q0 -11 -12 -12Z', hex);
-    paint('M-11 1 Q0 -1 11 1', null, hex, 1.5);
-    ctx.save();
-    ctx.translate(0, -18.5);
-    disc(ctx, 1.9, '#ecc16a', rim);
-    ctx.restore();
-    ctx.translate(0, -6);
-    disc(ctx, 5.8, hex, dark, 0.8);
-    ctx.fillStyle = '#fffdf5';
-    ctx.font = 'bold 9px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(player.seat + 1), 0, 0.6);
+    const hull = new Path2D('M-22 -8 Q8 -18 24 0 Q8 18 -22 8 Q-18 0 -22 -8Z');
+    ctx.shadowColor = '#142d4999';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetY = 5;
+    ctx.fillStyle = player.color.dark;
+    ctx.fill(hull);
+    ctx.shadowColor = 'transparent';
+    ctx.translate(0,-3);
+    ctx.fillStyle = paints[player.seat];
+    ctx.fill(hull);
+    ctx.strokeStyle = '#ffffffac';
+    ctx.lineWidth = 1.5;
+    ctx.stroke(hull);
+    ctx.fillStyle = player.color.dark;
+    ctx.fill(new Path2D('M-14 -5 Q5 -9 16 0 Q5 9 -14 5Z'));
+    ctx.fillStyle = player.color.sail;
+    ctx.fillRect(-8,-6,4,12);
+    ctx.fillRect(3,-5,4,10);
     ctx.restore();
   }
 
   function create(canvas, { onHover, onSelect } = {}) {
-    const coords = buildStopCoords(NamijiRules.ROUTE);
+    let coords = buildStopCoords(NamijiRules.ROUTE, false);
     let bgCanvas = null;
     let state = null;
     let canAct = false;
@@ -397,10 +324,8 @@
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return false;
       const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
-      // Integral multiples of 68:31 keep both backing-store axes at one scale.
-      const units = Math.ceil(rect.width * dpr / 68);
-      const targetW = units * 68;
-      const targetH = units * 31;
+      const targetW = Math.ceil(rect.width * dpr);
+      const targetH = targetW;
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
@@ -415,6 +340,10 @@
     }
 
     function updateState(nextState, nextCanAct) {
+      if (nextState.doubleStopsEnabled !== state?.doubleStopsEnabled) {
+        coords = buildStopCoords(NamijiRules.ROUTE, nextState.doubleStopsEnabled);
+        bgCanvas = null;
+      }
       const prevState = state;
       state = nextState;
       canAct = Boolean(nextCanAct);
@@ -461,6 +390,7 @@
 
       ctx.drawImage(ensureBg(), 0, 0, WIDTH, HEIGHT);
 
+      drawScores(ctx, state);
       const activePlayer = state.players[state.turn];
 
       // Preview sailing wake when hovering a legal destination
@@ -508,7 +438,7 @@
             animating = true;
           }
         }
-        drawBoat(ctx, vis.x, vis.y, p, !state.over && p.seat === state.turn);
+        drawBoat(ctx, vis.x, vis.y, p, !state.over && p.seat === state.turn, coords[p.stop].harbor && coords[p.stop]);
       }
 
       // Hover tooltip pill near hovered stop
@@ -562,8 +492,10 @@
       let best = null;
       let bestDist = 34;
       for (const c of coords) {
-        const plaque = harbors[c.index]?.plaque;
-        if (plaque && Math.abs(pt.x - plaque[0]) < 48 && Math.abs(pt.y - plaque[1]) < 14) return c.index;
+        if (c.harbor) {
+          const dx = pt.x - c.x, dy = pt.y - c.y;
+          if (Math.abs(dx*c.ny - dy*c.nx) < 69 && Math.abs(dx*c.nx + dy*c.ny) < 32) return c.index;
+        }
         const d1 = Math.hypot(pt.x - c.x, pt.y - c.y);
         if (d1 < bestDist) {
           bestDist = d1;
