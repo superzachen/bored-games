@@ -4,44 +4,27 @@
   const HEIGHT = 620;
 
   function buildStopCoords(route) {
-    const coords = [];
-    const leftX = 96;
-    const rightX = 1226;
-    const topCount = 20; // indices 0..19 (left -> right)
-    const botCount = 20; // indices 21..40 (right -> left)
-
-    for (let i = 0; i < route.length; i++) {
-      let x, y, nx = 0, ny = 1;
-      if (i < topCount) {
-        const t = i / (topCount - 1);
-        x = leftX + t * (rightX - leftX);
-        y = 188 + Math.sin(t * Math.PI * 3.0 - 0.35) * 24;
-        // Secondary double-stop offset sits slightly seaward (below upper sweep)
-        nx = 0;
-        ny = 1;
-      } else if (i === topCount) {
-        x = 1282;
-        y = 310;
-        nx = -1;
-        ny = 0;
-      } else {
-        const j = i - (topCount + 1); // 0..19
-        const t = j / (botCount - 1);
-        x = rightX - t * (rightX - leftX);
-        y = 446 + Math.sin(t * Math.PI * 3.0 + 0.5) * 24;
-        // Secondary double-stop offset sits seaward (above lower sweep)
-        nx = 0;
-        ny = -1;
-      }
-      coords.push({ index: i, x, y, nx, ny, stop: route[i] });
-    }
-    return coords;
+    // Follow the painted bay, keeping the cliffs and mountain clear.
+    const points = [
+      [103,400],[163,386],[215,352],[253,303],[287,251],[335,214],[393,199],[454,205],
+      [516,222],[573,244],[632,253],[693,246],[750,223],[805,198],[865,187],[925,198],
+      [975,236],[1007,289],[1042,339],[1096,372],[1157,383],[1217,401],[1250,449],[1206,491],
+      [1145,501],[1085,492],[1027,474],[969,454],[909,443],[848,446],[790,466],[735,492],
+      [676,509],[615,512],[555,501],[497,479],[439,460],[378,456],[318,468],[262,493],[205,517],
+    ];
+    return route.map((stop, index) => {
+      const [x, y] = points[index];
+      // Fan the second berths outward around the tight eastern turn.
+      if (index === 21) return { index, stop, x, y, nx: 0.6, ny: -0.8 };
+      if (index === 22) return { index, stop, x, y, nx: 1, ny: 0 };
+      return { index, stop, x, y, nx: 0, ny: Math.sign(22 - index) };
+    });
   }
 
   function secondarySlotPos(coord) {
     return {
-      x: coord.x + coord.nx * 36,
-      y: coord.y + coord.ny * 36,
+      x: coord.x + coord.nx * 41,
+      y: coord.y + coord.ny * 41,
     };
   }
 
@@ -50,13 +33,12 @@
       // Arrange up to 5 moored boats neatly at the harbor/dock berth.
       // Slot 0 = front-most arrival; higher slot = further back (departs first).
       const count = Math.max(1, totalAtStop);
-      const spread = Math.min(20, 74 / Math.max(1, count));
-      const offset = (slot - (count - 1) / 2) * spread;
+      const offset = (slot - (count - 1) / 2) * 34;
       const isTop = coord.index < 20;
       const dir = isTop ? -1 : 1; // higher slot sits slightly further back along approach
       return {
-        x: coord.x + offset * 0.72 * dir,
-        y: coord.y + (isTop ? -44 : 44) + (slot % 2 === 0 ? -4 : 5),
+        x: coord.x + offset * dir,
+        y: coord.y + (isTop ? -54 : 54) + (slot % 2 === 0 ? -4 : 5),
       };
     }
     if (slot === 1) {
@@ -66,266 +48,41 @@
     return { x: coord.x, y: coord.y - 2 };
   }
 
-  function drawSeigaiha(ctx, w, h) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(226, 238, 245, 0.08)';
-    ctx.lineWidth = 1.1;
-    const stepX = 56;
-    const stepY = 26;
-    for (let row = 3; row < Math.ceil(h / stepY) + 1; row++) {
-      const cy = row * stepY;
-      const shift = (row % 2) * (stepX / 2);
-      for (let col = -1; col < Math.ceil(w / stepX) + 2; col++) {
-        const cx = col * stepX + shift;
-        for (const r of [24, 17, 10]) {
-          ctx.beginPath();
-          ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-    }
-    ctx.restore();
-  }
-
-  function drawPine(ctx, x, y, scale) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = '#2d4a44';
-    ctx.fillRect(-1.8, -6, 3.6, 10);
-    ctx.fillStyle = '#24483f';
-    const tiers = [
-      { y: -12, rx: 11, ry: 4.5 },
-      { y: -18, rx: 8.5, ry: 4 },
-      { y: -23, rx: 5.5, ry: 3.2 },
-    ];
-    for (const t of tiers) {
-      ctx.beginPath();
-      ctx.ellipse(0, t.y, t.rx, t.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function drawWaveCrest(ctx, x, y, scale, flip = 1) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale * flip, scale);
-    // Stylized Hokusai wave curl
+  function traceRoute(ctx, coords, start, end) {
     ctx.beginPath();
-    ctx.moveTo(-46, 12);
-    ctx.bezierCurveTo(-24, -14, 14, -22, 32, -6);
-    ctx.bezierCurveTo(38, 0, 29, 10, 20, 5);
-    ctx.bezierCurveTo(14, 1, 20, -6, 10, -7);
-    ctx.bezierCurveTo(-6, -8, -18, 4, -30, 14);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(24, 66, 102, 0.42)';
-    ctx.fill();
-
-    // Foam edge & droplets
-    ctx.strokeStyle = 'rgba(245, 240, 224, 0.65)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(-40, 10);
-    ctx.bezierCurveTo(-18, -12, 16, -20, 31, -5);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(248, 244, 232, 0.72)';
-    for (const [dx, dy, r] of [[35, -9, 2.2], [41, -3, 1.8], [26, -15, 1.7], [38, 3, 1.5]]) {
-      ctx.beginPath();
-      ctx.arc(dx, dy, r, 0, Math.PI * 2);
-      ctx.fill();
+    ctx.moveTo(coords[start].x, coords[start].y);
+    for (let i = start; i < end; i++) {
+      const a = coords[i], b = coords[i + 1];
+      const prev = coords[i - 1] || a, next = coords[i + 2] || b;
+      ctx.bezierCurveTo(a.x + (b.x - prev.x) / 6, a.y + (b.y - prev.y) / 6,
+        b.x - (next.x - a.x) / 6, b.y - (next.y - a.y) / 6, b.x, b.y);
     }
-    ctx.restore();
   }
 
-  function paintStaticBackground(ctx, coords) {
-    // 1. Deep indigo-to-teal ukiyo-e watercolor sea
-    const seaGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    seaGrad.addColorStop(0, '#f3e9d2');
-    seaGrad.addColorStop(0.14, '#e9dcc0');
-    seaGrad.addColorStop(0.18, '#2b6a82');
-    seaGrad.addColorStop(0.45, '#194969');
-    seaGrad.addColorStop(0.76, '#143b59');
-    seaGrad.addColorStop(0.95, '#1e546d');
-    seaGrad.addColorStop(1, '#10314a');
-    ctx.fillStyle = seaGrad;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-    // Subtle watercolor depth washes
-    const washes = [
-      { x: 260, y: 260, r: 280, color: 'rgba(68, 152, 168, 0.14)' },
-      { x: 680, y: 330, r: 340, color: 'rgba(15, 42, 74, 0.22)' },
-      { x: 1120, y: 290, r: 290, color: 'rgba(56, 138, 156, 0.15)' },
-      { x: 450, y: 510, r: 250, color: 'rgba(72, 154, 158, 0.12)' },
-    ];
-    for (const w of washes) {
-      const g = ctx.createRadialGradient(w.x, w.y, 10, w.x, w.y, w.r);
-      g.addColorStop(0, w.color);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
+  function paintStaticBackground(ctx, coords, board) {
+    if (board.naturalWidth) {
+      ctx.drawImage(board, 0, 0, WIDTH, HEIGHT);
+    } else {
+      const wash = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      wash.addColorStop(0, '#fffdf8');
+      wash.addColorStop(1, '#72caca');
+      ctx.fillStyle = wash;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
-
-    drawSeigaiha(ctx, WIDTH, HEIGHT);
-
-    // 2. Warm parchment sky & distant Mt. Fuji along top edge
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, 128);
-    skyGrad.addColorStop(0, '#f5ebd3');
-    skyGrad.addColorStop(0.7, '#ebd9b8');
-    skyGrad.addColorStop(1, '#d8c59e');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, WIDTH, 118);
-
-    // Rising crimson-vermilion sun behind mist
-    ctx.save();
-    const sunGrad = ctx.createRadialGradient(990, 62, 6, 990, 62, 54);
-    sunGrad.addColorStop(0, 'rgba(217, 78, 60, 0.72)');
-    sunGrad.addColorStop(0.55, 'rgba(217, 78, 60, 0.45)');
-    sunGrad.addColorStop(1, 'rgba(217, 78, 60, 0)');
-    ctx.fillStyle = sunGrad;
-    ctx.beginPath();
-    ctx.arc(990, 62, 54, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Mt. Fuji woodblock silhouette
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(540, 114);
-    ctx.quadraticCurveTo(648, 82, 682, 26);
-    ctx.lineTo(718, 26);
-    ctx.quadraticCurveTo(752, 82, 864, 114);
-    ctx.closePath();
-    const fujiGrad = ctx.createLinearGradient(700, 24, 700, 114);
-    fujiGrad.addColorStop(0, '#365678');
-    fujiGrad.addColorStop(1, '#587894');
-    ctx.fillStyle = fujiGrad;
-    ctx.fill();
-
-    // Snow cap
-    ctx.beginPath();
-    ctx.moveTo(682, 26);
-    ctx.lineTo(718, 26);
-    ctx.lineTo(735, 53);
-    ctx.lineTo(719, 47);
-    ctx.lineTo(708, 56);
-    ctx.lineTo(695, 48);
-    ctx.lineTo(683, 55);
-    ctx.lineTo(665, 52);
-    ctx.closePath();
-    ctx.fillStyle = '#fbf7ec';
-    ctx.fill();
-    ctx.restore();
-
-    // Distant coastal hills
-    ctx.fillStyle = '#8b9b8e';
-    ctx.beginPath();
-    ctx.moveTo(0, 112);
-    ctx.quadraticCurveTo(160, 62, 320, 96);
-    ctx.quadraticCurveTo(470, 74, 590, 112);
-    ctx.lineTo(0, 112);
-    ctx.fill();
-
-    ctx.fillStyle = '#7b8d82';
-    ctx.beginPath();
-    ctx.moveTo(810, 114);
-    ctx.quadraticCurveTo(960, 72, 1120, 98);
-    ctx.quadraticCurveTo(1240, 72, WIDTH, 102);
-    ctx.lineTo(WIDTH, 118);
-    ctx.lineTo(810, 118);
-    ctx.fill();
-
-    // Foreground warm parchment coastline along top
-    ctx.beginPath();
-    ctx.moveTo(0, 96);
-    ctx.bezierCurveTo(180, 128, 350, 88, 530, 114);
-    ctx.bezierCurveTo(720, 134, 910, 92, 1110, 114);
-    ctx.bezierCurveTo(1230, 128, 1300, 104, WIDTH, 112);
-    ctx.lineTo(WIDTH, 132);
-    ctx.bezierCurveTo(1200, 124, 1060, 136, 910, 122);
-    ctx.bezierCurveTo(740, 140, 560, 126, 390, 116);
-    ctx.bezierCurveTo(210, 132, 90, 118, 0, 126);
-    ctx.closePath();
-    ctx.fillStyle = '#dfd0ad';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(248, 243, 228, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Pine trees along the parchment coast
-    for (const [px, py, ps] of [
-      [130, 108, 0.95], [156, 111, 0.78], [412, 104, 0.9], [435, 107, 0.72],
-      [940, 106, 0.92], [964, 109, 0.74], [1185, 112, 0.88], [1212, 110, 0.72],
-    ]) {
-      drawPine(ctx, px, py, ps);
+    ctx.strokeStyle = '#ffffff88';
+    ctx.lineWidth = 1.5;
+    for (const { x, y } of coords) {
+      ctx.beginPath();
+      ctx.ellipse(x, y + 12, 30, 10, 0, 0, Math.PI);
+      ctx.stroke();
     }
-
-    // Small parchment rocky islets in the bottom corners
-    ctx.fillStyle = '#cbb892';
-    ctx.beginPath();
-    ctx.moveTo(0, HEIGHT);
-    ctx.lineTo(0, HEIGHT - 48);
-    ctx.quadraticCurveTo(95, HEIGHT - 64, 175, HEIGHT - 28);
-    ctx.quadraticCurveTo(220, HEIGHT - 12, 265, HEIGHT);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(WIDTH, HEIGHT);
-    ctx.lineTo(WIDTH, HEIGHT - 54);
-    ctx.quadraticCurveTo(WIDTH - 120, HEIGHT - 68, WIDTH - 210, HEIGHT - 24);
-    ctx.quadraticCurveTo(WIDTH - 250, HEIGHT - 10, WIDTH - 285, HEIGHT);
-    ctx.closePath();
-    ctx.fill();
-
-    // Center sea stylized ukiyo-e waves & delicate kanji watermark
-    drawWaveCrest(ctx, 290, 316, 1.05, 1);
-    drawWaveCrest(ctx, 990, 312, 1.0, -1);
-
-    ctx.save();
-    ctx.fillStyle = 'rgba(244, 236, 214, 0.14)';
-    ctx.font = '700 48px "Noto Serif JP", Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('波 路', 655, 308);
-    ctx.font = '600 11px system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(244, 236, 214, 0.34)';
-    ctx.fillText('COASTAL VOYAGE · KAMAKURA TO EDO BAY', 655, 342);
-    ctx.restore();
-
-    // 3. Draw the smooth coastal sea-route path connecting all 41 stops
-    ctx.save();
-    // Wide translucent sea current band
-    ctx.beginPath();
-    ctx.moveTo(coords[0].x, coords[0].y);
-    for (let i = 1; i < coords.length; i++) {
-      const prev = coords[i - 1];
-      const curr = coords[i];
-      const mx = (prev.x + curr.x) / 2;
-      const my = (prev.y + curr.y) / 2;
-      ctx.quadraticCurveTo(prev.x, prev.y, mx, my);
-    }
-    const last = coords[coords.length - 1];
-    ctx.lineTo(last.x, last.y);
-    ctx.strokeStyle = 'rgba(244, 236, 214, 0.16)';
-    ctx.lineWidth = 14;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    traceRoute(ctx, coords, 0, coords.length - 1);
+    ctx.strokeStyle = '#fffdf4';
+    ctx.lineWidth = 11;
     ctx.stroke();
-
-    // Crisp dashed gold-parchment route line
-    ctx.setLineDash([7, 7]);
-    ctx.strokeStyle = 'rgba(248, 238, 208, 0.56)';
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = '#429ca7';
+    ctx.lineWidth = 6;
     ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // Subtle wooden frame border
-    ctx.strokeStyle = 'rgba(243, 233, 210, 0.24)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(6, 6, WIDTH - 12, HEIGHT - 12);
   }
 
   function drawStopIcon(ctx, kind, x, y, r) {
@@ -381,17 +138,7 @@
       ctx.lineTo(-7, -9);
       ctx.stroke();
     } else if (kind === 'dolphin') {
-      // Leaping dolphin arc
-      ctx.beginPath();
-      ctx.moveTo(-8, 4);
-      ctx.quadraticCurveTo(-2, -9, 7, -2);
-      ctx.quadraticCurveTo(2, -1, -2, 5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(6, -2);
-      ctx.lineTo(10, 1);
-      ctx.stroke();
+      ctx.fill(new Path2D('M-8 4 Q-6 -3 -3 -4 L-4 -8 Q0 -8 2 -5 Q7 -5 9 0 L12 2 Q9 3 6 1 Q3 -1 1 0 L2 4 L-2 1 Q-5 2 -6 5 L-5 9 L-9 6 L-12 6 Z'));
     } else if (kind === 'octopus') {
       // Octopus dome + tentacles
       ctx.beginPath();
@@ -408,15 +155,7 @@
         ctx.stroke();
       }
     } else if (kind === 'whale') {
-      // Breaching whale tail fluke
-      ctx.beginPath();
-      ctx.moveTo(0, 7);
-      ctx.lineTo(0, 0);
-      ctx.quadraticCurveTo(-4, -7, -9.5, -5.5);
-      ctx.quadraticCurveTo(-4.5, -1.5, 0, 1.5);
-      ctx.quadraticCurveTo(4.5, -1.5, 9.5, -5.5);
-      ctx.quadraticCurveTo(4, -7, 0, 0);
-      ctx.fill();
+      ctx.fill(new Path2D('M-3 7 Q-1 2 -6 0 Q-10 -1 -11 -7 Q-4 -8 0 -3 Q4 -8 11 -7 Q10 -1 6 0 Q1 2 3 7 Z'));
     } else if (kind === 'sacred') {
       // Vermilion-accented Torii gate
       ctx.lineWidth = 2.1;
@@ -469,7 +208,13 @@
     ctx.lineWidth = isLegal ? 2.4 : 1.8;
     ctx.stroke();
 
-    // Label inside pier badge
+    ctx.fillStyle = '#edbb73';
+    for (const dx of [-21, 17]) {
+      ctx.fillRect(x + dx, y - 19, 4, 38);
+      ctx.strokeStyle = '#785130';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + dx, y - 19, 4, 38);
+    }
     ctx.fillStyle = '#fbf7ec';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -507,7 +252,7 @@
   function drawRegularStop(ctx, coord, state, isLegal, isHovered, pulse) {
     const stop = coord.stop;
     const spec = NamijiRules.STOP_TYPES[stop.kind];
-    const r = 17.5;
+    const r = 21;
     const occ = NamijiRules.occupantsAt(state, coord.index);
     const hasDouble = state.doubleStopsEnabled && stop.double;
 
@@ -541,7 +286,7 @@
       ctx.stroke();
 
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.font = '800 9px system-ui, sans-serif';
+      ctx.font = '800 11px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('×2', sec.x, sec.y + 0.5);
@@ -553,6 +298,12 @@
       ctx.arc(coord.x, coord.y, r + 5 + pulse * 3.5, 0, Math.PI * 2);
       ctx.fillStyle = isHovered ? 'rgba(254, 240, 138, 0.38)' : 'rgba(250, 204, 21, 0.24)';
       ctx.fill();
+      ctx.shadowColor = '#ffae00';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = isHovered ? '#c84231' : '#cb8110';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
     }
 
     // Stop drop shadow
@@ -566,8 +317,13 @@
     ctx.arc(coord.x, coord.y, r, 0, Math.PI * 2);
     ctx.fillStyle = spec.color;
     ctx.fill();
-    ctx.strokeStyle = isLegal ? (isHovered ? '#ffffff' : '#fde047') : '#f3e9d2';
-    ctx.lineWidth = isLegal ? (isHovered ? 3.2 : 2.5) : 1.8;
+    const glaze = ctx.createLinearGradient(0, coord.y - r, 0, coord.y + r);
+    glaze.addColorStop(0, '#ffffff3b');
+    glaze.addColorStop(1, '#10284455');
+    ctx.fillStyle = glaze;
+    ctx.fill();
+    ctx.strokeStyle = '#fffdf4';
+    ctx.lineWidth = 3;
     ctx.stroke();
 
     // Inner parchment ring
@@ -577,7 +333,9 @@
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    drawStopIcon(ctx, stop.kind, coord.x, coord.y, r);
+    ctx.translate(coord.x, coord.y);
+    ctx.scale(1.3, 1.3);
+    drawStopIcon(ctx, stop.kind, 0, 0, 17);
     ctx.restore();
   }
 
@@ -603,39 +361,26 @@
     if (facingLeft) ctx.scale(-1, 1);
 
     // Wooden hull (traditional Japanese wasen fishing boat)
-    ctx.beginPath();
-    ctx.moveTo(-15, 2);
-    ctx.quadraticCurveTo(-11, 10, 0, 10);
-    ctx.quadraticCurveTo(12, 10, 17, 0);
-    ctx.lineTo(11, 3);
-    ctx.lineTo(-11, 3);
-    ctx.closePath();
-    ctx.fillStyle = player.color.hex;
-    ctx.fill();
-    ctx.strokeStyle = player.color.dark;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // Mast
-    ctx.strokeStyle = '#5a3b20';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-1, 2);
-    ctx.lineTo(-1, -18);
-    ctx.stroke();
-
-    // Curved paper sail
-    ctx.beginPath();
-    ctx.moveTo(-1, -16);
-    ctx.quadraticCurveTo(11, -11, 9, 0);
-    ctx.lineTo(-1, 0);
-    ctx.closePath();
-    ctx.fillStyle = player.color.sail;
-    ctx.fill();
-    ctx.strokeStyle = player.color.hex;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-
+    ctx.scale(1.18, 1.18);
+    const paint = (path, fill, stroke = '#52351f') => {
+      const shape = new Path2D(path);
+      ctx.fillStyle = fill;
+      ctx.fill(shape);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = stroke;
+      ctx.stroke(shape);
+    };
+    ctx.shadowColor = '#14384988';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 3;
+    paint('M-18 -2 Q0 4 20 -4 L11 8 Q0 11 -12 7 Z', '#b96c37');
+    ctx.shadowBlur = ctx.shadowOffsetY = 0;
+    paint('M-17 -2 Q0 3 19 -4 L16 0 Q0 7 -15 1Z', '#ffda89');
+    paint('M-3 0 V-25 H-1 V0Z', '#714528');
+    paint('M-3 -24 L-17 -22 L-12 -19 L-16 -16 L-3 -17Z', player.color.hex, player.color.dark);
+    paint('M-1 -22 Q14 -19 13 -3 L-1 -2Z', player.color.sail, player.color.dark);
+    paint('M-1 -22 Q12 -19 13 -4 L10 -4 Q10 -16 -1 -19Z', player.color.hex, player.color.hex);
+    paint('M-5 -14 L-14 -3 H-5Z', player.color.hex, player.color.dark);
     ctx.restore();
 
     // Seat badge on sail (always upright, never mirrored)
@@ -643,7 +388,7 @@
     ctx.font = '800 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(player.seat + 1), facingLeft ? -3.5 : 3.5, -7);
+    ctx.fillText(String(player.seat + 1), facingLeft ? -5 : 5, -11);
 
     ctx.restore();
   }
@@ -659,14 +404,21 @@
     let startTime = performance.now();
     let boatVisuals = new Map(); // seat -> { x, y, fromX, fromY, toX, toY, t0 }
     let dpr = 1;
+    const board = new Image();
+    board.onload = () => {
+      bgCanvas = null;
+      schedule();
+    };
+    board.src = 'assets/namiji/board.webp';
 
     function ensureBg() {
       if (bgCanvas) return bgCanvas;
       bgCanvas = document.createElement('canvas');
-      bgCanvas.width = WIDTH;
-      bgCanvas.height = HEIGHT;
+      bgCanvas.width = WIDTH * 2;
+      bgCanvas.height = HEIGHT * 2;
       const bctx = bgCanvas.getContext('2d');
-      paintStaticBackground(bctx, coords);
+      bctx.scale(2, 2);
+      paintStaticBackground(bctx, coords, board);
       return bgCanvas;
     }
 
@@ -733,7 +485,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
 
-      ctx.drawImage(ensureBg(), 0, 0);
+      ctx.drawImage(ensureBg(), 0, 0, WIDTH, HEIGHT);
 
       const pulse = 0.5 + 0.5 * Math.sin((now - startTime) / 360);
       const activePlayer = state.players[state.turn];
@@ -742,11 +494,7 @@
       if (canAct && hoveredStop !== null && legalSet.has(hoveredStop) && activePlayer) {
         const startIdx = activePlayer.stop;
         ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(coords[startIdx].x, coords[startIdx].y);
-        for (let i = startIdx + 1; i <= hoveredStop; i++) {
-          ctx.lineTo(coords[i].x, coords[i].y);
-        }
+        traceRoute(ctx, coords, startIdx, hoveredStop);
         ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
         ctx.lineWidth = 4.5;
         ctx.lineCap = 'round';
@@ -792,7 +540,7 @@
             animating = true;
           }
         }
-        const facingLeft = p.stop >= 21;
+        const facingLeft = p.stop >= 22;
         drawBoat(ctx, vis.x, vis.y, p, !state.over && p.seat === state.turn, facingLeft);
       }
 
@@ -912,6 +660,7 @@
       },
       request: schedule,
       destroy() {
+        board.onload = null;
         if (animFrame !== null) cancelAnimationFrame(animFrame);
         animFrame = null;
         resizeObs?.disconnect();

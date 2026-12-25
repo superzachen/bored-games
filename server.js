@@ -75,6 +75,16 @@ for (const name of trekkingArt) {
   STATIC_FILES.set('/' + file, { file, type: 'image/webp' });
 }
 
+const namijiArt = [
+  'board', 'tabletop', 'boat-deck', 'sacred-rock', 'shrimp', 'crab',
+  ...Object.entries({ dolphin: 3, octopus: 4, whale: 5 }).flatMap(([animal, length]) =>
+    Array.from({ length }, (_, i) => `panorama-${animal}-${i + 1}`)),
+];
+for (const name of namijiArt) {
+  const file = `assets/namiji/${name}.webp`;
+  STATIC_FILES.set('/' + file, { file, type: 'image/webp' });
+}
+
 // Bind each deployed worker to the exact public files it can serve offline.
 // This also makes browsers notice updates when only a game script changed.
 function buildWorker() {

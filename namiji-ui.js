@@ -56,46 +56,21 @@
     return `<svg class="namiji-fish-svg" viewBox="0 0 50 44" width="${size}" height="${Math.round(size * 0.88)}" aria-hidden="true">${shape}<title>${esc(col.name)} ${esc(sp.name)}</title></svg>`;
   }
 
-  function panoramaStripSvg(kind, earned, length) {
+  function panoramaStrip(kind, earned) {
     const spec = R.PANORAMAS[kind];
-    const cards = [];
-    for (let i = 0; i < length; i++) {
-      const has = i < earned;
-      const vp = spec.cardValues[i];
-      let motif = '';
-      if (kind === 'dolphin') {
-        const arcY = [24, 15, 22][i] || 20;
-        motif = `<path d="M4 ${arcY + 8} Q18 ${arcY - 12} 32 ${arcY + 4} Q22 ${arcY + 2} 14 ${arcY + 9} Z" fill="${has ? '#e0f7ff' : 'rgba(245,238,220,0.22)'}"/>`;
-      } else if (kind === 'octopus') {
-        const cx = 18;
-        const cy = 17 + (i % 2) * 3;
-        motif = `<circle cx="${cx}" cy="${cy}" r="6" fill="${has ? '#f3e8ff' : 'rgba(245,238,220,0.22)'}"/><path d="M11 ${cy + 5} Q14 ${cy + 14} 9 ${cy + 16} M18 ${cy + 6} Q18 ${cy + 15} 21 ${cy + 16} M25 ${cy + 5} Q23 ${cy + 14} 28 ${cy + 16}" stroke="${has ? '#e9d5ff' : 'rgba(245,238,220,0.22)'}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-      } else {
-        const whalePart = i === 0
-          ? `<path d="M8 24 Q20 12 34 15 L34 27 Q18 28 8 24 Z" fill="${has ? '#dbeafe' : 'rgba(245,238,220,0.22)'}"/>`
-          : i === length - 1
-            ? `<path d="M2 20 Q16 20 26 11 Q21 20 28 28 Q16 24 2 23 Z" fill="${has ? '#dbeafe' : 'rgba(245,238,220,0.22)'}"/>`
-            : `<path d="M2 16 Q18 11 34 17 L34 27 Q18 29 2 26 Z" fill="${has ? '#dbeafe' : 'rgba(245,238,220,0.22)'}"/>`;
-        motif = whalePart;
-      }
-      cards.push(`
-        <span class="namiji-pano-card${has ? ' is-earned' : ''}" style="--pano-color:${spec.color}" title="${esc(spec.name)} #${i + 1}: ${vp} VP">
-          <svg viewBox="0 0 36 36" aria-hidden="true">
-            <rect x="0" y="0" width="36" height="36" rx="4" fill="${has ? spec.color : 'rgba(13,27,42,0.45)'}"/>
-            <path d="M0 29 Q9 25 18 29 T36 29 L36 36 L0 36 Z" fill="rgba(255,255,255,0.16)"/>
-            ${motif}
-          </svg>
-          <span class="namiji-pano-vp">${vp}</span>
-        </span>`);
-    }
-    return cards.join('');
+    return spec.cardValues.map((vp, i) => `
+      <span class="namiji-pano-card${i < earned ? ' is-earned' : ''}" title="${esc(spec.name)} #${i + 1}: ${vp} VP">
+        <img src="assets/namiji/panorama-${kind}-${i + 1}.webp" alt="">
+        <span class="namiji-pano-vp">${vp}</span>
+      </span>`).join('');
   }
 
   function crustaceanTokenHtml(token) {
-    if (token.kind === 'crab') {
-      return `<span class="namiji-crust-token is-crab" title="Crab (hazard)">🦀 <b>Crab</b></span>`;
-    }
-    return `<span class="namiji-crust-token is-shrimp" title="${token.value} VP Shrimp">🦐 <b>+${token.value}</b></span>`;
+    const crab = token.kind === 'crab';
+    const kind = crab ? 'crab' : 'shrimp';
+    return `<span class="namiji-crust-token is-${kind}" title="${crab ? 'Crab (hazard)' : token.value + ' VP Shrimp'}">
+      <img src="assets/namiji/${kind}.webp" alt=""><b>${crab ? 'Crab' : '+' + token.value}</b>
+    </span>`;
   }
 
   function playTransitionSfx(prevLast, nextLast, overChanged) {
@@ -386,7 +361,7 @@
         const offline = ctx.online && onlineEntry && !onlineEntry.connected;
         return `
           <button type="button" class="namiji-seat${isTurn ? ' is-turn' : ''}${isViewing ? ' is-viewing' : ''}" data-act="view-seat" data-seat="${p.seat}">
-            <span class="namiji-seat-hull" style="background:${p.color.hex}">${p.seat + 1}</span>
+            <span class="namiji-seat-hull" style="background:${p.color.dark}">${p.seat + 1}</span>
             <span class="namiji-seat-info">
               <span class="namiji-seat-top">
                 <strong>${esc(seatName(p.seat))}${isMe ? ' (you)' : ''}${offline ? ' · off' : ''}</strong>
@@ -468,7 +443,7 @@
           const spec = R.STOP_TYPES[st.kind];
           return `<button type="button" class="namiji-stop-chip" data-act="sail" data-stop="${idx}" style="--chip-color:${spec.color}">
             <span class="namiji-chip-dot"></span>
-            <span><b>${esc(spec.short)}</b> · ${esc(st.name)}</span>
+            <span><b>${esc(spec.short)}</b> ${esc(st.name)}</span>
           </button>`;
         }).join('');
         bodyEl.innerHTML = `
@@ -654,7 +629,7 @@
           if (fish) {
             const col = colorSpec(fish.color);
             const sp = speciesSpec(fish.species);
-            inner = `${fishSvg(fish, 42)}<span class="namiji-cell-tag" style="background:${col.hex}">${col.letter}·${sp.glyph}</span>`;
+            inner = `${fishSvg(fish, 42)}<span class="namiji-cell-tag">${col.letter}·${sp.glyph}</span>`;
           } else if (isHover && isPlacing && activeFish) {
             inner = `<span class="namiji-ghost">${fishSvg(activeFish, 38)}</span>`;
           }
@@ -691,7 +666,7 @@
       }
       cellsHtml.push(`<span class="namiji-line-corner" aria-hidden="true">VP</span>`);
 
-      wrapEl.innerHTML = `<div class="namiji-rack-grid">${cellsHtml.join('')}</div>`;
+      wrapEl.innerHTML = `<div class="namiji-rack-grid" style="--hull:${player.color.hex}">${cellsHtml.join('')}</div>`;
     }
 
     function renderPanoramas(state) {
@@ -714,7 +689,7 @@
               <small>${earned}/${spec.length}</small>
               <span class="namiji-bonus-pill${holder === seat ? ' is-mine' : holder !== null ? ' is-taken' : ''}">${esc(bonusLabel)}</span>
             </div>
-            <div class="namiji-pano-strip">${panoramaStripSvg(key, earned, spec.length)}</div>
+            <div class="namiji-pano-strip">${panoramaStrip(key, earned)}</div>
           </div>`;
       }).join('');
     }
