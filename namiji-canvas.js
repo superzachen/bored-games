@@ -3,62 +3,77 @@
   const WIDTH = 1360;
   const HEIGHT = 620;
 
+  // March clockwise by distance, not angle: equal angles crowd the two
+  // narrow ends of an ellipse. Leave an unsailed channel between the ports.
+  const bay = { x: WIDTH / 2, y: 363, rx: 551, ry: 178 };
+  const harbors = {
+    // Plaque and midpoint of the inlaid mooring row, on the inside shore.
+    0:  { plaque: [245, 318], row: [430, 330] },
+    8:  { plaque: [599, 239], row: [599, 286] },
+    16: { plaque: [1020, 287], row: [976, 334] },
+    24: { plaque: [1020, 439], row: [976, 392] },
+    32: { plaque: [599, 487], row: [599, 440] },
+    40: { plaque: [245, 408], row: [430, 396] },
+  };
+
   function buildStopCoords(route) {
-    // Follow the painted bay, keeping the cliffs and mountain clear.
-    const points = [
-      [103,400],[163,386],[215,352],[253,303],[287,251],[335,214],[393,199],[454,205],
-      [516,222],[573,244],[632,253],[693,246],[750,223],[805,198],[865,187],[925,198],
-      [975,236],[1007,289],[1042,339],[1096,372],[1157,383],[1217,401],[1250,449],[1206,491],
-      [1145,501],[1085,492],[1027,474],[969,454],[909,443],[848,446],[790,466],[735,492],
-      [676,509],[615,512],[555,501],[497,479],[439,460],[378,456],[318,468],[262,493],[205,517],
-    ];
+    const { x, y, rx, ry } = bay;
+    const step = Math.PI / 512;
+    const lengths = [0];
+    for (let i = 1; i <= 1024; i++) {
+      const mid = (i - 0.5) * step;
+      lengths.push(lengths[i - 1] + step * Math.hypot(rx * Math.sin(mid), ry * Math.cos(mid)));
+    }
+    const portGap = 148;
+    const spacing = (lengths.at(-1) - portGap) / (route.length - 1);
+    let i = 1;
     return route.map((stop, index) => {
-      const [x, y] = points[index];
-      // Angle companion rings away from plaques and the tight eastern turn.
-      if (index === 1) return { index, stop, x, y, nx: -0.32, ny: 0.95 };
-      if (index === 25) return { index, stop, x, y, nx: -0.35, ny: -0.94 };
-      if (index === 19 || index === 20) return { index, stop, x, y, nx: 0, ny: -1 };
-      if (index === 21) return { index, stop, x, y, nx: 0.6, ny: -0.8 };
-      if (index === 22) return { index, stop, x, y, nx: 1, ny: 0 };
-      return { index, stop, x, y, nx: 0, ny: Math.sign(22 - index) };
+      const distance = portGap / 2 + index * spacing;
+      while (lengths[i] < distance) i++;
+      const fraction = (distance - lengths[i - 1]) / (lengths[i] - lengths[i - 1]);
+      const angle = Math.PI + (i - 1 + fraction) * step;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      const normal = Math.hypot(cos / rx, sin / ry);
+      return {
+        index, stop, angle, x: x + rx * cos, y: y + ry * sin,
+        nx: cos / rx / normal, ny: sin / ry / normal,
+      };
     });
   }
 
   function secondarySlotPos(coord) {
-    return {
-      x: coord.x + coord.nx * 46,
-      y: coord.y + coord.ny * 46,
-    };
+    return { x: coord.x + coord.nx * 51, y: coord.y + coord.ny * 51 };
   }
 
-  function boatPosition(coord, slot, totalAtStop, stopKind) {
-    if (stopKind === 'start' || stopKind === 'dock' || stopKind === 'finish') {
-      // Arrange up to 5 moored boats neatly at the harbor/dock berth.
-      // Slot 0 = front-most arrival; higher slot = further back (departs first).
-      const count = Math.max(1, totalAtStop);
-      const offset = (slot - (count - 1) / 2) * 38;
-      const isTop = coord.index < 20;
-      const dir = isTop ? -1 : 1; // higher slot sits slightly further back along approach
-      return {
-        x: coord.x + offset * dir + (coord.index === 16 ? 42 : 0),
-        y: coord.y + (isTop ? -74 : 62),
-      };
+  function boatPosition(coord, slot, count) {
+    const harbor = harbors[coord.index];
+    if (harbor) {
+      const [x, y] = harbor.row;
+      const offset = ((count - 1) / 2 - slot) * 49;
+      return { x: x + (coord.index < 20 ? offset : -offset), y };
     }
-    if (slot === 1) {
-      const sec = secondarySlotPos(coord);
-      return { x: sec.x, y: sec.y - 2 };
-    }
-    return { x: coord.x, y: coord.y - 2 };
+    return slot === 1 ? secondarySlotPos(coord) : coord;
   }
 
   function traceRoute(ctx, coords, start, end) {
     ctx.beginPath();
-    ctx.moveTo(coords[start].x, coords[start].y);
-    for (let i = start; i < end; i++) {
-      const a = coords[i], b = coords[i + 1];
-      const prev = coords[i - 1] || a, next = coords[i + 2] || b;
-      ctx.bezierCurveTo(a.x + (b.x - prev.x) / 6, a.y + (b.y - prev.y) / 6,
-        b.x - (next.x - a.x) / 6, b.y - (next.y - a.y) / 6, b.x, b.y);
+    ctx.ellipse(bay.x, bay.y, bay.rx, bay.ry, 0, coords[start].angle, coords[end].angle);
+  }
+
+  function drawCurrents(ctx, coords) {
+    // Paired brush strokes just inside the track point along its tangent.
+    for (let i = 2; i < coords.length; i += 4) {
+      const { x, y, nx, ny } = coords[i];
+      ctx.save();
+      ctx.translate(x - 41 * nx, y - 41 * ny);
+      ctx.rotate(Math.atan2(nx, -ny));
+      const wake = new Path2D('M-11 -7 Q-5 -2 0 0 Q-5 2 -11 7 L-6 0 Z M-2 -7 Q6 -2 12 0 Q6 2 -2 7 L4 0 Z');
+      ctx.strokeStyle = '#fffdf5cc';
+      ctx.lineWidth = 2;
+      ctx.stroke(wake);
+      ctx.fillStyle = '#306f74';
+      ctx.fill(wake);
+      ctx.restore();
     }
   }
 
@@ -86,6 +101,7 @@
     ctx.strokeStyle = '#528e92';
     ctx.lineWidth = 3;
     ctx.stroke();
+    drawCurrents(ctx, coords);
   }
 
   // One 32-unit engraving per station. Solid cuts and hairlines are shared
@@ -190,29 +206,23 @@
     disc(ctx, radius - 3, null, ink + '80', 1.25);
   }
 
-  // Each plaque faces into open water, clear of adjacent double berths.
-  const plaqueCenters = {
-    0: [82, 451], 8: [489, 291], 16: [915, 288],
-    24: [1145, 445], 32: [676, 448], 40: [226, 448],
-  };
-
   function drawHarbor(ctx, coord, state) {
     const { x, y, stop } = coord;
     // Keep each inlay centered beneath its boat as the harbor fills.
     const boats = NamijiRules.occupantsAt(state, coord.index);
     for (const boat of boats) {
-      const berth = boatPosition(coord, boat.slot, boats.length, stop.kind);
+      const berth = boatPosition(coord, boat.slot, boats.length);
       ctx.save();
-      ctx.translate(berth.x, berth.y + 5);
-      disc(ctx, 17, '#fdfbf5cc', '#9e7441', 1.5);
-      disc(ctx, 15, '#58958d45', '#7a6047aa');
+      ctx.translate(berth.x, berth.y);
+      disc(ctx, 23, '#fdfbf5cc', '#9e7441', 1.5);
+      disc(ctx, 20, '#58958d45', '#7a6047aa');
       ctx.restore();
     }
 
     ctx.save();
     ctx.font = 'bold 13px Georgia, serif';
     const half = Math.ceil(ctx.measureText(stop.name).width / 2) + 10;
-    const [px, py] = plaqueCenters[coord.index];
+    const [px, py] = harbors[coord.index].plaque;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(px, py);
@@ -256,8 +266,9 @@
     const { x, y, stop } = coord;
     const crest = crests[stop.kind] || crests.dock;
     const double = state.doubleStopsEnabled && stop.double;
-    const secondOpen = double && legal && NamijiRules.occupantsAt(state, coord.index).length === 1;
-    if (plaqueCenters[coord.index]) drawHarbor(ctx, coord, state);
+    const occupied = NamijiRules.occupantsAt(state, coord.index).length;
+    const secondOpen = double && legal && occupied === 1;
+    if (harbors[coord.index]) drawHarbor(ctx, coord, state);
     if (double) {
       const sec = secondarySlotPos(coord);
       ctx.save();
@@ -273,68 +284,85 @@
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.translate(sec.x, sec.y);
-      porcelain(ctx, 12, crest.ink, secondOpen, hovered && secondOpen);
-      disc(ctx, 4, crest.ink + '28', crest.ink);
+      porcelain(ctx, occupied === 2 ? 23 : 12, crest.ink, secondOpen, hovered && secondOpen);
+      if (occupied < 2) disc(ctx, 4, crest.ink + '28', crest.ink);
       ctx.restore();
     }
     ctx.save();
-    ctx.translate(x, y - (hovered ? 3 : legal && !secondOpen ? 1 : 0));
+    ctx.translate(x, y - (hovered && !occupied ? 3 : legal && !secondOpen ? 1 : 0));
     porcelain(ctx, 24, crest.ink, legal && !secondOpen, hovered && !secondOpen);
-    drawCrest(ctx, crest);
+    if (!occupied || harbors[coord.index]) drawCrest(ctx, crest);
     ctx.restore();
   }
 
-  function drawBoat(ctx, x, y, player, isActive, facingLeft) {
+  // A front-facing carved miniature stays upright throughout the voyage.
+  // The outermost points of the prow and finial fit within a 22-unit radius.
+  function drawBoat(ctx, x, y, player, isActive) {
+    const { hex, dark, sail } = player.color;
     ctx.save();
     ctx.translate(x, y);
-
-    // Subtle water ripple under boat
-    ctx.beginPath();
-    ctx.ellipse(0, 9, 17, 5.5, 0, 0, Math.PI * 2);
-    ctx.fillStyle = isActive ? 'rgba(253, 224, 71, 0.36)' : 'rgba(232, 245, 250, 0.22)';
-    ctx.fill();
-
-    if (isActive) {
-      ctx.beginPath();
-      ctx.ellipse(0, 9, 20, 7.5, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = '#c48d39';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    ctx.save();
-    if (facingLeft) ctx.scale(-1, 1);
-
-    // Wooden hull (traditional Japanese wasen fishing boat)
-    ctx.scale(1.18, 1.18);
-    const paint = (path, fill, stroke = '#52351f') => {
-      const shape = new Path2D(path);
-      ctx.fillStyle = fill;
-      ctx.fill(shape);
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = stroke;
-      ctx.stroke(shape);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    const paint = (d, fill, edge, width = 1) => {
+      const path = new Path2D(d);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill(path);
+      }
+      if (edge) {
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = width;
+        ctx.stroke(path);
+      }
     };
-    ctx.shadowColor = '#14384988';
-    ctx.shadowBlur = 5;
-    ctx.shadowOffsetY = 3;
-    paint('M-18 -2 Q0 4 20 -4 L11 8 Q0 11 -12 7 Z', '#b96c37');
-    ctx.shadowBlur = ctx.shadowOffsetY = 0;
-    paint('M-17 -2 Q0 3 19 -4 L16 0 Q0 7 -15 1Z', '#ffda89');
-    paint('M-3 0 V-25 H-1 V0Z', '#714528');
-    paint('M-3 -24 L-17 -22 L-12 -19 L-16 -16 L-3 -17Z', player.color.hex, player.color.dark);
-    paint('M-1 -22 Q14 -19 13 -3 L-1 -2Z', player.color.sail, player.color.dark);
-    paint('M-1 -22 Q12 -19 13 -4 L10 -4 Q10 -16 -1 -19Z', player.color.hex, player.color.hex);
-    paint('M-5 -14 L-14 -3 H-5Z', player.color.hex, player.color.dark);
-    ctx.restore();
+    const bevel = (shade, light) => {
+      const g = ctx.createLinearGradient(-20, 0, 20, 0);
+      g.addColorStop(0, shade);
+      g.addColorStop(0.48, light);
+      g.addColorStop(1, shade);
+      return g;
+    };
 
-    // Seat badge on sail (always upright, never mirrored)
-    ctx.fillStyle = player.color.dark;
-    ctx.font = '800 10px system-ui, sans-serif';
+    if (isActive) disc(ctx, 21.5, '#fce6a4', '#bc8329', 1.6);
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 17, 6, 0, 0, 2 * Math.PI);
+    ctx.fillStyle = '#17494d38';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffffda';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Hinoki keel, enamel strake, then the inset planked deck.
+    const rim = '#57351f';
+    ctx.save();
+    ctx.shadowColor = '#133c4277';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 3;
+    paint('M-20 6 Q0 1 20 6 Q17 14 10 17 Q0 19 -10 17 Q-17 14 -20 6Z',
+      bevel('#94502a', '#ffce81'), rim, 1.4);
+    ctx.restore();
+    paint('M-19 8 Q0 13 19 8 L15 13 Q0 18 -15 13Z', bevel(dark, hex), dark, 0.8);
+    paint('M-20 5 Q0 1 20 5 Q0 15 -20 5Z', bevel('#c08244', '#ffe4ab'), rim, 1.4);
+    paint('M-13 5 L-11 7 M-8 5 L-7 8 M-3 5 V9 M3 5 V9 M8 5 L7 8 M13 5 L11 7', null, '#996035', 0.75);
+
+    // Lacquered yard and round brass mast cap above a bowed square sail.
+    paint('M-16 5 L-11 -14 M16 5 L11 -14', null, '#805938', 0.9);
+    paint('M0 -19 V7 M-13 -15 H13', null, rim, 2);
+    paint('M-11 -15 Q0 -14 11 -15 Q15 -6 11 3 Q0 1 -11 3 Q-15 -6 -11 -15Z',
+      bevel('#dbbf92', sail), dark, 1.2);
+    paint('M-9 -12 Q-11 -6 -9 1 M9 -12 Q11 -6 9 1', null, '#af864d70', 0.8);
+    paint('M-11 -15 Q0 -14 11 -15 L12 -12 Q0 -11 -12 -12Z', hex);
+    paint('M-11 1 Q0 -1 11 1', null, hex, 1.5);
+    ctx.save();
+    ctx.translate(0, -18.5);
+    disc(ctx, 1.9, '#ecc16a', rim);
+    ctx.restore();
+    ctx.translate(0, -6);
+    disc(ctx, 5.8, hex, dark, 0.8);
+    ctx.fillStyle = '#fffdf5';
+    ctx.font = 'bold 9px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(player.seat + 1), facingLeft ? -5 : 5, -11);
-
+    ctx.fillText(String(player.seat + 1), 0, 0.6);
     ctx.restore();
   }
 
@@ -369,8 +397,10 @@
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return false;
       const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
-      const targetW = Math.round(rect.width * dpr);
-      const targetH = Math.round(rect.height * dpr);
+      // Integral multiples of 68:31 keep both backing-store axes at one scale.
+      const units = Math.ceil(rect.width * dpr / 68);
+      const targetW = units * 68;
+      const targetH = units * 31;
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
@@ -381,7 +411,7 @@
     function targetBoatPos(s, player) {
       const coord = coords[player.stop];
       const occ = NamijiRules.occupantsAt(s, player.stop);
-      return boatPosition(coord, player.slot, occ.length, coord.stop.kind);
+      return boatPosition(coord, player.slot, occ.length);
     }
 
     function updateState(nextState, nextCanAct) {
@@ -426,7 +456,8 @@
       const ctx = canvas.getContext('2d');
       ctx.save();
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
+      const scale = canvas.width / WIDTH;
+      ctx.scale(scale, scale);
 
       ctx.drawImage(ensureBg(), 0, 0, WIDTH, HEIGHT);
 
@@ -477,8 +508,7 @@
             animating = true;
           }
         }
-        const facingLeft = p.stop >= 22;
-        drawBoat(ctx, vis.x, vis.y, p, !state.over && p.seat === state.turn, facingLeft);
+        drawBoat(ctx, vis.x, vis.y, p, !state.over && p.seat === state.turn);
       }
 
       // Hover tooltip pill near hovered stop
@@ -532,7 +562,7 @@
       let best = null;
       let bestDist = 34;
       for (const c of coords) {
-        const plaque = plaqueCenters[c.index];
+        const plaque = harbors[c.index]?.plaque;
         if (plaque && Math.abs(pt.x - plaque[0]) < 48 && Math.abs(pt.y - plaque[1]) < 14) return c.index;
         const d1 = Math.hypot(pt.x - c.x, pt.y - c.y);
         if (d1 < bestDist) {
