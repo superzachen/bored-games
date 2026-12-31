@@ -32,7 +32,7 @@
 
   function boatPosition(c, slot, count) {
     if (!c.harbor) return slot === 1 ? secondarySlotPos(c) : c;
-    const offset = ((count - 1) / 2 - slot) * 28;
+    const offset = ((count - 1) / 2 - slot) * 34;
     return { x: c.x + c.ny * offset, y: c.y - c.nx * offset };
   }
 
@@ -303,9 +303,9 @@
     for (const [mark, stack] of stacks) {
       const [x, y] = scorePoint(mark);
       // Center the complete silhouette, including the four exposed rims at five players.
-      const base = y + (stack.length - 1) * 1.45 - 0.7;
-      oval(ctx, x + 0.5, base + 3.5, 14, 8.1, '#18334144');
-      stack.forEach((p, i) => ctx.drawImage(piece(p, 'disc').canvas, x - 16, base - i * 2.9 - 16, 32, 32));
+      const base = y + (stack.length - 1) * 1.55 - 0.8;
+      oval(ctx, x + 0.5, base + 4.2, 16.5, 9.6, '#18334144');
+      stack.forEach((p, i) => ctx.drawImage(piece(p, 'disc').canvas, x - 19, base - i * 3.1 - 19, 38, 38));
     }
   }
 
@@ -320,15 +320,15 @@
       ctx.fillText(c.stop.name,0, c.py < 500 ? 45 : -36);
       if (legal) {
         ctx.fillStyle = hovered ? '#ffe195' : '#fff1c2';
-        ctx.fillRect(-69,-30,138,60);
+        ctx.fillRect(-84,-30,168,60);
       }
       const half = (NamijiRules.boats(state).length - 1) / 2;
       for (let i = -half; i <= half; i++) {
         ctx.fillStyle = c.stop.kind === 'dock' ? '#e44930' : '#be8053';
-        ctx.fillRect(i*28-5,-24,10,48);
+        ctx.fillRect(i*34-5,-24,10,48);
         ctx.fillStyle = '#ffffff80';
-        ctx.fillRect(i*28-4,-23,2,45);
-        ctx.fillRect(i*28-2,16,4,4);
+        ctx.fillRect(i*34-4,-23,2,45);
+        ctx.fillRect(i*34-2,16,4,4);
       }
     } else {
       const crest = crests[c.stop.kind];
@@ -427,15 +427,23 @@
   }
 
   function drawBoat(ctx, x, y, player, isActive, berth, state) {
+    const sprite = piece(player, 'boat', player === state.neutral).canvas;
+    const size = berth ? 54 : (state.doubleStopsEnabled ? 72 : 86);
+    const half = size / 2;
     ctx.save();
     ctx.translate(x, y);
-    // Keep sails upright even on diagonal piers (28 units between berth centers).
-    if (berth) ctx.scale(0.5, 0.5);
-    oval(ctx, 0, 0, berth ? 26 : 20, berth ? 26 : 20,
-      isActive ? '#ffe899' : '#e4f5f5', isActive ? '#d18b19' : '#527d87', isActive ? 2 : 1);
-    // Neighboring double stations are only 43.4 units apart on either axis.
-    if (state.doubleStopsEnabled && !berth) ctx.scale(0.81, 0.81);
-    ctx.drawImage(piece(player, 'boat', player === state.neutral).canvas, -28, -28, 56, 56);
+    if (isActive) {
+      ctx.shadowColor = 'rgba(245, 184, 46, 0.92)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.drawImage(sprite, -half, -half, size, size);
+    }
+    ctx.shadowColor = 'rgba(16, 36, 49, 0.44)';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 4;
+    ctx.drawImage(sprite, -half, -half, size, size);
     ctx.restore();
   }
 
