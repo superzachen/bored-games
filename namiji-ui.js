@@ -152,7 +152,8 @@
               <p class="namiji-status" data-part="status" role="status"></p>
             </div>
           </div>
-          <div class="namiji-controls">
+          <button type="button" class="namiji-menu" data-act="menu" aria-expanded="false" aria-controls="namiji-controls">Options</button>
+          <div class="namiji-controls" id="namiji-controls">
             <div class="namiji-room-chip" data-part="room-chip" hidden></div>
             <label class="namiji-players-label" data-part="players-wrap" hidden>
               <span>Players</span>
@@ -164,8 +165,8 @@
               </select>
             </label>
             <button type="button" class="button button-outline namiji-btn" data-act="open-rules">Rules</button>
-            <button type="button" class="button button-outline namiji-btn" data-act="sound" aria-pressed="true">🔊</button>
-            <button type="button" class="button button-outline namiji-btn" data-act="fullscreen">⛶</button>
+            <button type="button" class="button button-outline namiji-btn" data-act="sound" aria-label="Game sound" aria-pressed="true">🔊</button>
+            <button type="button" class="button button-outline namiji-btn" data-act="fullscreen" aria-label="Toggle fullscreen">⛶</button>
             <button type="button" class="button button-outline namiji-btn" data-act="restart">Restart</button>
             <button type="button" class="icon-button namiji-close" data-act="exit" aria-label="Close Namiji">×</button>
           </div>
@@ -177,6 +178,12 @@
           <section class="namiji-board-panel" aria-label="Coastal sea route board">
             <div class="namiji-board-frame">
               <canvas class="namiji-canvas" data-part="board-canvas" aria-label="Namiji coastal route"></canvas>
+            </div>
+            <div class="namiji-tools" role="group" aria-label="Board view">
+              <button data-act="camera" data-view="out" aria-label="Zoom out">−</button>
+              <button data-act="camera" data-view="in" aria-label="Zoom in">+</button>
+              <button data-act="camera" data-view="fit">Fit</button>
+              <button data-act="camera" data-view="boat" aria-label="Focus active boat">Boat</button>
             </div>
             <div class="namiji-legend">
               ${['line', 'net', 'trap', 'dolphin', 'octopus', 'whale', 'offering', 'sacred', 'dock'].map(kind =>
@@ -204,6 +211,7 @@
 
             <section class="namiji-panel namiji-log-panel" aria-label="Voyage log">
               <div class="namiji-panel-head"><h3>Voyage Log</h3></div>
+              <span class="namiji-log-supplies namiji-sub" data-part="log-supplies"></span>
               <ul class="namiji-log" data-part="log"></ul>
             </section>
           </aside>
@@ -235,6 +243,10 @@
           </div>
         </section>
 
+        <div class="namiji-tabs" role="group" aria-label="Boat details">
+          ${[['roster','Players'],['pano','Panoramas'],['secrets','Cards'],['log','Log']].map(([key,label]) =>
+            `<button data-act="panel" data-panel="${key}" aria-expanded="false">${label}</button>`).join('')}
+        </div>
         <div class="namiji-handoff" data-part="handoff" hidden>
           <div class="namiji-handoff-card">
             <p class="namiji-eyebrow">LOCAL PASS-AND-PLAY</p>
@@ -426,12 +438,13 @@
           const spec = R.STOP_TYPES[st.kind];
           return `<button type="button" class="namiji-stop-chip" data-act="sail" data-stop="${idx}">
             ${crestSvg(st.kind)}
-            <span><b>${esc(spec.short)}</b> ${esc(st.name)}</span>
+            <span><b>${esc(st.kind === 'dock' ? st.name : spec.short)}</b> ${st.kind === 'dock' ? '' : esc(st.name)}</span>
           </button>`;
         }).join('');
         bodyEl.innerHTML = `
-          <p class="namiji-prompt">${state.movingNeutral ? 'Move Neutral (gold). No station rewards.' : 'Choose an open station.'}</p>
-          ${!R.boats(state).some(b => b.stop) ? button('reverse', (state.clockwise ? 'Clockwise' : 'Counterclockwise') + ' · Reverse') : ''}
+          ${state.movingNeutral ? '<p class="namiji-prompt">Move Neutral (gold). No station rewards.</p>' : ''}
+          ${!R.boats(state).some(b => b.stop) ? button('reverse', 'Reverse route') : ''}
+          <button class="namiji-picker" data-act="picker" aria-expanded="false">Destinations</button>
           <div class="namiji-stop-list">${chips}</div>`;
         return;
       }
@@ -698,8 +711,8 @@
       } else {
         const activeName = seatName(state.turn);
         const phaseLabels = {
-          sail: 'Choose a coastal stop',
-          place_fish: 'Place fish on 3×4 rack',
+          sail: 'Choose a stop',
+          place_fish: 'Place catch',
           angle: 'Take one Fish', berth: 'Choose a Dock slot', whale: 'Choose a section',
           wind: 'Float another Offering?', talisman: 'Search or draw?',
           trap: 'Haul crustacean trap',
@@ -719,6 +732,7 @@
       const netCount = state.netDeckCount ?? state.netDeck.length;
       const sacredCount = state.sacredRockDeckCount ?? state.sacredRockDeck.length;
       bagsEl.textContent = `Fish: ${fishBagCount} · Trap: ${trapCount} · Nets: ${netCount} · Sacred: ${sacredCount}`;
+      part('log-supplies').textContent = bagsEl.textContent;
       doubleTag.textContent = state.neutral
         ? 'Gold: Neutral · ' + R.route(state)[state.neutral.stop].name
         : state.doubleStopsEnabled ? 'Double slots active' : 'Single slots';
@@ -752,6 +766,13 @@
       renderPanoramas(state);
       renderSecretsAndUpgrades(state);
       board.update(state, canAct);
+      const actions = container.querySelector('.namiji-action-panel');
+      if (actions.dataset.phase !== state.phase && canAct && state.phase !== 'sail'
+          && matchMedia('(max-width: 959px)').matches) {
+        const target = state.phase === 'place_fish' ? container.querySelector('.namiji-rack-panel') : actions;
+        target.scrollIntoView({ block: state.phase === 'place_fish' ? 'center' : 'nearest', behavior: 'instant' });
+      }
+      actions.dataset.phase = state.phase;
     }
 
     // Delegated interactions
@@ -761,6 +782,26 @@
       const act = btn.dataset.act;
       if (localHandoffOpen && !['reveal-turn','exit','restart'].includes(act)) return;
 
+      if (act === 'camera') {
+        board.camera(btn.dataset.view);
+        return;
+      }
+      if (act === 'panel') {
+        const expand = btn.getAttribute('aria-expanded') !== 'true';
+        for (const tab of container.querySelectorAll('[data-act="panel"]')) {
+          const active = tab === btn && expand;
+          tab.setAttribute('aria-expanded', String(active));
+          container.querySelector('.namiji-' + tab.dataset.panel + '-panel').classList.toggle('is-expanded', active);
+        }
+        if (expand) btn.parentElement.scrollIntoView({ block: 'start' });
+        return;
+      }
+      if (act === 'menu' || act === 'picker') {
+        const expand = btn.getAttribute('aria-expanded') !== 'true';
+        btn.setAttribute('aria-expanded', String(expand));
+        if (expand && act === 'picker') btn.nextElementSibling.scrollIntoView({ block: 'nearest' });
+        return;
+      }
       if (act === 'open-rules') {
         part('rules-modal').hidden = false;
         return;
@@ -779,6 +820,7 @@
         return;
       }
       if (act === 'restart') {
+        board.camera('fit');
         localHandoffOpen = false;
         localRevealedSeat = 0;
         lastRevision = -1;

@@ -353,7 +353,7 @@
     function syncSize() {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return false;
-      const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+      const dpr = Math.max(2, window.devicePixelRatio || 1);
       const targetW = Math.ceil(rect.width * dpr);
       const targetH = targetW;
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -361,6 +361,34 @@
         canvas.height = targetH;
       }
       return true;
+    }
+
+    // Camera offsets are in viewport units. Render into a fixed DPR backing
+    // store, not a CSS-scaled bitmap or a giant offscreen zoom surface.
+    const fit = { z: 1, x: 0, y: 0 };
+    let view = fit, goal = fit, transition = null;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    function moveCamera(z, x, y, animate = false) {
+      goal = { z, x: clamp(x, WIDTH * (1-z), 0), y: clamp(y, HEIGHT * (1-z), 0) };
+      transition = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? { from: view, start: performance.now() } : null;
+      if (!transition) view = goal;
+      canvas.dataset.zoom = z.toFixed(2);
+      handleLeave();
+      schedule();
+    }
+    function zoom(factor, anchor, destination = anchor, animate = false) {
+      const z = clamp(goal.z * factor, 1, 2.6);
+      moveCamera(z, destination.x - (anchor.x - goal.x) * z / goal.z,
+        destination.y - (anchor.y - goal.y) * z / goal.z, animate);
+    }
+    function camera(action) {
+      if (action === 'fit') moveCamera(1, 0, 0, true);
+      else if (action === 'boat') {
+        const p = targetBoatPos(state, NamijiRules.mover(state));
+        const z = Math.max(2.2, goal.z);
+        moveCamera(z, 500 - z * p.x, 500 - z * p.y, true);
+      } else zoom(action === 'in' ? 1.3 : 1 / 1.3, { x: 500, y: 500 }, undefined, true);
     }
 
     function targetBoatPos(s, player) {
@@ -380,9 +408,7 @@
         ? NamijiRules.legalMoves(state, state.turn)
         : [];
       legalSet = new Set(legal);
-      if (hoveredStop !== null && !legalSet.has(hoveredStop)) {
-        // Still allow hovering any stop for inspection
-      }
+      if (prevState !== state || state.phase !== 'sail') handleLeave();
 
       if (state) {
         const now = performance.now();
@@ -417,7 +443,17 @@
       const scale = canvas.width / WIDTH;
       ctx.scale(scale, scale);
 
-      ctx.drawImage(ensureBg(), 0, 0, WIDTH, HEIGHT);
+      if (transition) {
+        const { from, start } = transition;
+        const t = clamp((now - start) / 180, 0, 1);
+        const mix = key => goal[key] + (from[key] - goal[key]) * (1-t) ** 3;
+        view = { z: mix('z'), x: mix('x'), y: mix('y') };
+        if (t === 1) transition = null;
+      }
+      ctx.translate(view.x, view.y);
+      ctx.scale(view.z, view.z);
+      if (view.z === 1) ctx.drawImage(ensureBg(), 0, 0, WIDTH, HEIGHT);
+      else paintStaticBackground(ctx, coords, board);
 
       drawWhirlpoolOfferings(ctx, state);
       drawScores(ctx, state);
@@ -478,10 +514,16 @@
         const spec = NamijiRules.STOP_TYPES[c.stop.kind];
         const label = `${c.stop.name} · ${spec.label}${legalSet.has(hoveredStop) ? ' (Sail here)' : ''}`;
         ctx.save();
-        ctx.font = '700 12px system-ui, sans-serif';
+        // Keep the tooltip in CSS pixels even on a phone at Fit.
+        const size = canvas.clientWidth;
+        const ratio = canvas.width / size;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.font = '700 13px system-ui, sans-serif';
         const tw = ctx.measureText(label).width + 20;
-        const tx = Math.max(tw / 2 + 12, Math.min(WIDTH - tw / 2 - 12, c.x));
-        const ty = c.y > 300 ? c.y - 48 : c.y + 48;
+        const tx = clamp((c.x * view.z + view.x) * size / WIDTH, tw/2 + 6, size - tw/2 - 6);
+        const anchorY = (c.y * view.z + view.y) * size / HEIGHT;
+        const gap = 22 + 22 * size * view.z / HEIGHT;
+        const ty = clamp(anchorY + (anchorY > size/2 ? -gap : gap), 18, size - 18);
         ctx.fillStyle = 'rgba(13, 27, 42, 0.92)';
         ctx.beginPath();
         ctx.roundRect(tx - tw / 2, ty - 14, tw, 28, 8);
@@ -498,7 +540,7 @@
 
       ctx.restore();
 
-      if (animating) {
+      if (animating || transition) {
         animFrame = requestAnimationFrame(draw);
       }
     }
@@ -508,7 +550,7 @@
       animFrame = requestAnimationFrame(draw);
     }
 
-    function pointToLogical(clientX, clientY) {
+    function viewportPoint(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
       return {
@@ -518,8 +560,9 @@
     }
 
     function stopAtPoint(clientX, clientY) {
-      const pt = pointToLogical(clientX, clientY);
-      if (!pt) return null;
+      const point = viewportPoint(clientX, clientY);
+      if (!point) return null;
+      const pt = { x: (point.x-view.x)/view.z, y: (point.y-view.y)/view.z };
       let best = null;
       let bestDist = 34;
       for (const c of coords) {
@@ -545,30 +588,61 @@
       return best;
     }
 
+    const pointers = new Map();
+    let drag = false;
+    function gesture() {
+      const [a,b = a] = pointers.values();
+      return { x: (a.x+b.x)/2, y: (a.y+b.y)/2, distance: Math.hypot(a.x-b.x,a.y-b.y) };
+    }
+    function handleDown(event) {
+      if (event.button !== 0) return;
+      canvas.setPointerCapture(event.pointerId);
+      const point = viewportPoint(event.clientX, event.clientY);
+      pointers.set(event.pointerId, { ...point, start: point });
+      drag = pointers.size > 1;
+      if (transition) moveCamera(view.z, view.x, view.y);
+      if (drag) handleLeave();
+    }
     function handleMove(event) {
+      const old = pointers.get(event.pointerId);
+      if (old) {
+        const next = viewportPoint(event.clientX, event.clientY);
+        if (!drag && Math.hypot(next.x-old.start.x,next.y-old.start.y) * canvas.clientWidth / WIDTH < 5) return;
+        drag = true;
+        const before = gesture();
+        pointers.set(event.pointerId, next);
+        const after = gesture();
+        zoom(before.distance ? after.distance / before.distance : 1, before, after);
+        return;
+      }
+      if (event.pointerType === 'touch') return;
       const idx = stopAtPoint(event.clientX, event.clientY);
       if (idx !== hoveredStop) {
         hoveredStop = idx;
-        canvas.style.cursor = idx !== null && legalSet.has(idx) ? 'pointer' : 'default';
+        canvas.style.cursor = legalSet.has(idx) ? 'pointer' : '';
         onHover?.(idx);
         schedule();
       }
     }
-
     function handleLeave() {
+      canvas.style.cursor = '';
       if (hoveredStop !== null) {
         hoveredStop = null;
-        canvas.style.cursor = 'default';
         onHover?.(null);
         schedule();
       }
     }
-
-    function handleClick(event) {
+    function handleUp(event) {
+      if (!pointers.delete(event.pointerId) || drag || event.type !== 'pointerup') return;
       const idx = stopAtPoint(event.clientX, event.clientY);
-      if (idx !== null && legalSet.has(idx)) {
-        onSelect?.(idx);
-      }
+      if (legalSet.has(idx)) onSelect?.(idx);
+    }
+    function wheel(event) {
+      if (!event.deltaY || (goal.z === 1 && event.deltaY > 0) || (goal.z === 2.6 && event.deltaY < 0)) return;
+      event.preventDefault();
+      const delta = event.deltaY * (event.deltaMode ? 16 : 1);
+      const anchor = viewportPoint(event.clientX, event.clientY);
+      zoom(Math.exp(-delta * 0.003), anchor, anchor, true);
     }
 
     const resizeObs = typeof ResizeObserver === 'function'
@@ -576,14 +650,20 @@
       : null;
     resizeObs?.observe(canvas);
 
-    canvas.addEventListener('pointermove', handleMove);
-    canvas.addEventListener('pointerleave', handleLeave);
-    canvas.addEventListener('click', handleClick);
+    // Leave single-finger page scrolling native at Fit; claim two-finger gestures.
+    function touchstart(event) {
+      if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+    }
+    const events = { touchstart, pointerdown: handleDown, pointermove: handleMove, pointerup: handleUp,
+      pointercancel: handleUp, lostpointercapture: handleUp, pointerleave: handleLeave, wheel };
+    for (const [type, fn] of Object.entries(events)) canvas.addEventListener(type, fn, { passive: false });
+    canvas.dataset.zoom = '1.00';
 
     return {
       width: WIDTH,
       height: HEIGHT,
       coords,
+      camera,
       update: updateState,
       setHover(idx) {
         if (hoveredStop !== idx) {
@@ -597,9 +677,7 @@
         if (animFrame !== null) cancelAnimationFrame(animFrame);
         animFrame = null;
         resizeObs?.disconnect();
-        canvas.removeEventListener('pointermove', handleMove);
-        canvas.removeEventListener('pointerleave', handleLeave);
-        canvas.removeEventListener('click', handleClick);
+        for (const [type, fn] of Object.entries(events)) canvas.removeEventListener(type, fn);
       },
     };
   }

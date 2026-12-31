@@ -126,14 +126,102 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
     await host.click('#namiji-stage [data-act="close-rules"]');
     assert.equal(await host.run(`document.querySelector('#namiji-stage [data-part="rules-modal"]').hidden`), true);
 
-    // Inspect the previous player's public rack after the turn advances.
-    // Place a Net vertically as a single token. Player 1 will steer Neutral after Player 2.
-    await host.click('#namiji-stage [data-act="sail"][data-stop="14"]');
-    await host.click('#namiji-stage [data-act="rotate"]');
+    // Compact layouts use the dialog as their sole scroll surface.
+    const compact = async (width, height) => {
+      await viewport(host, width, height, width < 960);
+      await host.wait(`innerWidth === ${width} && innerHeight === ${height}`);
+      const metrics = await host.run(`(() => {
+        const stage = document.querySelector('#namiji-stage');
+        const canvas = stage.querySelector('canvas');
+        const rect = canvas.getBoundingClientRect();
+        const targets = [...stage.querySelectorAll('button, select')].filter(el => el.offsetWidth);
+        return {
+          overflow: Math.max(stage.scrollWidth-stage.clientWidth, stage.parentElement.scrollWidth-stage.parentElement.clientWidth),
+          board: rect.width, square: Math.abs(rect.width-rect.height),
+          clipped: targets.filter(el => el.scrollWidth > el.clientWidth+1 || el.offsetHeight < 40 || el.offsetWidth < 40)
+            .map(el => el.outerHTML.slice(0,120)),
+          nested: [...stage.querySelectorAll('.namiji-action-body,.namiji-roster,.namiji-secrets')]
+            .some(el => el.scrollHeight > el.clientHeight+1),
+          action: stage.querySelector('.namiji-action-panel').getBoundingClientRect().top,
+          boardBottom: rect.bottom,
+        };
+      })()`);
+      assert.ok(metrics.overflow <= 0 && metrics.square < 1, JSON.stringify(metrics));
+      assert.ok(metrics.board >= Math.min(width-24, 530), JSON.stringify(metrics));
+      assert.deepEqual(metrics.clipped, [], 'Tap targets at ' + width);
+      assert.equal(metrics.nested, false);
+      if (width < 960) assert.ok(metrics.action >= metrics.boardBottom);
+    };
+    for (const [w,h] of [[1280,720],[1024,768],[768,1024],[390,844],[360,740]]) await compact(w,h);
+    const clickAct = act => host.click('#namiji-stage [data-act="' + act + '"]');
+    await clickAct('menu');
+    await compact(360,740);
+    await clickAct('menu');
+    for (const key of ['roster','pano','secrets','log']) {
+      const selector = '#namiji-stage [data-panel="' + key + '"]';
+      await host.click(selector);
+      assert.equal(await host.run(`document.querySelectorAll('#namiji-stage .is-expanded').length`),1);
+      await compact(360,740);
+      await host.click(selector);
+    }
+    await clickAct('picker');
+    await compact(360,740);
+    await clickAct('picker');
+    await host.run("document.querySelector('#namiji-stage').closest('dialog').scrollTop = 0");
+    const camera = async view => {
+      await host.click('#namiji-stage [data-view="' + view + '"]');
+      await delay(230);
+    };
+    const zoom = () => host.run("Number(document.querySelector('.namiji-canvas').dataset.zoom)");
+    await camera('boat');
+    assert.ok(await zoom() >= 2);
+    await camera('out');
+    assert.ok(await zoom() < 2);
+    await camera('in');
+    await camera('fit');
+    assert.equal(await zoom(),1);
+
+    const boardRect = () => host.run("document.querySelector('.namiji-canvas').getBoundingClientRect().toJSON()");
+    const phone = await boardRect();
+    const x = phone.x + phone.width/2, y = phone.y + phone.height/2;
+    await host.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
+    const touch = (type, points) => host.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+    await touch('touchStart',[{x:x-35,y},{x:x+35,y}]);
+    await touch('touchMove',[{x:x-80,y},{x:x+80,y}]);
+    await touch('touchEnd',[]);
+    assert.ok(await zoom() > 1);
+    await camera('fit');
+    await host.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+    await compact(1024,768);
+    await delay(100);
+    const rect = await boardRect();
+    const mouse = (type, opts) => host.send('Input.dispatchMouseEvent',{
+      type, x:rect.left+rect.width/2, y:rect.top+rect.height/2, ...opts
+    });
+    await mouse('mouseWheel',{deltaX:0,deltaY:-1000});
+    await host.wait("document.querySelector('.namiji-canvas').dataset.zoom === '2.60'");
+    await delay(250);
+    // Drag to the upper-left limit. A drag must not dispatch a sail.
+    const start = { x:rect.left+10, y:rect.top+10, button:'left',buttons:1 };
+    const end = { x:rect.right-10, y:rect.bottom-10, button:'left' };
+    await mouse('mousePressed',start);
+    await mouse('mouseMoved',{...end,buttons:1});
+    await mouse('mouseReleased',end);
+    // Select Net #14 using its transformed center, not the destination button.
+    const net = await host.run('NamijiCanvas.buildStopCoords(NamijiRules.ROUTE,false)[14]');
+    const point = {x:rect.left+rect.width*net.x*2.6/1000,y:rect.top+rect.height*net.y*2.6/1000,button:'left'};
+    await mouse('mousePressed',{...point,buttons:1});
+    await mouse('mouseReleased',point);
+    await host.wait("!!document.querySelector('#namiji-stage [data-act=rotate]')");
+    await compact(360,740);
+    await camera('fit');
+    await clickAct('rotate');
     await host.click('#namiji-stage [data-act="rack-cell"][data-row="0"][data-col="0"]');
+    await host.click('#namiji-stage [data-panel="roster"]');
     await host.click('#namiji-stage [data-act="view-seat"][data-seat="0"]');
     assert.equal(await host.run(`document.querySelectorAll('#namiji-stage .namiji-cell.has-fish[data-col="0"]').length`), 2);
     await host.wait(`document.querySelector('#namiji-stage [data-part="status"]').textContent.includes('Player 2')`);
+    await clickAct('picker');
 
     // Player 2 chooses privately before handing off to Player 1.
     await host.click('#namiji-stage [data-act="sail"][data-stop="8"]');
@@ -151,8 +239,8 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
     await host.wait(`innerWidth === 390 && innerHeight === 844`);
     const mobileMetrics = await host.run(`(() => {
       const stage = document.querySelector('#namiji-stage');
-      const main = stage.querySelector('.namiji-main').getBoundingClientRect();
-      const bottom = stage.querySelector('.namiji-bottom').getBoundingClientRect();
+      const main = stage.querySelector('.namiji-action-panel').getBoundingClientRect();
+      const bottom = stage.querySelector('.namiji-rack-panel').getBoundingClientRect();
       const canvas = stage.querySelector('.namiji-canvas').getBoundingClientRect();
       return {
         horizontalOverflow: document.documentElement.scrollWidth - window.innerWidth,
