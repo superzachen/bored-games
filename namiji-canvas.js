@@ -221,25 +221,91 @@
     }
   }
 
+  // Small supersampled pieces shared by the board and dashboard.
+  const pieces = new Map();
+  function piece(player, kind, neutral = false) {
+    const key = `${kind}:${neutral ? 'neutral' : player.color.id}`;
+    if (!pieces.has(key)) {
+      const marker = kind === 'disc';
+      const size = marker ? 32 : 56;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size * 5;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(5, 5);
+      ctx.translate(size / 2, size / 2);
+      if (marker) paintDisc(ctx, player.color);
+      else paintWasen(ctx, neutral ? null : player.color);
+      pieces.set(key, { canvas });
+    }
+    return pieces.get(key);
+  }
+
+  function pieceIcon(player, kind, neutral = false) {
+    const sprite = piece(player, kind, neutral);
+    sprite.url ??= sprite.canvas.toDataURL();
+    return `<img class="namiji-${kind}-icon" alt="" src="${sprite.url}">`;
+  }
+
+  function gradient(ctx, x, y, dx, dy, ...colors) {
+    const g = ctx.createLinearGradient(x, y, dx, dy);
+    colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+    return g;
+  }
+
+  function ink(ctx, path, fill, stroke, width = 0.5) {
+    const shape = typeof path === 'string' ? new Path2D(path) : path;
+    if (fill) { ctx.fillStyle = fill; ctx.fill(shape); }
+    if (stroke) { ctx.lineWidth = width; ctx.strokeStyle = stroke; ctx.stroke(shape); }
+  }
+
+  function oval(ctx, x, y, rx, ry, ...style) {
+    const path = new Path2D();
+    path.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
+    ink(ctx, path, ...style);
+  }
+
+  function kamon(ctx, x, y, radius, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(radius, radius);
+    oval(ctx, 0, 0, 1, 1, null, color, 0.12);
+    for (let i = 0; i < 5; i++) {
+      oval(ctx, 0, -0.5, 0.24, 0.32, color);
+      ctx.rotate(Math.PI * 2 / 5);
+    }
+    oval(ctx, 0, 0, 0.12, 0.12, color);
+    ctx.restore();
+  }
+
+  function paintDisc(ctx, { hex, dark, sail }) {
+    const gold = gradient(ctx, -9, -5, 9, 6, '#fffbd8', '#cf9141', '#fff4ae', '#cd8530');
+    oval(ctx, 0, 2.8, 13.5, 8.9, '#30150e60');
+    ink(ctx, 'M-13 -1A13 8.6 0 0 0 13 -1V2A13 8.6 0 0 1 -13 2Z',
+      gradient(ctx, -13, 0, 13, 0, dark, hex, hex, dark, hex, dark), '#291822', 0.65);
+    oval(ctx, 0, -1, 13, 8.6, gradient(ctx, -4, -10, 2, 8, sail, hex, hex, dark), dark, 0.7);
+    oval(ctx, 0, -1, 12.6, 8.25, null, '#fff3bf99', 0.35);
+    oval(ctx, 0, -1, 10.4, 6.7, null, gold, 0.7);
+    oval(ctx, 0, -1, 9.2, 5.9, null, gold, 0.25);
+    ctx.translate(0, -1);
+    ctx.scale(1, 0.68);
+    kamon(ctx, 0, 0, 5.6, gold);
+    ink(ctx, 'M-11 -3Q-8 -12 5 -10Q-6 -9 -11 -3', '#ffffffa8');
+  }
+
   function drawScores(ctx, state) {
     const stacks = new Map();
     for (const p of state.players) {
       const score = state.scores?.[p.seat]?.total ?? NamijiRules.visibleScore(p);
       const mark = (score % 100 + 100) % 100;
+      if (!stacks.has(mark)) stacks.set(mark, []);
+      stacks.get(mark).push(p);
+    }
+    for (const [mark, stack] of stacks) {
       const [x, y] = scorePoint(mark);
-      const level = stacks.get(mark) || 0;
-      stacks.set(mark, level + 1);
-      ctx.save();
-      // Fan tied discs inward, away from the next score.
-      const shift = level * (mark % 25 === 0 ? 6 : 8);
-      const dx = x === 20 ? shift : x === 980 ? -shift : 0;
-      const dy = y === 20 ? shift : y === 980 ? -shift : 0;
-      ctx.translate(x + dx, y + dy);
-      disc(ctx,13,p.color.dark,'white');
-      ctx.translate(0,-3);
-      disc(ctx,12,paints[p.seat],p.color.dark);
-      disc(ctx,9,null,'#ffffff99');
-      ctx.restore();
+      // Center the complete silhouette, including the four exposed rims at five players.
+      const base = y + (stack.length - 1) * 1.45 - 0.7;
+      oval(ctx, x + 0.5, base + 3.5, 14, 8.1, '#18334144');
+      stack.forEach((p, i) => ctx.drawImage(piece(p, 'disc').canvas, x - 16, base - i * 2.9 - 16, 32, 32));
     }
   }
 
@@ -292,34 +358,84 @@
     ctx.restore();
   }
 
-  function drawBoat(ctx, x, y, player, isActive, berth) {
+  function paintWasen(ctx, color) {
+    const { hex, dark } = color || { hex: '#788c94', dark: '#344555' };
+    const timber = color ? '#542c20' : '#38363a';
+    const wood = color ? ['#fff0b6', '#db9247', '#965023', '#572e20']
+      : ['#eee7d4', '#afa89d', '#736864', '#423d40'];
+    const brass = gradient(ctx, 0, 4, 2, 9, '#fff6b7', '#da972c', '#985320');
+    const paint = gradient(ctx, -16, 2, 20, 0, dark, hex, hex, dark);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    const path = (...args) => ink(ctx, ...args);
+    const line = (d, stroke, width) => path(d, null, stroke, width);
+
+    // Waterline, reflected light and trailing foam.
+    const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    shade.addColorStop(0, '#102431ca');
+    shade.addColorStop(1, '#15344400');
     ctx.save();
-    ctx.translate(x,y);
-    if (berth) ctx.rotate(berth.angle + Math.PI / 2);
-    if (isActive) {
-      ctx.fillStyle = '#ffd25a';
-      ctx.beginPath();
-      ctx.ellipse(0,0,28,15,0,0,Math.PI*2);
-      ctx.fill();
+    ctx.translate(-1, 18);
+    ctx.scale(27, 7);
+    oval(ctx, 0, 0, 1, 1, shade);
+    ctx.restore();
+    line('M-26 13Q-6 18 21 12Q7 21 -25 23M-20 20Q-8 21 7 18', '#f4ffffce', 1);
+    line('M-24 17L-13 18M-9 24Q8 22 14 18', '#cff7ff', 0.6);
+
+    // Hinoki strakes, painted sheer and open foredeck.
+    path('M-23 7Q-5 16 25 3Q20 14 10 18Q-6 22 -18 16Z', gradient(ctx, 0, 10, 1, 20, ...wood), timber, 1.2);
+    line('M-19 14Q1 22 19 12', wood[0], 0.55);
+    path('M-22 9Q0 17 24 5L21 10Q1 21 -20 13Z', paint, dark);
+    path('M-23 7Q-10 1 25 3Q6 18 -23 7', gradient(ctx, 0, 4, 0, 12, ...wood), timber, 1.2);
+    line('M-20 7Q-7 10 20 5M-17 8Q-3 12 16 7', timber, 0.45);
+    for (const x of [-15, -9, -3, 4, 11]) {
+      line(`M${x} 5l4 ${x > 8 ? 3 : 5}`, timber, 1.9);
+      line(`M${x} 5l4 ${x > 8 ? 3 : 5}`, wood[0], 1);
     }
-    const hull = new Path2D('M-22 -8 Q8 -18 24 0 Q8 18 -22 8 Q-18 0 -22 -8Z');
-    ctx.shadowColor = '#142d4999';
-    ctx.shadowBlur = 7;
-    ctx.shadowOffsetY = 5;
-    ctx.fillStyle = player.color.dark;
-    ctx.fill(hull);
-    ctx.shadowColor = 'transparent';
-    ctx.translate(0,-3);
-    ctx.fillStyle = paints[player.seat];
-    ctx.fill(hull);
-    ctx.strokeStyle = '#ffffffac';
-    ctx.lineWidth = 1.5;
-    ctx.stroke(hull);
-    ctx.fillStyle = player.color.dark;
-    ctx.fill(new Path2D('M-14 -5 Q5 -9 16 0 Q5 9 -14 5Z'));
-    ctx.fillStyle = player.color.sail;
-    ctx.fillRect(-8,-6,4,12);
-    ctx.fillRect(3,-5,4,10);
+    line('M-23 7Q4 18 25 3', '#2d1d20', 1.7);
+    line('M-23 6.6Q4 17.6 25 2.6', wood[0], 0.65);
+    path('M19 6L26 1L24 7L20 10Z', brass, timber, 0.7);
+    line('M21 6L24 4', '#fff7c2', 0.8);
+
+    // Spar, stays, split pennant and stern lantern.
+    line('M-20 6L-4 -20L22 4', timber, 0.65);
+    path('M-5 9L-5 -23H-3.7L-2 9Z', wood[1], timber, 0.75);
+    path('M-5 -23C-10 -25 -13 -21 -22 -24L-18 -21L-21 -19C-14 -17 -11 -21 -5 -19Z', hex, dark, 0.75);
+    oval(ctx, -4.3, -24, 1.4, 1.5, '#ffd56b', timber);
+    line('M-18 7V-4H-14', timber, 1);
+    oval(ctx, -16, 1, 2.4, 3.3, gradient(ctx, -18, 0, -14, 0, '#d95225', '#ffe898', '#ba3820'), timber);
+    line('M-17 -2H-15M-17 4H-15', timber, 1);
+
+    // A bowed square sail with a dyed central panel and bamboo ribs.
+    const sail = new Path2D('M-14 -17Q-2 -16 10 -20Q19 -9 15 4Q4 9 -12 5Q-9 -6 -14 -17Z');
+    ctx.save();
+    ctx.clip(sail);
+    ink(ctx, sail, gradient(ctx, -12, 0, 17, -4, ...(color
+      ? ['#bd8d58', '#fff2cb', '#fffdf0', '#ffebbd', '#c59864']
+      : ['#809198', '#dfebeb', '#fff', '#d2ddd9', '#72838b'])));
+    path('M-11 -13Q1 -11 16 -17L19 -2Q3 5 -13 1Z', paint);
+    for (let i = 0; i < 5; i++) {
+      const y = -18 + i * 4.9;
+      path(`M-15 ${y}q16 4 33 -4v5q-17 8 -33 4Z`, gradient(ctx, 0, y, 0, y + 5, '#48251544', '#ffffff1a', '#fff8bf33'));
+      line(`M-15 ${y}q16 4 33 -4`, '#66381999', 0.53);
+      line(`M-15 ${y + 0.5}q16 4 33 -4`, '#fff6d4a8', 0.42);
+    }
+    kamon(ctx, 2, -5.5, 5.2, '#fff6db');
+    ctx.restore();
+    ink(ctx, sail, null, timber, 0.95);
+    line('M-15 -17Q-2 -16 11 -20', timber, 1.35);
+    line('M-14 -17Q-2 -16 10 -20', wood[0], 0.5);
+  }
+
+  function drawBoat(ctx, x, y, player, isActive, berth, state) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Keep sails upright even on diagonal piers (28 units between berth centers).
+    if (berth) ctx.scale(0.5, 0.5);
+    oval(ctx, 0, 0, berth ? 26 : 20, berth ? 26 : 20,
+      isActive ? '#ffe899' : '#e4f5f5', isActive ? '#d18b19' : '#527d87', isActive ? 2 : 1);
+    // Neighboring double stations are only 43.4 units apart on either axis.
+    if (state.doubleStopsEnabled && !berth) ctx.scale(0.81, 0.81);
+    ctx.drawImage(piece(player, 'boat', player === state.neutral).canvas, -28, -28, 56, 56);
     ctx.restore();
   }
 
@@ -505,7 +621,7 @@
             animating = true;
           }
         }
-        drawBoat(ctx, vis.x, vis.y, p, !state.over && p === activePlayer, coords[p.stop].harbor && coords[p.stop]);
+        drawBoat(ctx, vis.x, vis.y, p, !state.over && p === activePlayer, coords[p.stop].harbor, state);
       }
 
       // Hover tooltip pill near hovered stop
@@ -682,5 +798,5 @@
     };
   }
 
-  globalThis.NamijiCanvas = { WIDTH, HEIGHT, create, buildStopCoords, crestSvg };
+  globalThis.NamijiCanvas = { WIDTH, HEIGHT, create, buildStopCoords, crestSvg, pieceIcon };
 })();

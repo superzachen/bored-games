@@ -1,7 +1,7 @@
 // Responsive Japanese ukiyo-e tabletop UI for Namiji (local pass-and-play & live online rooms).
 (() => {
   const R = NamijiRules;
-  const { crestSvg } = NamijiCanvas;
+  const { crestSvg, pieceIcon } = NamijiCanvas;
 
   function esc(text) {
     return String(text ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -353,15 +353,15 @@
         const offline = ctx.online && onlineEntry && !onlineEntry.connected;
         return `
           <button type="button" class="namiji-seat${isTurn ? ' is-turn' : ''}${isViewing ? ' is-viewing' : ''}" data-act="view-seat" data-seat="${p.seat}">
-            <span class="namiji-seat-hull" style="background:${p.color.dark}">${p.seat + 1}</span>
+            ${pieceIcon(p, 'boat')}
             <span class="namiji-seat-info">
               <span class="namiji-seat-top">
                 <strong>${esc(seatName(p.seat))}${isMe ? ' (you)' : ''}${offline ? ' · off' : ''}</strong>
-                <span class="namiji-seat-vp">${score} VP</span>
+                <span class="namiji-seat-vp">${pieceIcon(p, 'disc')}${score} VP</span>
               </span>
               <span class="namiji-seat-meta">
-                <span>${esc(stop.name)}${stop.kind === 'dock' || stop.kind === 'start' ? ' · Slot ' + (p.slot + 1) : ''}</span>
-                <span>${crestSvg('line')}${fishCount}/12 · ${crestSvg('offering')}${p.offeringsRemaining} · ${crestSvg('trap')}${p.crustaceanScore} · ${crestSvg('sacred')}${secretCount}</span>
+                <span>${stop.kind === 'start' ? 'Port' : esc(stop.name)}${stop.kind === 'dock' || stop.kind === 'start' ? ' · Slot ' + (p.slot + 1) : ''}</span>
+                <span>${crestSvg('line')}${fishCount}/12 ${crestSvg('offering')}${p.offeringsRemaining} ${crestSvg('trap')}${p.crustaceanScore} ${crestSvg('sacred')}${secretCount}</span>
               </span>
             </span>
           </button>`;
@@ -396,7 +396,7 @@
             const sacredTip = s.sacredItems.map((item) => `${item.name}: +${item.points}`).join(', ') || 'None';
             return `
               <tr class="${isWin ? 'is-winner' : ''}">
-                <td><span class="namiji-mini-dot" style="background:${p.color.hex}"></span>${esc(seatName(s.seat))}</td>
+                <td>${pieceIcon(p, 'disc')}${esc(seatName(s.seat))}</td>
                 <td>${s.fishRack}</td>
                 <td>${s.panoramas + s.panoramaBonuses}</td>
                 <td>${s.crustaceans}</td>
@@ -592,11 +592,7 @@
       wrapEl.innerHTML = `<div class="namiji-rack-grid" style="--hull:${player.color.hex};--hull-dark:${player.color.dark}">
         <div class="namiji-rack-prow" aria-label="${player.offeringsRemaining} of ${R.OFFERING_TOKENS_START} Offering tokens remaining">
           <div class="namiji-offering-slots">${offeringSlotsHtml}</div>
-          <svg class="namiji-rack-boat" aria-hidden="true" viewBox="0 0 40 70">
-            <path fill="currentColor" d="M20 2Q0 21 7 61Q20 66 33 61Q40 21 20 2"/>
-            <path fill="white" d="M20 11Q7 26 12 56H28Q33 26 20 11"/>
-            <path stroke="currentColor" stroke-width="4" d="M10 31H30M10 46H30"/>
-          </svg>
+          ${pieceIcon(player, 'boat')}
         </div>
         ${cellsHtml.join('')}</div>`;
     }
@@ -721,6 +717,7 @@
         };
         const isYourTurn = ctx.online ? ctx.online.seat - 1 === state.turn : true;
         statusEl.textContent = `${isYourTurn && ctx.online ? 'Your turn' : `${activeName}’s turn`} · ${state.movingNeutral ? 'Neutral · ' : ''}${phaseLabels[state.phase] || ''}`;
+        statusEl.insertAdjacentHTML('afterbegin', pieceIcon(R.mover(state), 'boat', state.movingNeutral));
       }
 
       const noticeMsg = ctx.notice?.textContent || '';

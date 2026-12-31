@@ -627,6 +627,8 @@ dialog p{color:var(--muted);font-size:13.5px}
 .namiji-legend span,.namiji-stop-chip b{color:var(--nm-ink)}
 .namiji-panel-head h3 .namiji-crest{width:24px;height:24px}
 .namiji-seat-meta .namiji-crest{margin-right:2px}
+.namiji-seat-meta span:last-child{white-space:nowrap}
+.namiji-seat-meta .namiji-crest:not(:first-child){margin-left:3px}
 .namiji-pano-meta .namiji-crest{width:18px;height:18px}
 .namiji-bags{margin-left:auto;color:#96352a;font-weight:650;font-size:11px}
 
@@ -637,13 +639,14 @@ dialog p{color:var(--muted);font-size:13.5px}
 .namiji-sub{font-size:11px;color:#455d63;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .namiji-sub.is-hot{color:#96352a;font-weight:800}
 
-.namiji-roster{display:grid;gap:4px}
+.namiji-roster{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .namiji-seat{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:5px 7px;border-radius:8px;background:#fffdf8;border:1px solid var(--nm-edge);color:var(--nm-ink);transition:border-color .14s,background .14s}
 .namiji-seat:hover{background:#dbefed;border-color:var(--nm-edge)}
 .namiji-seat.is-turn{border-color:var(--nm-edge);background:#e0f1ed;box-shadow:inset 4px 0 #c84231}
 .namiji-seat.is-viewing{outline:1.5px solid #208080}
-.namiji-seat-hull{display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;font-size:11.5px;font-weight:850;color:#fff;border:1.5px solid #fbf6ea}
-.namiji-seat-info{flex:1;min-width:0;display:grid;gap:1px}
+.namiji-boat-icon{width:38px;height:auto;flex:none;vertical-align:middle}
+.namiji-status .namiji-boat-icon{width:25px;margin:-4px 5px -3px 0}
+.namiji-seat-info{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
 .namiji-seat-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}
 .namiji-seat-top strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .namiji-seat-vp{color:#96352a;font-weight:800;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -693,7 +696,7 @@ dialog p{color:var(--muted);font-size:13.5px}
 .namiji-score-table th,.namiji-score-table td{padding:4px 4px;text-align:right;border-bottom:1px solid var(--nm-edge)}
 .namiji-score-table th:first-child,.namiji-score-table td:first-child{text-align:left}
 .namiji-score-table tr.is-winner{background:#e0f1ed;color:#96352a}
-.namiji-mini-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.namiji-disc-icon{width:19px;vertical-align:middle;margin-right:3px}
 
 /* Bottom Boat Dashboard */
 .namiji-bottom{grid-row:4;display:grid;grid-template-columns:minmax(300px,1.25fr) minmax(260px,1fr) minmax(240px,1fr);gap:8px;align-items:stretch}
@@ -705,7 +708,7 @@ dialog p{color:var(--muted);font-size:13.5px}
 .namiji-offering-slots{display:grid;grid-template-columns:1fr;gap:5px;width:100%;max-width:44px;justify-items:center}
 .namiji-offering-slot{width:17px;height:17px;border-radius:50%;background:white;box-shadow:inset 0 2px 4px #36779a40;border:1.5px solid #aaceda;position:relative;pointer-events:auto}
 .namiji-offering-slot.is-filled{background:radial-gradient(circle at 38% 35%,#fff5f8 0 24%,var(--hull) 28% 82%,var(--hull-dark,#3b2230) 100%);border-color:var(--hull-dark,#4a2b3d);box-shadow:0 2px 4px #1c3d5540,inset 0 0 0 1.5px #ffffffaa}
-.namiji-rack-boat{width:64%;max-width:34px;color:var(--hull);margin:auto 0 2px}
+.namiji-rack-prow .namiji-boat-icon{width:94%;max-width:50px;margin:auto 0 2px}
 .namiji-cell{position:relative;display:grid;place-items:center;padding:2px;border-radius:7px;border:1.5px solid #91bccc;background:white;transition:transform .1s,border-color .12s,box-shadow .12s}
 .namiji-cell.is-empty{background:repeating-linear-gradient(45deg,#def0f6 0 1px,transparent 1px 9px),repeating-linear-gradient(-45deg,#def0f6 0 1px,#fff 1px 9px)}
 .namiji-cell.is-target{cursor:pointer;border-color:#da9719;background:#fff7da;box-shadow:inset 0 0 0 1px #fde04744}
