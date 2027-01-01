@@ -17,40 +17,55 @@
     return R.SPECIES.find((s) => s.id === speciesId) || R.SPECIES[0];
   }
 
-  // Colorblind-friendly SVG fish silhouettes (4 distinct shapes x 4 distinct colors + color letter)
+  // Each species has its own outline and markings. Keep a second, non-color cue.
   function fishSvg(fish, size = 38) {
     const col = colorSpec(fish.color);
-    const sp = speciesSpec(fish.species);
-    let shape = '';
-    if (fish.species === 'bream') {
-      // Plump rounded Sea Bream (Tai)
-      shape = `
-        <path d="M10 22 C13 10, 29 9, 36 22 C29 35, 13 34, 10 22 Z" fill="${col.hex}" stroke="${col.stroke}" stroke-width="2"/>
-        <path d="M35 22 L45 13 L42 22 L45 31 Z" fill="${col.hex}" stroke="${col.stroke}" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M19 12 C23 7, 29 8, 31 13" fill="none" stroke="${col.stroke}" stroke-width="2" stroke-linecap="round"/>
-        <circle cx="17" cy="20" r="2.2" fill="#fbf7ec"/>
-        <circle cx="16.7" cy="20" r="1.1" fill="#1b1b1b"/>`;
-    } else if (fish.species === 'mackerel') {
-      // Sleek elongated torpedo Mackerel
-      shape = `
-        <path d="M5 22 C12 14, 29 14, 38 22 C29 30, 12 30, 5 22 Z" fill="${col.hex}" stroke="${col.stroke}" stroke-width="2"/>
-        <path d="M37 22 L46 14 L43 22 L46 30 Z" fill="${col.hex}" stroke="${col.stroke}" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M17 17 L20 22 M23 16 L26 22 M29 17 L31 22" stroke="${col.tint}" stroke-width="1.7" stroke-linecap="round"/>
-        <circle cx="12.5" cy="21" r="2" fill="#fbf7ec"/>
-        <circle cx="12.2" cy="21" r="1" fill="#1b1b1b"/>`;
-    } else if (fish.species === 'spiral') {
-      shape = `<path d="M10 14 C-2 40 41 45 41 21 S12 4 17 21 Q21 30 29 20" fill="none" stroke="${col.hex}" stroke-width="7" stroke-linecap="round"/>
-        <circle cx="10" cy="14" r="2" fill="#15243b"/>`;
-    } else {
-      // Tall diamond Angelfish / Flatfish
-      shape = `
-        <path d="M8 22 L24 6 L37 22 L24 38 Z" fill="${col.hex}" stroke="${col.stroke}" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M36 22 L46 15 L43 22 L46 29 Z" fill="${col.hex}" stroke="${col.stroke}" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M24 10 L24 34" stroke="${col.tint}" stroke-width="2" stroke-dasharray="3 2.5"/>
-        <circle cx="16" cy="21" r="2.1" fill="#fbf7ec"/>
-        <circle cx="15.7" cy="21" r="1.1" fill="#1b1b1b"/>`;
-    }
-    return `<svg class="namiji-fish-svg" viewBox="0 0 50 44" width="${size}" height="${Math.round(size * 0.88)}" aria-hidden="true">${shape}<title>${esc(col.name)} ${esc(sp.name)}</title></svg>`;
+    const ink = { orange:'#e75827', blue:'#27578d', green:'#16816a' }[fish.color];
+    const spiral = fish.species === 'spiral';
+    const body = {
+      bream:'M3 23Q9 11 17 11L21 6L24 9L29 7L34 15L39 22Q26 43 3 23Z',
+      mackerel:'M2 22Q12 15 20 16L26 11L25 16Q32 17 39 22Q20 34 2 22Z',
+      flatfish:'M4 22Q14 15 25 3L37 22L25 41Q19 30 4 22Z',
+    }[fish.species];
+    return `<svg class="namiji-fish-svg" viewBox="0 0 50 44" width="${size}" height="${Math.round(size*.88)}" aria-hidden="true">
+      <title>${esc(col.name)} ${esc(speciesSpec(fish.species).name)}</title>
+      ${spiral ? `<path d="M8 12C-2 46 47 47 42 19C39 1 12 3 19 21Q23 30 30 21" stroke="${ink}" fill="none" stroke-width="7" stroke-linecap="round"/>
+        <path d="M7 19Q8 40 32 34M41 16Q33 3 24 10" stroke="#fff5c6" stroke-width="1.3" fill="none"/>`
+      : `<g stroke="${col.stroke}" fill="${ink}" stroke-linejoin="round">
+         <path d="M33 22L48 12L44 22L48 32Z"/><path d="${body}"/></g>
+         <path d="M6 24Q21 ${fish.species==='mackerel'?32:39} 35 23Q22 28 6 24" fill="#fff3c6" opacity=".78"/>
+         <path d="M14 17Q17 22 14 26M18 19l3 3 2-4 3 4 2-4 3 3M39 22l6-6M39 23l6 5" fill="none" stroke="#fff3cb" stroke-width="1.2"/>
+         <path d="M16 23l9 4-4-5Z" fill="${col.stroke}"/>`}
+      <circle cx="9" cy="${spiral?13:21}" r="2" fill="#172937" stroke="#ffefcf"/>
+    </svg>`;
+  }
+
+  function fishTile(fish) {
+    return `<span class="namiji-tile${fish.net ? ' is-net' : ''}">${fishSvg(fish)}
+      <span class="namiji-cell-tag">${colorSpec(fish.color).letter}</span></span>`;
+  }
+
+  function voyageCard(card, sacred, player = null) {
+    const fulfilled = sacred && player && R.scoreSacredRock(card, player) > 0;
+    const action = sacred ? 'pick-sacred' : 'pick-upgrade';
+    const tag = player ? 'article' : 'button';
+    const emblem = { whale:'whale', wind:'offering', bait:'line', talisman:'sacred' }[card.type] || 'dock';
+    const stamp = sacred ? (player ? (fulfilled ? 'Fulfilled' : 'Pending') : 'Secret') : card.timing;
+    return `<${tag} class="namiji-voyage-card ${sacred ? 'is-sacred' : 'is-dock'}"
+        ${player ? '' : `type="button" data-act="${action}" data-${sacred ? 'card' : 'upgrade'}="${esc(card.id)}"`}>
+      <span class="namiji-card-art">${sacred
+        ? `<span class="namiji-seal">${card.vp}<small>VP</small></span>`
+        : `<svg class="namiji-harbor" viewBox="0 0 120 44" preserveAspectRatio="none" aria-hidden="true">
+          <circle cx="91" cy="13" r="9" fill="#f08b56"/>
+          <path fill="#739ba6" d="M0 18L17 9L44 22L74 21L111 12L120 15V30H0Z"/>
+          <path fill="#36627e" d="M0 23H120V44H0Z"/>
+          <path stroke="#e6d6a5" d="M4 31h42m22 4h40m-29-7h20M14 39h35m44 1h24"/>
+          <path stroke="#152f49" stroke-width="3" d="M0 22H38M8 17V34M32 17V31M88 25H120M94 20V32M114 19V34"/>
+        </svg><span class="namiji-seal">${crestSvg(emblem)}</span>`}</span>
+      <strong>${esc(card.name)}</strong>
+      <span class="namiji-effect">${esc(sacred ? card.text.replace(/ \+\d+ VP$/, '') : card.summary)}</span>
+      <span class="namiji-stamp${fulfilled ? ' is-fulfilled' : ''}">${esc(stamp)}</span>
+    </${tag}>`;
   }
 
   function panoramaStrip(kind, earned) {
@@ -464,14 +479,14 @@
         bodyEl.innerHTML = '<p class="namiji-prompt">Take one Fish. Turn another face up.</p>'
           + (hidden ? button('angle', 'Face down (' + hidden + ')', 'hidden') : '')
           + '<div class="namiji-fish-choices">' + state.school.map(f =>
-            `<button class="namiji-fish-choice" data-act="angle" data-value="${f.id}">${fishSvg(f)}${colorSpec(f.color).name} ${speciesSpec(f.species).name}</button>`).join('') + '</div>'
+            `<button class="namiji-fish-choice" data-act="angle" data-value="${f.id}">${fishTile(f)}${colorSpec(f.color).name} ${speciesSpec(f.species).name}</button>`).join('') + '</div>'
           + (pending.optional ? button('pass', 'Stop') : '');
         return;
       }
       if (state.phase === 'place_fish') {
         const f = pending.fish;
         titleEl.textContent = f.net ? 'Net Casting' : 'Angling';
-        bodyEl.innerHTML = `<div class="namiji-btn-row">${fishSvg(f)}${f.net ? fishSvg(f) : ''}${colorSpec(f.color).name} ${speciesSpec(f.species).name}</div>
+        bodyEl.innerHTML = `<div class="namiji-btn-row"><span class="namiji-catch${f.net && vertical ? ' vertical' : ''}">${fishTile(f)}${f.net ? fishTile(f) : ''}</span>${colorSpec(f.color).name} ${speciesSpec(f.species).name}</div>
           <p class="namiji-prompt">Choose a highlighted space on your rack${f.net ? ' for the first half' : ''}.</p>
           ${f.net ? button('rotate', vertical ? '↓ Vertical · Rotate' : '→ Horizontal · Rotate') : ''}
           ${button('release', f.net ? 'Release under Net deck' : 'Release face up')}`;
@@ -517,14 +532,8 @@
       if (state.phase === 'sacred_rock' && state.pending) {
         titleEl.innerHTML = `${crestSvg('sacred')} Sacred Rock`;
         subEl.textContent = 'Choose 1 secret card';
-        const cards = (state.pending.offered || []).map((card) => `
-          <button type="button" class="namiji-sacred-choice" data-act="pick-sacred" data-card="${esc(card.id)}">
-            <strong>${crestSvg('sacred')} ${esc(card.name)}</strong>
-            <span>${esc(card.text)}</span>
-          </button>`).join('');
-        bodyEl.innerHTML = `
-          <p class="namiji-prompt">Select 1 secret objective to keep until voyage end (return the rest under the deck):</p>
-          <div class="namiji-card-choices">${cards}</div>`;
+        const cards = state.pending.offered.map(card => voyageCard(card, true)).join('');
+        bodyEl.innerHTML = `<div class="namiji-card-choices">${cards}</div>`;
         return;
       }
 
@@ -532,14 +541,8 @@
         const dock = state.docks[state.pending.dockIndex];
         titleEl.innerHTML = `${crestSvg('dock')} ${esc(dock.name)}`;
         subEl.textContent = 'Draft 1 card';
-        const cards = state.pending.offered.map((u) => `
-          <button type="button" class="namiji-upgrade-choice" data-act="pick-upgrade" data-upgrade="${esc(u.id)}">
-            <span class="namiji-upgrade-head"><strong>${crestSvg('dock')} ${esc(u.name)}</strong><em class="namiji-timing">${esc(u.timing)}</em></span>
-            <span>${esc(u.summary)}</span>
-          </button>`).join('');
-        bodyEl.innerHTML = `
-          <p class="namiji-prompt">Keep a Meal or Upgrade face up:</p>
-          <div class="namiji-card-choices">${cards}</div>`;
+        const cards = state.pending.offered.map(card => voyageCard(card, false)).join('');
+        bodyEl.innerHTML = `<div class="namiji-card-choices">${cards}</div>`;
         return;
       }
 
@@ -564,19 +567,20 @@
       function badge(vp, line) {
         const done = R.matches(line(player.rack));
         const will = hover && !done && R.matches(line(hover.rack));
-        cellsHtml.push(`<span class="namiji-line-badge${done ? ' is-done' : will ? ' is-preview' : ''}">${done ? '✓' : ''}${vp}</span>`);
+        cellsHtml.push(`<span class="namiji-line-badge${done ? ' is-done' : will ? ' is-preview' : ''}" title="${vp} VP${done ? ' scored' : ''}">${vp}</span>`);
       }
       player.rack.forEach((row,r) => {
         row.forEach((fish,c) => {
           const preview = previewAt(r,c);
-          const bridge = fish?.net && row[c+1]?.id === fish.id ? 'net-right'
-            : fish?.net && player.rack[r+1]?.[c]?.id === fish.id ? 'net-down' : '';
           const ghost = hover?.cells?.some(([y,x]) => y === r && x === c);
+          const tile = ghost ? active : fish;
+          const rack = hover?.rack || player.rack;
+          const bridge = tile?.net && rack[r][c+1]?.id === tile.id ? 'net-right'
+            : tile?.net && rack[r+1]?.[c]?.id === tile.id ? 'net-down' : '';
           const name = fish ? colorSpec(fish.color).name + ' ' + speciesSpec(fish.species).name : 'Empty';
-          const tag = fish ? colorSpec(fish.color).letter + ' ' + speciesSpec(fish.species).glyph : '';
           cellsHtml.push(`<button type="button" class="namiji-cell ${bridge} ${fish ? 'has-fish' : 'is-empty'} ${preview ? 'is-target' : ''} ${ghost ? 'is-line-lit' : ''}"
             data-act="rack-cell" data-row="${r}" data-col="${c}" ${preview ? '' : 'disabled'} aria-label="Row ${r+1} column ${c+1}: ${name}">
-            ${fish ? fishSvg(fish,42) + '<span class="namiji-cell-tag">' + tag + '</span>' : ghost ? fishSvg(active) : ''}
+            ${tile ? fishTile(tile) : ''}
             ${preview?.points ? '<span class="namiji-score-pip">+' + preview.points + '</span>' : ''}
           </button>`);
         });
@@ -593,7 +597,9 @@
       wrapEl.innerHTML = `<div class="namiji-rack-grid" style="--hull:${player.color.hex};--hull-dark:${player.color.dark}">
         <div class="namiji-rack-prow" aria-label="${player.offeringsRemaining} of ${R.OFFERING_TOKENS_START} Offering tokens remaining">
           <div class="namiji-offering-slots">${offeringSlotsHtml}</div>
-          ${pieceIcon(player, 'boat')}
+        </div>
+        <div class="namiji-haul">${['shrimp','crab'].map((kind,i) =>
+          `<span><img src="assets/namiji/${kind}.webp" alt="${kind}"><b>${i ? player.crustaceanScore-player.shrimpCount : player.shrimpCount}</b></span>`).join('')}
         </div>
         ${cellsHtml.join('')}</div>`;
     }
@@ -635,27 +641,12 @@
       titleEl.textContent = `${seatName(seat)}’s Sacred Rocks & Dock cards`;
       shrimpEl.innerHTML = `${crestSvg('trap')} ${player.shrimpCount} shrimp · ${player.crustaceanScore - player.shrimpCount} crab · ${player.crustaceanScore} VP`;
 
-      let sacredHtml = '';
-      if (secretCount === 0) {
-        sacredHtml = `<p class="namiji-muted">No Sacred Rock cards yet.</p>`;
-      } else if (!canSeePrivate) {
-        sacredHtml = `<div class="namiji-secret-hidden">${crestSvg('sacred')} ${secretCount} hidden Sacred Rock ${secretCount === 1 ? 'card' : 'cards'} (private until voyage end)</div>`;
-      } else {
-        sacredHtml = `<div class="namiji-secret-list">${player.sacredRocks.map((card) => {
-          const pts = R.scoreSacredRock(card, player);
-          return `
-            <div class="namiji-secret-card">
-              <div class="namiji-secret-head"><strong>${crestSvg('sacred')} ${esc(card.name)}</strong><span>${pts} VP</span></div>
-              <small>${esc(card.text)}</small>
-            </div>`;
-        }).join('')}</div>`;
-      }
-
-      const upgradesHtml = player.upgrades.length
-        ? `<div class="namiji-upgrade-tags">${player.upgrades.map((u) => `<span class="namiji-upgrade-pill" title="${esc(u.summary)}">${crestSvg('dock')} ${esc(u.name)}</span>`).join('')}</div>`
-        : `<p class="namiji-muted">No Dock cards drafted yet.</p>`;
-
-      el.innerHTML = `${sacredHtml}${upgradesHtml}`;
+      // Hidden cards are generated from the public count alone.
+      const rocks = canSeePrivate ? player.sacredRocks.map(card => voyageCard(card,true,player))
+        : Array(secretCount).fill(`<div class="namiji-voyage-card is-back" role="img" aria-label="Hidden Sacred Rock">${crestSvg('sacred')}</div>`);
+      const dock = player.upgrades.map(card => voyageCard(card,false,player));
+      el.innerHTML = rocks.length || dock.length ? [...rocks,...dock].join('')
+        : `<p class="namiji-empty-hand">${crestSvg('sacred')} Visit a Sacred Rock for a secret objective ${crestSvg('dock')} Draft a card at each Dock</p>`;
     }
 
     function renderUi() {
