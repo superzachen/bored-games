@@ -24,7 +24,7 @@ const GAME_DEFAULTS = {
   checkers: { title: 'Checkers', minPlayers: 2, maxPlayers: 2 },
   four: { title: 'Four in a Row', minPlayers: 2, maxPlayers: 2 },
   words: { title: 'Word Tiles', minPlayers: 2, maxPlayers: 4 },
-  tycoon: { title: 'City Tycoon', minPlayers: 2, maxPlayers: 4 },
+  tycoon: { title: 'Monopoly', minPlayers: 2, maxPlayers: 4 },
   rummikub: { title: 'Rummikub', minPlayers: 2, maxPlayers: 4 },
   trekking: { title: 'Trekking the World', minPlayers: 2, maxPlayers: 5 },
   namiji: { title: 'Namiji', minPlayers: 2, maxPlayers: 5 },

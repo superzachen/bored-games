@@ -10,7 +10,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { createAppServer } = require('../server.js');
 
 test(
-  'Chromium: City Tycoon responsive board, pointer inspection, zoom and bounded pan',
+  'Chromium: Monopoly responsive board, pointer inspection, zoom and bounded pan',
   {
     skip: !process.env.CHROMIUM_BIN,
     timeout: 30_000,
@@ -139,8 +139,8 @@ test(
       await choose('Fit');
       await wait('[...canvas.children].filter(b=>b.textContent.startsWith("Inspect ")).length===40');
       assert.equal(await count(), 40);
-      // Roll 3+4 onto Chance and draw a flight to Monaco.
-      await run('window.savedRandom=Math.random; window.roll=[.35,.52,.1]; Math.random=()=>roll.shift()??.1');
+      // Roll 3+4 onto Chance and draw Advance to Monaco (index 13 of 16).
+      await run('window.savedRandom=Math.random; window.roll=[.35,.52,.82]; Math.random=()=>roll.shift()??.82');
       await choose('Roll dice');
       await run('Math.random=savedRandom');
       assert.deepEqual(await run('[position.lastMove.to,position.players[0].pos]'), [7, 39]);

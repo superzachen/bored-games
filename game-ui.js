@@ -20,7 +20,7 @@
   const namijiStage = document.querySelector('#namiji-stage');
   const dictionary = new Set(WORD_TILES_DICTIONARY);
   const gameKeys = ['chess', 'checkers', 'four', 'words', 'tycoon', 'rummikub', 'trekking', 'namiji'];
-  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'City Tycoon', 'Rummikub', 'Trekking the World', 'Namiji'];
+  const names = ['Chess', 'Checkers', 'Four in a Row', 'Word Tiles', 'Monopoly', 'Rummikub', 'Trekking the World', 'Namiji'];
   const instructions = [
     'Select a piece, then a highlighted square. White moves first.',
     'Red moves first. Captures are mandatory. Keep jumping with the same piece when possible.',

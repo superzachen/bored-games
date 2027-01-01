@@ -240,7 +240,7 @@
 
   const groups = { brown: '#ce8656', sky: '#8fdafa', pink: '#fc92c4', orange: '#ffa653', red: '#ff6965', yellow: '#ffda5a', green: '#6ad9a2', blue: '#749dff' };
   const shortNames = {
-    Community: 'Chest', 'Income Tax': 'Tax', 'Luxury Tax': 'Tax', 'JFK Hub': 'JFK', 'Solar Grid': 'Solar',
+    'Community Chest': 'Chest', 'Income Tax': 'Tax', 'Luxury Tax': 'Tax', 'JFK Hub': 'JFK', 'Solar Grid': 'Solar',
     Heathrow: 'LHR', 'Free Parking': 'Park', 'Water Works': 'Water', 'New York': 'NYC',
     'Hong Kong': 'HK', 'Go to Jail': '→ Jail', Singapore: 'SG', Bangkok: 'BKK',
   };
@@ -372,7 +372,7 @@
         const h = Math.min(330, r.h), y = r.y + (r.h - h) / 2;
         box(rect(x, y, w, h), '#121f35', '#354b69', 18);
         text('WORLD CITIES', cx, y + h * .14, 13, gold, 'center');
-        text('City Tycoon', cx, y + h * .29, 30, ink, 'center', w, 850);
+        text('Monopoly', cx, y + h * .29, 30, ink, 'center', w, 850);
         text('2–4 players  ·  $1,500 each  ·  No auctions', cx, y + h * .43, 13, muted, 'center', w - 14);
         if (online) {
           const names = joined.map(p => p.name).join('  ·  ');
@@ -506,7 +506,7 @@
       c.shadowColor = '#031918';
       c.shadowOffsetY = 4;
       c.fillStyle = paper;
-      c.fillText('CITY TYCOON', 0, -62, 550);
+      c.fillText('MONOPOLY', 0, -62, 550);
       c.shadowOffsetY = 0;
       text('◆   Free Parking   ·   $' + state.pot + '   ◆', 0, -6, 22, '#ffdc97', 'center');
       dice(0, 95, motion?.beat < 6 ? 90 : 72, motion);
@@ -523,10 +523,14 @@
         c.translate(side * 194, 122);
         c.rotate(side * 0.15);
         for (let j = 6; j >= 0; j -= 3) box(rect(-55, j - 73, 110, 146), paper, '#906730', 6);
-        box(rect(-50, -68, 100, 136), side < 0 ? '#a44132' : '#285984', null, 4);
+        box(rect(-50, -68, 100, 136), side < 0 ? '#c96a2b' : '#285984', null, 4);
         box(rect(-45, -63, 90, 126), 'transparent', '#fed893', 2);
-        text(side < 0 ? '?' : '◆', 0, -10, 61, paper, 'center');
-        text(side < 0 ? 'CHANCE' : 'CHEST', 0, 41, 15, paper, 'center');
+        text(side < 0 ? '?' : '◆', 0, -14, 58, paper, 'center');
+        if (side < 0) text('CHANCE', 0, 41, 15, paper, 'center');
+        else {
+          text('COMMUNITY', 0, 34, 11, paper, 'center');
+          text('CHEST', 0, 48, 13, paper, 'center');
+        }
         c.restore();
       }
       text('Select a space to inspect', 0, 256, 21, '#c8dfd6', 'center');
@@ -707,10 +711,25 @@
       let y = r.y + 69;
       const room = actionY - y - 8;
       if (room >= 98 && !motion && state.lastCard?.player === p.id && state.phase !== 'roll') {
-        const h = Math.min(room, 128);
-        stock(rect(x, y, w, h));
-        text(state.lastCard.deck === 'chance' ? '✦   CHANCE   ✦' : '◆   COMMUNITY CHEST   ◆', x + w / 2, y + 26, 14, '#96362a', 'center');
-        wrap(state.lastCard.text, rect(x + 21, y + 45, w - 42), 14, print, 3);
+        const h = Math.min(room, 136);
+        const isChance = state.lastCard.deck === 'chance';
+        const cardRect = rect(x, y, w, h);
+        const { c, gradient } = ui;
+        c.save();
+        c.shadowColor = '#0008';
+        c.shadowBlur = 14;
+        c.shadowOffsetY = 6;
+        box(
+          cardRect,
+          gradient(cardRect, isChance ? '#fff5df' : '#fdfbf0', isChance ? '#f6d294' : '#e6e8d5'),
+          isChance ? '#c96a2b' : '#285984',
+          9,
+        );
+        c.restore();
+        box(rect(x + 5, y + 5, w - 10, h - 10), 'transparent', isChance ? '#d97a3688' : '#2b639188', 5);
+        box(rect(x + 11, y + 11, w - 22, 26), isChance ? '#c96a2b' : '#285984', null, 4);
+        text(isChance ? '✦   CHANCE   ✦' : '◆   COMMUNITY CHEST   ◆', x + w / 2, y + 24, 13, '#fff9eb', 'center', w - 30, 800);
+        wrap(state.lastCard.text, rect(x + 18, y + 45, w - 36), 13.5, isChance ? '#4a2308' : '#133046', 4);
         y += h + 15;
       } else if (room >= 35) {
         y =

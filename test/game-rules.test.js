@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { newCheckers, checkerMoves, moveChecker, newFour, dropFour, newWords, playWord } = require('../game-rules.js');
-const { TYCOON_BOARD, newTycoon, tycoonRent, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('../tycoon-rules.js');
+const { TYCOON_BOARD, CHANCE_CARDS, CHEST_CARDS, newTycoon, tycoonRent, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('../tycoon-rules.js');
 const {
   createTileDeck,
   newRummikub,
@@ -110,7 +110,7 @@ test('Word Tiles gives each player a turn in each of its four rounds', () => {
   assert.match(playWord(state, null, new Set()), /over/);
 });
 
-test('City Tycoon has 40 world-city spaces and 30s -> 5s token selection countdown', () => {
+test('Monopoly has 40 world-city spaces and 30s -> 5s token selection countdown', () => {
   assert.equal(TYCOON_BOARD.length, 40);
   const t0 = 100_000;
   const state = newTycoon(2, { phase: 'lobby', now: t0 });
@@ -147,7 +147,7 @@ test('City Tycoon has 40 world-city spaces and 30s -> 5s token selection countdo
   assert.ok(state.players[1].token);
 });
 
-test('City Tycoon supports rolling, buying, monopolies, houses, hotels, mortgaging, trading, and bankruptcy', () => {
+test('Monopoly supports rolling, buying, monopolies, houses, hotels, mortgaging, trading, and bankruptcy', () => {
   const state = newTycoon(2, { phase: 'roll' });
   const seq = (values) => {
     let i = 0;
@@ -187,7 +187,7 @@ test('City Tycoon supports rolling, buying, monopolies, houses, hotels, mortgagi
   assert.equal(state.winner, 0);
 });
 
-test('City Tycoon gives strictly one roll per player even on doubles and cycles 1->2->3->4->1', () => {
+test('Monopoly gives strictly one roll per player even on doubles and cycles 1->2->3->4->1', () => {
   const state = newTycoon(4, { phase: 'roll' });
   const rollDoubles = () => 0.35; // always rolls 3 + 3 = 6 (Bangkok, buyable)
   for (let expectedTurn = 0; expectedTurn < 4; expectedTurn++) {
@@ -199,6 +199,95 @@ test('City Tycoon gives strictly one roll per player even on doubles and cycles 
     assert.equal(tycoonAction(state, { kind: 'end' }), null);
   }
   assert.equal(state.turn, 0);
+});
+
+test('Monopoly Chance (16) and Community Chest (16) decks implement all classic card mechanics', () => {
+  assert.equal(CHANCE_CARDS.length, 16);
+  assert.equal(CHEST_CARDS.length, 16);
+  assert.equal(CHANCE_CARDS.filter((c) => c.kind === 'nearestRail').length, 2);
+  assert.equal(CHANCE_CARDS.filter((c) => c.kind === 'nearestUtil').length, 1);
+
+  const seq = (values) => {
+    let i = 0;
+    return () => values[i++] ?? 0;
+  };
+  const cardRoll = (idx, total = 16) => (idx + 0.1) / total;
+
+  // 1. Nearest Utility (index 3): owned -> roll dice (4+5=9) and pay 10x ($90)
+  {
+    const s = newTycoon(2, { phase: 'roll' });
+    s.owners[12] = 1; // Solar Grid owned by Player 2
+    // Roll 3+4=7 -> Chance (index 7), draw card 3 (nearestUtil), then roll 4+5=9
+    assert.equal(tycoonAction(s, { kind: 'roll' }, seq([0.35, 0.52, cardRoll(3), 0.55, 0.72])), null);
+    assert.equal(s.players[0].pos, 12);
+    assert.equal(s.players[0].cash, 1500 - 90);
+    assert.equal(s.players[1].cash, 1500 + 90);
+  }
+
+  // 2. Nearest Railroad (index 4): owned (2 rails -> normal $50, 2x = $100) + wrap-around GO (+$200)
+  {
+    const s = newTycoon(2, { phase: 'roll' });
+    s.players[0].pos = 34;
+    s.owners[5] = 1;
+    s.owners[15] = 1;
+    // Roll 1+1=2 -> Chance (36), draw card 4 (nearestRail -> wraps to 5 JFK Hub, +$200 GO, -$100 rent)
+    assert.equal(tycoonAction(s, { kind: 'roll' }, seq([0.0, 0.0, cardRoll(4)])), null);
+    assert.equal(s.players[0].pos, 5);
+    assert.equal(s.players[0].cash, 1500 + 200 - 100);
+    assert.equal(s.players[1].cash, 1500 + 100);
+  }
+
+  // 3. Go Back 3 Spaces (index 8): from Chance (7) -> Income Tax (4, -$200)
+  {
+    const s = newTycoon(2, { phase: 'roll' });
+    assert.equal(tycoonAction(s, { kind: 'roll' }, seq([0.35, 0.52, cardRoll(8)])), null);
+    assert.equal(s.players[0].pos, 4);
+    assert.equal(s.players[0].cash, 1300);
+    assert.equal(s.pot, 200);
+  }
+
+  // 4. Chairman of the Board (index 14): pay each active player $50
+  {
+    const s = newTycoon(3, { phase: 'roll' });
+    assert.equal(tycoonAction(s, { kind: 'roll' }, seq([0.35, 0.52, cardRoll(14)])), null);
+    assert.equal(s.players[0].cash, 1400);
+    assert.equal(s.players[1].cash, 1550);
+    assert.equal(s.players[2].cash, 1550);
+  }
+
+  // 5. Community Chest Birthday (index 8): collect $10 from every active player
+  {
+    const s = newTycoon(3, { phase: 'roll' });
+    // Roll 1+1=2 -> Community Chest (index 2), draw card 8 (birthday $10)
+    assert.equal(tycoonAction(s, { kind: 'roll' }, seq([0.0, 0.0, cardRoll(8)])), null);
+    assert.equal(s.players[0].cash, 1520);
+    assert.equal(s.players[1].cash, 1490);
+    assert.equal(s.players[2].cash, 1490);
+  }
+
+  // 6. Community Chest Street Repairs (index 13): $40/house, $115/hotel
+  {
+    const s = newTycoon(2, { phase: 'roll' });
+    s.owners[1] = 0;
+    s.owners[3] = 0;
+    s.houses[1] = 2; // 2 houses -> $80
+    s.houses[3] = 5; // 1 hotel -> $115
+    assert.equal(tycoonAction(s, { kind: 'roll' }, seq([0.0, 0.0, cardRoll(13)])), null);
+    assert.equal(s.players[0].cash, 1500 - 195);
+    assert.equal(s.pot, 195);
+  }
+
+  // 7. Go to Jail (Chance index 9): goes directly to Jail (10) without passing GO
+  {
+    const s = newTycoon(2, { phase: 'roll' });
+    s.players[0].pos = 20;
+    // Roll 1+1=2 -> Chance (22), draw card 9 (Go to Jail)
+    assert.equal(tycoonAction(s, { kind: 'roll' }, seq([0.0, 0.0, cardRoll(9)])), null);
+    assert.equal(s.players[0].pos, 10);
+    assert.equal(s.players[0].jail, 1);
+    assert.equal(s.players[0].cash, 1500);
+    assert.equal(s.turn, 1);
+  }
 });
 
 test('Rummikub Twist deck has 112 tiles (8 special jokers) and deals 14 per player', () => {

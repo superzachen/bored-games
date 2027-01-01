@@ -21,7 +21,7 @@
   const TYCOON_BOARD = [
     { type: 'go', name: 'GO' },
     { type: 'prop', name: 'Cairo', group: 'brown', price: 60, rents: [2, 10, 30, 90, 160, 250], houseCost: 50 },
-    { type: 'chest', name: 'Community' },
+    { type: 'chest', name: 'Community Chest' },
     { type: 'prop', name: 'Lima', group: 'brown', price: 60, rents: [4, 20, 60, 180, 320, 450], houseCost: 50 },
     { type: 'tax', name: 'Income Tax', amount: 200 },
     { type: 'rail', name: 'JFK Hub', price: 200 },
@@ -36,7 +36,7 @@
     { type: 'prop', name: 'Madrid', group: 'pink', price: 160, rents: [12, 60, 180, 500, 700, 900], houseCost: 100 },
     { type: 'rail', name: 'Heathrow', price: 200 },
     { type: 'prop', name: 'Seoul', group: 'orange', price: 180, rents: [14, 70, 200, 550, 750, 950], houseCost: 100 },
-    { type: 'chest', name: 'Community' },
+    { type: 'chest', name: 'Community Chest' },
     { type: 'prop', name: 'Toronto', group: 'orange', price: 180, rents: [14, 70, 200, 550, 750, 950], houseCost: 100 },
     { type: 'prop', name: 'Berlin', group: 'orange', price: 200, rents: [16, 80, 220, 600, 800, 1000], houseCost: 100 },
     { type: 'parking', name: 'Free Parking' },
@@ -52,7 +52,7 @@
     { type: 'gotojail', name: 'Go to Jail' },
     { type: 'prop', name: 'London', group: 'green', price: 300, rents: [26, 130, 390, 900, 1100, 1275], houseCost: 200 },
     { type: 'prop', name: 'New York', group: 'green', price: 300, rents: [26, 130, 390, 900, 1100, 1275], houseCost: 200 },
-    { type: 'chest', name: 'Community' },
+    { type: 'chest', name: 'Community Chest' },
     { type: 'prop', name: 'Hong Kong', group: 'green', price: 320, rents: [28, 150, 450, 1000, 1200, 1400], houseCost: 200 },
     { type: 'rail', name: 'Changi', price: 200 },
     { type: 'chance', name: 'Chance' },
@@ -62,33 +62,41 @@
   ];
 
   const CHANCE_CARDS = [
-    { text: 'Flight upgrade to GO! Collect $200.', kind: 'move', target: 0 },
-    { text: 'Jet directly to Monaco.', kind: 'move', target: 39 },
-    { text: 'Take a trip to Rome.', kind: 'move', target: 21 },
-    { text: 'Fly to Dublin.', kind: 'move', target: 11 },
-    { text: 'Global dividend pays you $150.', kind: 'cash', amount: 150 },
-    { text: 'Passport express fee: pay $50.', kind: 'tax', amount: 50 },
-    { text: 'Go back 3 spaces!', kind: 'back', steps: 3 },
-    { text: 'Go directly to Jail!', kind: 'jail' },
-    { text: 'Get Out of Jail Free! Keep this pass.', kind: 'jailCard' },
-    { text: 'City renovations: $25 per house, $100 per hotel.', kind: 'repairs', house: 25, hotel: 100 },
-    { text: 'Elected Mayor! Pay each player $50.', kind: 'payEach', amount: 50 },
-    { text: 'Found a rare collectible: collect $100.', kind: 'cash', amount: 100 },
+    { text: 'Advance to GO (Collect $200).', kind: 'move', target: 0 },
+    { text: 'Advance to Dubai. If you pass GO, collect $200.', kind: 'move', target: 24 },
+    { text: 'Advance to Dublin. If you pass GO, collect $200.', kind: 'move', target: 11 },
+    { text: 'Advance token to nearest Utility. If unowned, you may buy it. If owned, roll dice and pay owner 10× the amount rolled.', kind: 'nearestUtil' },
+    { text: 'Advance token to nearest Railroad. If unowned, you may buy it. If owned, pay owner 2× normal rent.', kind: 'nearestRail' },
+    { text: 'Advance token to nearest Railroad. If unowned, you may buy it. If owned, pay owner 2× normal rent.', kind: 'nearestRail' },
+    { text: 'Bank pays you dividend of $50.', kind: 'cash', amount: 50 },
+    { text: 'Get Out of Jail Free.', kind: 'jailCard' },
+    { text: 'Go Back 3 Spaces.', kind: 'back', steps: 3 },
+    { text: 'Go to Jail. Go directly to Jail, do not pass GO, do not collect $200.', kind: 'jail' },
+    { text: 'Make general repairs on all your property: pay $25 per house, $100 per hotel.', kind: 'repairs', house: 25, hotel: 100 },
+    { text: 'Speeding fine $15.', kind: 'tax', amount: 15 },
+    { text: 'Take a trip to JFK Hub. If you pass GO, collect $200.', kind: 'move', target: 5 },
+    { text: 'Advance to Monaco.', kind: 'move', target: 39 },
+    { text: 'You have been elected Chairman of the Board. Pay each player $50.', kind: 'payEach', amount: 50 },
+    { text: 'Your building loan matures. Collect $150.', kind: 'cash', amount: 150 },
   ];
 
   const CHEST_CARDS = [
-    { text: 'Advance to GO! Collect $200.', kind: 'move', target: 0 },
-    { text: 'Banking error in your favor: collect $200.', kind: 'cash', amount: 200 },
-    { text: 'Travel insurance payout: collect $100.', kind: 'cash', amount: 100 },
-    { text: 'Birthday! Collect $50 from each player.', kind: 'birthday', amount: 50 },
-    { text: 'Clinic visit: pay $50.', kind: 'tax', amount: 50 },
-    { text: 'Hospital fee: pay $100.', kind: 'tax', amount: 100 },
-    { text: 'Tax refund: collect $75.', kind: 'cash', amount: 75 },
-    { text: 'Go directly to Jail!', kind: 'jail' },
-    { text: 'Get Out of Jail Free! Keep this pass.', kind: 'jailCard' },
-    { text: 'Street assessment: $40 per house, $115 per hotel.', kind: 'repairs', house: 40, hotel: 115 },
-    { text: 'Won a city design award: collect $125.', kind: 'cash', amount: 125 },
-    { text: 'Stock bonus: collect $50.', kind: 'cash', amount: 50 },
+    { text: 'Advance to GO (Collect $200).', kind: 'move', target: 0 },
+    { text: 'Bank error in your favor. Collect $200.', kind: 'cash', amount: 200 },
+    { text: "Doctor's fee. Pay $50.", kind: 'tax', amount: 50 },
+    { text: 'From sale of stock you get $50.', kind: 'cash', amount: 50 },
+    { text: 'Get Out of Jail Free.', kind: 'jailCard' },
+    { text: 'Go to Jail. Go directly to Jail, do not pass GO, do not collect $200.', kind: 'jail' },
+    { text: 'Holiday fund matures. Collect $100.', kind: 'cash', amount: 100 },
+    { text: 'Income tax refund. Collect $20.', kind: 'cash', amount: 20 },
+    { text: 'It is your birthday. Collect $10 from every player.', kind: 'birthday', amount: 10 },
+    { text: 'Life insurance matures. Collect $100.', kind: 'cash', amount: 100 },
+    { text: 'Pay hospital fees of $100.', kind: 'tax', amount: 100 },
+    { text: 'Pay school fees of $50.', kind: 'tax', amount: 50 },
+    { text: 'Receive $25 consultancy fee.', kind: 'cash', amount: 25 },
+    { text: 'You are assessed for street repairs: pay $40 per house, $115 per hotel.', kind: 'repairs', house: 40, hotel: 115 },
+    { text: 'You have won second prize in a beauty contest. Collect $10.', kind: 'cash', amount: 10 },
+    { text: 'You inherit $100.', kind: 'cash', amount: 100 },
   ];
 
   const BUYABLE_TYPES = new Set(['prop', 'rail', 'util']);
@@ -120,7 +128,7 @@
       doubles: 0,
       trade: null, // { from, to, offerCash, requestCash, offerProps, requestProps }
       winner: null,
-      log: ['Welcome to City Tycoon! Everyone starts with $1,500.'],
+      log: ['Welcome to Monopoly! Everyone starts with $1,500.'],
     };
   }
 
@@ -292,7 +300,7 @@
       if (alive.length === 1) {
         state.winner = alive[0].id;
         state.phase = 'over';
-        addLog(`${label(state.winner)} wins City Tycoon!`);
+        addLog(`${label(state.winner)} wins Monopoly!`);
         return true;
       }
       return false;
@@ -415,6 +423,68 @@
           if (card.target !== 0) {
             landOn(p, isDoubles, diceSum);
             return;
+          }
+        } else if (card.kind === 'nearestUtil') {
+          const utils = [12, 28];
+          const target = utils.find((idx) => idx > p.pos) ?? utils[0];
+          if (target <= p.pos) {
+            p.cash += 200;
+            addLog(`${label(p.id)} passed GO and collected $200.`);
+          }
+          p.pos = target;
+          const utilSpace = TYCOON_BOARD[target];
+          const owner = state.owners[target];
+          if (owner === null) {
+            state.phase = 'buy';
+            addLog(`${label(p.id)} advanced to ${utilSpace.name} ($${utilSpace.price}).`);
+            return;
+          }
+          if (owner !== p.id) {
+            if (state.mortgaged[target]) {
+              addLog(`${label(p.id)} advanced to mortgaged ${utilSpace.name} — no rent.`);
+            } else {
+              const ud1 = Math.floor(random() * 6) + 1;
+              const ud2 = Math.floor(random() * 6) + 1;
+              const utilRoll = ud1 + ud2;
+              state.dice = [ud1, ud2];
+              const rent = 10 * utilRoll;
+              addLog(`${label(p.id)} advanced to ${utilSpace.name}, rolled ${ud1}+${ud2} (${utilRoll}), and paid ${label(owner)} $${rent}.`);
+              if (!charge(p, rent, owner)) {
+                if (state.winner === null) advanceTurn();
+                return;
+              }
+            }
+          } else {
+            addLog(`${label(p.id)} advanced to their own ${utilSpace.name}.`);
+          }
+        } else if (card.kind === 'nearestRail') {
+          const rails = [5, 15, 25, 35];
+          const target = rails.find((idx) => idx > p.pos) ?? rails[0];
+          if (target <= p.pos) {
+            p.cash += 200;
+            addLog(`${label(p.id)} passed GO and collected $200.`);
+          }
+          p.pos = target;
+          const railSpace = TYCOON_BOARD[target];
+          const owner = state.owners[target];
+          if (owner === null) {
+            state.phase = 'buy';
+            addLog(`${label(p.id)} advanced to ${railSpace.name} ($${railSpace.price}).`);
+            return;
+          }
+          if (owner !== p.id) {
+            if (state.mortgaged[target]) {
+              addLog(`${label(p.id)} advanced to mortgaged ${railSpace.name} — no rent.`);
+            } else {
+              const rent = tycoonRent(state, target, diceSum) * 2;
+              addLog(`${label(p.id)} advanced to ${railSpace.name} and paid ${label(owner)} 2× rent ($${rent}).`);
+              if (!charge(p, rent, owner)) {
+                if (state.winner === null) advanceTurn();
+                return;
+              }
+            }
+          } else {
+            addLog(`${label(p.id)} advanced to their own ${railSpace.name}.`);
           }
         } else if (card.kind === 'back') {
           p.pos = (p.pos - card.steps + TYCOON_BOARD.length) % TYCOON_BOARD.length;
@@ -667,6 +737,8 @@
   const tycoon = {
     TYCOON_TOKENS,
     TYCOON_BOARD,
+    CHANCE_CARDS,
+    CHEST_CARDS,
     newTycoon,
     tycoonHasMonopoly,
     tycoonRent,

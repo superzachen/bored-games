@@ -8,7 +8,7 @@
   const AVATARS = ['🎲', '♟️', '👑', '🦊', '🐱', '🐶', '🚀', '🐉', '🦄', '🤖', '🎯', '🌟'];
   const GAME_META = {
     rummikub: { name: 'Rummikub' },
-    tycoon: { name: 'City Tycoon' },
+    tycoon: { name: 'Monopoly' },
     trekking: { name: 'Trekking the World' },
     namiji: { name: 'Namiji' },
     chess: { name: 'Chess' },

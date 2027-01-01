@@ -6,7 +6,7 @@ A responsive board-game site with eight games playable both locally (pass-and-pl
 - **Checkers (2 players, online & local):** American rules with mandatory captures, multi-jumps, and kings. Board flips automatically for Black in online rooms.
 - **Four in a Row (2 players, online & local):** Drop discs into columns and connect four in any direction.
 - **Word Tiles (2–4 players, online & local):** Make words from a shared letter rack, one turn per player per round. Score one point per letter over four rounds.
-- **City Tycoon (2–4 players, online & local):** Monopoly-style property game with dice, doubles, Chance & Community cards, Jail, Free Parking pot, color-set monopolies, houses, and bankruptcy.
+- **Monopoly (2–4 players, online & local):** Classic property game with dice, doubles, authentic 16-card Chance & Community Chest decks, Jail, Free Parking pot, color-set monopolies, houses, and bankruptcy.
 - **Rummikub (2–4 players, online & local):** Classic 106-tile rummy game with 30-point initial melds, runs & groups, jokers, full table rearrangement with undo/reset, private online racks, and pass-and-play handoff screens.
 
 - **Trekking the World (2–5 players, online & local):** The 2020 first-edition routes, all 48 destinations and six airports, optional flights, exact-distance Trek movement, 48 Tours, 12 Journeys, and suitcase-set scoring. Local turns use a private handoff. Live rooms reveal only your own Trek cards and claimed region stamp values until scoring.
@@ -35,14 +35,14 @@ Updates install in the background and take effect after all old tabs and app
 windows close. Restart the Node server after changing assets so it generates
 a new offline manifest and integrity checks.
 
-Chess, Checkers, Four in a Row, City Tycoon, Rummikub, Trekking the World, and Namiji use full-window,
+Chess, Checkers, Four in a Row, Monopoly, Rummikub, Trekking the World, and Namiji use full-window,
 high-DPI Canvas boards. Word Tiles, room forms, and Trekking/Namiji controls use native HTML inputs.
 Use Tab to reach controls, Enter to choose, and Escape to exit.
 
 - **Chess and Checkers:** Drag a piece or tap it and then a highlighted square.
   Choose a promotion piece below the chessboard. Forced jumps stay selected.
 - **Four in a Row:** Tap anywhere in a column to drop a disc.
-- **City Tycoon:** Pinch or use +/− to zoom, drag to pan, and tap Fit to reset.
+- **Monopoly:** Pinch or use +/− to zoom, drag to pan, and tap Fit to reset.
   Select a space to inspect it, build, or mortgage. Use Trade to choose a
   partner, set cash amounts and select deeds on either side of an offer.
 
