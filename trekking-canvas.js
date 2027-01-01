@@ -1,4 +1,4 @@
-// Fixed, high-DPI atlas with original artwork. Native route controls mirror its choices.
+// Interactive high-DPI atlas. Native controls mirror the available destinations.
 (() => {
   const M = TrekkingMap, { width: W, height: H, nodes, edges, regions, wraps } = M;
   const { SOUVENIRS } = TrekkingRules;
@@ -13,10 +13,12 @@
   const oval = new Path2D('M302 9H1138C1266 9 1428 157 1428 410S1266 808 1138 808H302C174 808 10 663 10 410S174 9 302 9Z');
   const depth = 15;
   const foot = new Path2D('M-12 -3C-12 -10 12 -10 12 -3V1C12 8 -12 8 -12 1Z');
-  const body = new Path2D('M-10 -5C-10 -10 -6 -13 -5.5 -18C-5 -21 -8 -22 -6 -24Q-4.5 -26 -3 -26L-3 -29H3V-26Q4.5 -26 6 -24C8 -22 5 -21 5.5 -18C6 -13 10 -10 10 -5Q0 1 -10 -5Z');
+  const body = new Path2D('M-11 -5 L-9 -13 Q-16 -24 -5 -27 H5 Q16 -24 9 -13 L11 -5 Q0 0 -11 -5Z');
+  const pack = new Path2D('M-7 -20 Q-7 -25 0 -24 Q7 -25 7 -20 V-8 Q0 -4 -7 -8Z');
+  const hat = new Path2D('M-9 -37 Q-9 -47 -5 -46 L5 -46 Q9 -47 9 -37 C21 -32 7 -30 0 -30 C-7 -30 -21 -32 -9 -37Z');
   const trekkerShape = new Path2D();
-  trekkerShape.addPath(foot); trekkerShape.addPath(body);
-  trekkerShape.moveTo(7.5, -33); trekkerShape.arc(0, -33, 7.5, 0, 2 * Math.PI);
+  for (const shape of [foot,body,hat]) trekkerShape.addPath(shape);
+  trekkerShape.moveTo(8,-30); trekkerShape.arc(0,-30,8,0,Math.PI*2);
   const tabs = [
     ['can', '← Mount Fuji', 31, 317], ['sal', '← Sydney Opera House', 48, 588],
     ['fuj', 'Grand Canyon →', 1406, 317], ['syd', 'Salar de Uyuni →', 1377, 656],
@@ -67,13 +69,19 @@
       if (outline) { c.lineWidth = w; c.strokeStyle = outline; c.stroke(); }
     }
     function ink(color, w, dash = []) { c.strokeStyle = color; c.lineWidth = w; c.setLineDash(dash); c.stroke(); c.setLineDash([]); }
+    const trips = new Map();
+    const flightBow = (a,b) => -Math.min(135,Math.abs(a.x-b.x)*.28+40);
+    function exitPoint(n) {
+      const port = ports.find(t => t.id === n.id);
+      return {x:port.x + (port.x<W/2 ? port.w : -port.w),y:port.y};
+    }
     function routePath(a, b) {
       const n = nodes[a], m = nodes[b], key = edgeKey(a, b), path = new Path2D();
       path.moveTo(n.x, n.y);
       if (wrapKeys.has(key)) {
         for (const p of [n, m]) {
-          const port = ports.find(t => t.id === p.id), exit = port.x < W / 2 ? port.x + port.w : port.x - port.w;
-          path.moveTo(p.x, p.y); path.quadraticCurveTo((p.x + exit) / 2, p.y, exit, port.y);
+          const exit = exitPoint(p);
+          path.moveTo(p.x,p.y); path.quadraticCurveTo((p.x+exit.x)/2,p.y,exit.x,exit.y);
         }
       } else if (bows[key]) path.quadraticCurveTo((n.x + m.x) / 2, (n.y + m.y) / 2 + bows[key], m.x, m.y);
       else path.lineTo(m.x, m.y);
@@ -178,6 +186,13 @@
       const leader = d > 16 ? [n.x + (bx - n.x) * 11 / d, n.y + (by - n.y) * 11 / d, bx, by] : null;
       return { n, font, x, rows, box, leader };
     });
+    // Keep the bevel beside the pin without obscuring its printed name.
+    const cubeSpots = new Map(depthOrder.map(n => {
+      const options = [[17,-5],[-17,-5],[0,-16],[16,12],[-16,12],[0,21]]
+        .map(([dx,dy]) => ({x:n.x+dx,y:n.y+dy}));
+      const clear = p => !lettering.some(label => overlap(label.box,{x:p.x-10,y:p.y-15,w:20,h:22}));
+      return [n.id,options.find(clear) || options[0]];
+    }));
     const tagObstacles = [
       ...lettering.map(entry => entry.box),
       ...ports.map(portBox),
@@ -214,12 +229,14 @@
     }
     function standingPawns() {
       return model.state.players.flatMap(({ at }, seat) => {
-        const n = nodes[at];
-        if (!n) return [];
+        const city = nodes[at];
+        if (!city) return [];
+        const group = model.state.players.filter(p=>p.at===at);
+        const slot = group.indexOf(model.state.players[seat]);
         const active = beacon?.seat === seat;
-        // Keep the active silhouette and its badge legible even on the phone atlas.
-        const scale = Math.max(active ? 1.13 : 1, (active ? 19 : 12) / (46 * s));
-        const bounds = { x:n.x - 12 * scale - 3, y:n.y - 40.5 * scale - 3, w:24 * scale + 6, h:47 * scale + 6 };
+        const scale = Math.max(active ? 1.42 : 1.21, (active ? 24 : 17)/(52*s)) / Math.sqrt(group.length);
+        const n = {...city, x:city.x+(slot-(group.length-1)/2)*22*scale};
+        const bounds = { x:n.x-15*scale, y:n.y-47*scale, w:30*scale, h:54*scale };
         return [{ n, seat, active, scale, bounds }];
       }).sort((a, b) => a.n.y - b.n.y);
     }
@@ -298,14 +315,7 @@
       const { x, y } = pawn.n, base = Math.max(20 * pawn.scale, 7 / s);
       const pinging = time - pingAt < pingDuration;
       const ring = (r, color, width) => { c.beginPath(); c.ellipse(x, y, r, r * .55, 0, 0, 2 * Math.PI); ink(color, width); };
-      const glow = c.createRadialGradient(x, y, radius * .65, x, y, base * 2.2);
-      glow.addColorStop(0, pinging ? '#fffad3ee' : '#fef2a8b0');
-      glow.addColorStop(.55, '#ffcf6b58'); glow.addColorStop(1, '#ffcf6b00');
-      c.save(); c.translate(0, y); c.scale(1, .66); c.translate(0, -y);
-      disk(x, y, base * 2.2, glow); c.restore();
-      ring(base, '#52321f', 5); ring(base, '#fff3b5', 2.5);
-      const phase = motion.matches ? .38 : (time % 1650) / 1650;
-      ring(base * (1.13 + phase * .85), `rgba(255,222,122,${.75 * (1 - phase)})`, 3);
+
       if (pinging) {
         const t = motion.matches ? .36 : Math.max(0, (time - pingAt) / pingDuration);
         ring(base * (1.23 + t * 1.78), `rgba(255,252,219,${1 - t * .82})`, 4.5);
@@ -353,39 +363,91 @@
     function pawn({ n, seat, active, scale }) {
       c.save(); c.translate(n.x, n.y); c.scale(scale, scale);
       const tint = PAWNS[seat];
-      const lacquer = c.createLinearGradient(-12, -8, 12, -4);
-      lacquer.addColorStop(0, '#342032'); lacquer.addColorStop(.15, tint);
-      lacquer.addColorStop(.37, '#fbe0ac'); lacquer.addColorStop(.46, tint);
-      lacquer.addColorStop(.72, tint); lacquer.addColorStop(1, '#352332');
+      const enamel = (...colors) => {
+        const g = c.createLinearGradient(-13, 0, 13, 0);
+        colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+        return g;
+      };
+      const coat = enamel('#291e24', tint, '#ffffffab', tint, tint, '#291e24');
+      const brass = enamel('#704421','#fff4ac','#c18137','#ffda7a','#673920');
+      const shape = (path, paint, outline = '#392221') => {
+        c.fillStyle = paint; c.fill(path); c.strokeStyle = outline; c.lineWidth = 1; c.stroke(path);
+      };
+      c.save();
       if (active) {
-        c.lineWidth = 3.2; c.strokeStyle = '#6c3c24'; c.stroke(trekkerShape);
-        c.lineWidth = 1.9; c.strokeStyle = '#ffdc85'; c.stroke(trekkerShape);
+        c.shadowColor = '#ffcb44'; c.shadowBlur = 9 * s;
+        c.strokeStyle = '#fff09a'; c.lineWidth = 4; c.stroke(trekkerShape);
       }
-      c.lineWidth = .8; c.strokeStyle = '#3c2028';
-      c.fillStyle = lacquer; c.fill(foot); c.stroke(foot);
-      c.beginPath(); c.ellipse(0, -3, 11.7, 4.8, 0, 0, 2 * Math.PI);
-      c.fillStyle = tint; c.fill(); ink(active ? '#ffde9e' : '#edc49a', 1.1);
-      c.fillStyle = lacquer; c.fill(body); c.lineWidth = .7; c.strokeStyle = '#452b29'; c.stroke(body);
-      c.save(); c.clip(body);
-      for (let j = 0; j < 8; j++) {
-        const row = -25 + j * 2.8;
-        c.beginPath(); c.moveTo(-11, row);
-        c.bezierCurveTo(-3, row + 1.5, 6, row + 1.1, 11, row - .8);
-        ink(j % 2 ? '#f7d8ad57' : '#582d3354', .42);
-      }
+      c.fillStyle = tint; c.fill(trekkerShape); c.restore();
+      shape(foot, brass);
+      c.beginPath(); c.ellipse(0,-3,12,4.6,0,0,Math.PI*2);
+      c.fillStyle = '#462826'; c.fill(); ink('#ffe8a4', 1);
+      shape(body, coat);
+      shape(pack, brass);
+      c.fillStyle = '#573023'; c.beginPath(); c.roundRect(-6,-21,12,14,3); c.fill();
+      text(seat + 1, 0, -14, '900 11px system-ui', '#fff5c1');
+      disk(0,-30,7.8,brass,'#492b23');
+      shape(hat, coat);
+      c.beginPath(); c.moveTo(-9,-37); c.quadraticCurveTo(0,-34,9,-37); ink('#482321',3); ink('#ffdc85',1);
       c.restore();
-      const head = c.createRadialGradient(-2.7, -36.2, .32, -.25, -33.3, 8);
-      head.addColorStop(0, '#ffebc4'); head.addColorStop(.26, tint);
-      head.addColorStop(.67, tint); head.addColorStop(1, '#382530');
-      disk(0, -33, 7.5, head, active ? '#ffe1a0' : '#51302c', active ? 1.25 : .78);
-      c.beginPath(); c.arc(0, -33, 6.3, Math.PI * 1.05, Math.PI * 1.55);
-      ink(active ? '#fff0bc' : '#f4cea8', .8);
-      disk(0, -13, 5.9, active ? '#ffe2a0' : '#30272e', active ? '#694126' : '#efc89d', 1);
-      text(seat + 1, 0, -12.8, '850 9px system-ui', active ? '#3a2419' : '#fff3df');
+    }
+    // Interpolate the printed quadratics, including the two disjoint Pacific exits.
+    function travelPoint({ path, flight }, progress) {
+      const leg = progress * (path.length - 1), i = Math.min(path.length - 2, Math.floor(leg));
+      let t = leg - i, a = nodes[path[i]], b = nodes[path[i+1]];
+      const key = edgeKey(a.id,b.id);
+      let bow = flight ? flightBow(a,b) : bows[key] || 0;
+      if (!flight && wrapKeys.has(key)) {
+        if (t > .5) { a = b; t = 1 - t; }
+        t *= 2;
+        b = exitPoint(a);
+        bow = (a.y - b.y) / 2;
+      }
+      return { x:a.x + (b.x-a.x)*t, y:a.y + (b.y-a.y)*t + 2*bow*t*(1-t) };
+    }
+    function traveling(p, time) {
+      const trip = trips.get(p.seat);
+      if (!trip) return p;
+      const elapsed = Math.max(0, time - trip.start);
+      const t = Math.min(1, elapsed / 490);
+      if (t === 1) {
+        const fade = (elapsed - 490) / 310;
+        if (fade >= 1) trips.delete(p.seat);
+        else {
+          c.beginPath(); c.ellipse(p.n.x,p.n.y,16+30*fade,9+17*fade,0,0,Math.PI*2);
+          ink(`rgba(255,244,172,${1-fade})`,4);
+        }
+        return p;
+      }
+      const ease = u => u*u*(3-2*u);
+      for (let i=1; i<=6; i++) {
+        const dot = travelPoint(trip,ease(Math.max(0,t-i*.027)));
+        disk(dot.x,dot.y,5-i*.6,'#fff1a6');
+      }
+      return { ...p, n:travelPoint(trip,ease(t)) };
+    }
+    function pill(n, w, h) {
+      const info = model.describe?.(n.id);
+      if (!info) return;
+      c.save(); c.scale(1/s,1/s); c.translate(-x,-y);
+      const title = 'bold 15px Georgia', small = '600 11px system-ui';
+      c.font = title;
+      const nameWidth = c.measureText(n.name).width;
+      c.font = small;
+      const width = Math.min(w-10, Math.max(nameWidth,c.measureText(info).width)+30);
+      const cx = clamp(x+n.x*s,width/2+5,w-width/2-5), base = y+n.y*s;
+      const route = model.reachable.get(n.id);
+      const approach = nodes[route?.at(-2) || model.origin];
+      const below = base < 75 + 86*s || (approach?.y < n.y && base+80<h);
+      const top = clamp(below ? base+21 : base-72-86*s,4,h-56);
+      c.beginPath(); c.roundRect(cx-width/2,top,width,51,17);
+      c.shadowColor = '#24170899'; c.shadowBlur = 10; c.shadowOffsetY = 4;
+      c.fillStyle = '#123739'; c.fill(); c.shadowColor = 'transparent'; ink('#f3cd83',1.5);
+      text(n.name,cx,top+17,title,'#fff4d8'); text(info,cx,top+35,small,'#f5d38c');
       c.restore();
     }
     function cube({ n, tint }) {
-      c.save(); c.translate(n.x, n.y);
+      c.save(); c.translate(n.x, n.y); c.scale(1.27,1.27);
       for (const [face, shade] of cubeFaces) {
         c.fillStyle = tint; c.fill(face); c.fillStyle = shade; c.fill(face);
         c.strokeStyle = '#4a283099'; c.lineWidth = .7; c.stroke(face);
@@ -402,13 +464,16 @@
       const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
       if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
       // Uniform scale in atlas units. The backing-store rounding is device-pixel only.
-      const scale = Math.min(w / W, h / H);
+      tween?.(time);
+      panX = clamp(panX,w*(1-zoom),0);
+      panY = clamp(panY,h*(1-zoom),0);
+      const scale = Math.min(w / W, h / H)*zoom;
       if (scale !== s) layout = null;
-      s = scale; x = (w - W * s) / 2; y = (h - H * s) / 2;
+      s = scale; x = (w*zoom-W*s)/2+panX; y = (h*zoom-H*s)/2+panY;
       const { state, reachable, pulse, origin } = model;
       const movePulse = pulse && reachable.size && !motion.matches;
-      const animate = visible && !motion.matches && (movePulse || beacon);
-      if (animate && layout && time - lastDraw < 32) { request(); return; }
+      const animate = visible && !motion.matches && (movePulse || time-pingAt<pingDuration);
+      if (!drag && !gesture && !tween && !trips.size && animate && layout && time - lastDraw < 32) { request(); return; }
       lastDraw = time;
       c.setTransform(bw / w, 0, 0, bh / h, 0, 0);
       c.clearRect(0, 0, w, h);
@@ -428,7 +493,7 @@
       }
       const trails = new Set();
       for (const path of reachable.values()) {
-        if (!path) continue;
+        if (!path || reachable.has(preview)) continue;
         for (let i = 1; i < path.length; i++) {
           const a = path[i - 1], b = path[i], key = edgeKey(a, b);
           if (trails.has(key)) continue;
@@ -438,26 +503,27 @@
       const chosen = reachable.get(preview);
       const path = chosen || (!reachable.size && state.lastMove);
       if (origin && reachable.has(preview) && !chosen) {
-        const a = nodes[origin], b = nodes[preview], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - Math.min(135, Math.abs(a.x - b.x) * .28 + 40);
+        const a = nodes[origin], b = nodes[preview], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 + flightBow(a,b);
         c.beginPath(); c.moveTo(a.x, a.y); c.quadraticCurveTo(mx, my, b.x, b.y);
         ink('#f9edb9', 8); ink('#176458', 4, [11, 9]);
         text('✈', mx, my / 2 + (a.y + b.y) / 4, 'bold 25px system-ui', '#174c47');
       }
       if (path) for (let i = 1; i < path.length; i++) {
         edge(path[i - 1], path[i], '#174a51', 10);
-        edge(path[i - 1], path[i], chosen ? '#fff6a4' : '#b9e0da', 5);
+        c.save(); c.shadowColor = '#ffe47b'; c.shadowBlur = chosen ? 8 : 0;
+        edge(path[i - 1], path[i], chosen ? '#fff6a4' : '#b9e0da', 5, chosen ? [1,10] : []);
+        c.restore();
       }
       layout ??= pieceLayout();
-      const standing = new Map(layout.pawns.map(p => [p.n.id, p]));
-      // Painter's order for both kinds of wooden pieces is their contact point,
-      // not their projected top or the player/region index.
-      const pieces = depthOrder.flatMap(n => {
-        const p = standing.get(n.id);
-        if (p) return [p];
-        return Object.hasOwn(state.souvenirs, n.id) ? [{ n, tint:SOUVENIRS[state.souvenirs[n.id]].hex }] : [];
-      });
+      const active = layout.pawns.find(p=>p.active);
+      const parked = beacon && !drag && !trips.has(beacon.seat);
+      const pieces = layout.pawns.filter(p=>!drag || !p.active).map(p=>traveling(p,time));
+      for (const n of depthOrder) {
+        if (Object.hasOwn(state.souvenirs,n.id)) pieces.push({n:cubeSpots.get(n.id),tint:SOUVENIRS[state.souvenirs[n.id]].hex});
+      }
+      pieces.sort((a,b)=>a.n.y-b.n.y);
       for (const port of ports) wrapTab(port);
-      if (beacon) { radar(time, standing.get(beacon.node.id)); tagLeader(); }
+      if (parked) { radar(time,active); tagLeader(); }
       printStops();
       for (const n of depthOrder) {
         const legal = reachable.has(n.id), focus = preview === n.id;
@@ -493,9 +559,19 @@
         disk(n.x - r * 1.8, n.y - r * 1.7, r, '#215346', '#fff6ba', 2);
         text(index + 1, n.x - r * 1.8, n.y - r * 1.7, `bold ${r * 1.2}px system-ui`, '#fffada');
       });
-      if (beacon) beaconTag();
+      if (parked) beaconTag();
+      if (active && drag) {
+        const lift = motion.matches ? 1 : clamp((time-drag.start)/130,0,1);
+        castShadow(drag.n.x+5,drag.n.y+6,75*active.scale,18*active.scale);
+        pawn({...active,n:{x:drag.n.x,y:drag.n.y-12*lift/s},scale:active.scale*(1+.18*lift)});
+        if (lift<1) request();
+      } else if (active && reachable.has(preview) && !model.collect) {
+        c.save(); c.globalAlpha=.48;
+        pawn({...active,n:nodes[preview],active:false}); c.restore();
+      }
       c.restore();
-      if (animate) request();
+      if (reachable.has(preview)) pill(nodes[preview],w,h);
+      if (animate || trips.size) request();
     }
     function inspect(id) { preview = id; onInspect(id); request(); }
     function hit(e) {
@@ -503,7 +579,7 @@
       const px = (localX - x) / s, py = (localY - y) / s;
       if (!atlasContext.isPointInPath(oval, px, py)) return null;
       const contains = b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
-      const tag = layout?.active?.tag;
+      const tag = !drag && layout?.active?.tag;
       if (tag && contains(tag.box)) return beacon.node.id;
       const label = lettering.find(({ rows }) => rows.some(({ box }) => contains(box)));
       if (label) return label.n.id;
@@ -524,16 +600,128 @@
       }
       return id;
     }
-    on(canvas, 'pointermove', e => {
-      if (e.pointerType !== 'mouse') return;
+    const pointers = new Map();
+    const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
+    let zoom = 1, panX = 0, panY = 0, tween, gesture, drag, suppressClick = false;
+    function camera(z, left, top) {
+      zoom = clamp(z,1,2.6);
+      panX = clamp(left,canvas.clientWidth*(1-zoom),0);
+      panY = clamp(top,canvas.clientHeight*(1-zoom),0);
+      request();
+    }
+    function zoomAt(z, anchor, dest = anchor, smooth = false) {
+      z = clamp(z,1,2.6);
+      const left = dest.x - (anchor.x-panX)*z/zoom, top = dest.y - (anchor.y-panY)*z/zoom;
+      tween = null;
+      if (!smooth || motion.matches) return camera(z,left,top);
+      const start = performance.now(), old = zoom, px = panX, py = panY;
+      tween = time => {
+        const t = 1 - (1-clamp((time-start)/210,0,1))**3;
+        camera(old+(z-old)*t,px+(left-px)*t,py+(top-py)*t);
+        if (t===1) tween = null;
+      };
+      request();
+    }
+    function control(action) {
+      const center = {x:canvas.clientWidth/2,y:canvas.clientHeight/2};
+      if (action === 'locate' && beacon) {
+        zoomAt(2.2,{x:x+beacon.node.x*s,y:y+beacon.node.y*s},center,true);
+      } else zoomAt(action==='fit' ? 1 : zoom*(action==='in'?1.4:1/1.4),center,center,true);
+    }
+    function local(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {x:e.clientX-rect.left,y:e.clientY-rect.top};
+    }
+    const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+    function pinch() {
+      const [a,b] = pointers.values();
+      return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,gap:Math.max(1,distance(a,b))};
+    }
+    function snap(e, pt) {
+      if (pt.x<0 || pt.y<0 || pt.x>canvas.clientWidth || pt.y>canvas.clientHeight) return null;
       const id = hit(e);
-      canvas.style.cursor = model?.reachable.has(id) ? 'pointer' : 'default';
-      if (preview !== (id || picked)) inspect(id || picked);
+      if (distance(pt,gesture.start)<6 || id===beacon.node.id ||
+          distance(pt,{x:x+beacon.node.x*s,y:y+beacon.node.y*s})<Math.max(6,10*s)) return null;
+      let best = Math.max(20,30*s), target = null;
+      for (const key of model.reachable.keys()) {
+        const n = nodes[key], d = distance(pt,{x:x+n.x*s,y:y+n.y*s});
+        if (d<best) { best=d; target=key; }
+      }
+      return best<10 ? target : model.reachable.has(id) ? id : target;
+    }
+    on(canvas,'wheel',e => {
+      if (gesture || (zoom===1 && e.deltaY>0)) return;
+      e.preventDefault();
+      zoomAt(zoom*Math.exp(-e.deltaY*(e.deltaMode ? .05 : .002)),local(e));
     });
-    on(canvas, 'pointerleave', () => inspect(picked));
-    on(canvas, 'click', e => {
-      const id = hit(e);
-      if (id) { inspect(id); if (model) onChoose(id); }
+    on(canvas,'pointerdown',e => {
+      if (e.button!==0 || !model || pointers.size>=2) return;
+      tween = null; suppressClick = false;
+      canvas.setPointerCapture(e.pointerId);
+      const pt = local(e);
+      pointers.set(e.pointerId,pt);
+      if (pointers.size===2) {
+        gesture = { pinch:pinch(), moved:true };
+        drag = null; inspect(null); return;
+      }
+      const p = layout?.pawns.find(p=>p.active);
+      const grab = p && model.own && model.reachable.size && !model.collect &&
+        Math.abs(pt.x-x-p.n.x*s)<Math.max(17,17*p.scale*s) &&
+        pt.y-y-p.n.y*s >= -48*p.scale*s && pt.y-y-p.n.y*s <= 10;
+      gesture = { start:pt, px:panX, py:panY };
+      if (grab) {
+        trips.delete(p.seat);
+        drag = {start:performance.now(),n:p.n};
+        inspect(null); canvas.style.cursor = 'grabbing';
+      }
+    });
+    on(canvas,'pointermove',e => {
+      const pt = local(e);
+      if (!gesture) {
+        if (e.pointerType!=='mouse') return;
+        const id = hit(e);
+        canvas.style.cursor = model?.reachable.has(id) ? 'pointer' : zoom>1 || id && id===beacon?.node.id ? 'grab' : 'default';
+        if (preview !== (id || picked)) inspect(id || picked);
+        return;
+      }
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId,pt);
+      if (gesture.pinch) {
+        const pair = pinch();
+        zoomAt(zoom*pair.gap/gesture.pinch.gap,gesture.pinch,pair);
+        gesture.pinch = pair; return;
+      }
+      if (!gesture.start) return;
+      gesture.moved ||= distance(pt,gesture.start)>4;
+      if (!gesture.moved) return;
+      if (drag) {
+        const id = snap(e,pt);
+        drag.n = nodes[id] || {x:(pt.x-x)/s,y:(pt.y-y)/s};
+        if (preview!==id) inspect(id);
+        request();
+      } else {
+        if (preview) inspect(null);
+        camera(zoom,gesture.px+pt.x-gesture.start.x,gesture.py+pt.y-gesture.start.y);
+      }
+    });
+    function release(e) {
+      if (!pointers.delete(e.pointerId)) return;
+      suppressClick = !!gesture.moved || e.type !== 'pointerup';
+      const id = drag && gesture.moved && e.type==='pointerup' ? snap(e,local(e)) : null;
+      if (drag && !gesture.moved && hit(e)===beacon.node.id) suppressClick = true;
+      gesture = pointers.size ? {moved:true} : null;
+      drag = null; canvas.style.cursor = 'default';
+      inspect(picked);
+      if (id) onChoose(id);
+    }
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) on(canvas,type,release);
+    on(canvas,'pointerleave',()=>{ if (!gesture) inspect(picked); });
+    on(canvas,'click',e=>{
+      if (!suppressClick && model) {
+        const id = hit(e);
+        if (id) onChoose(id);
+      }
+      suppressClick = false;
     });
     const observer = new ResizeObserver(() => { layout = null; request(); });
     observer.observe(canvas);
@@ -542,11 +730,24 @@
     on(window, 'resize', request);
     on(motion, 'change', request);
     return {
+      control,
       update(next) {
         model = next;
         const { state, own } = next, seat = state.turn;
-        const nextPositions = state.players.map(p => p.at).join(',');
-        if (positions !== nextPositions) { positions = nextPositions; layout = null; }
+        if (!next.reachable.size) drag = null;
+        const nextPositions = state.players.map(p=>p.at);
+        nextPositions.forEach((to,i)=>{
+          const from = positions?.[i];
+          if (!to || motion.matches) trips.delete(i);
+          else if (from && from!==to) {
+            const route = state.lastMove;
+            const connected = route?.[0]===from && route.at(-1)===to;
+            trips.set(i,{start:performance.now(),path:connected ? route : [from,to],flight:!connected});
+          }
+        });
+        if (positions?.join()!==nextPositions.join()) layout = null;
+        positions = nextPositions;
+        for (const seat of trips.keys()) if (!positions[seat]) trips.delete(seat);
         const node = state.over ? undefined : nodes[state.players[seat].at];
         const label = own ? 'YOU' : `P${seat + 1} HERE`;
         const moved = node !== beacon?.node || (node && seat !== beacon?.seat);
@@ -562,8 +763,9 @@
         const viewport = canvas.closest('.canvas-stage');
         if (viewport) {
           const board = canvas.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
-          const at = board.top + board.height * beacon.node.y / H;
-          // Scroll the table only if the pawn is offscreen. The board itself never pans or zooms.
+          if (zoom>1) control('locate');
+          const at = board.top + (zoom>1 ? board.height/2 : board.height*beacon.node.y/H);
+          // Scroll the table only if the pawn is offscreen. Keep the current table scroll otherwise.
           if (at < bounds.top + 48 || at > bounds.bottom - 48) {
             viewport.scrollBy({ top: at - (bounds.top + bounds.height / 2), behavior: 'instant' });
             canvas.tabIndex = -1; canvas.focus({ preventScroll: true });

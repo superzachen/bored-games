@@ -31,7 +31,8 @@ async function tab(debugUrl, url, errors) {
       pending.delete(data.id);
       if (data.error) reject(Error(data.error.message));
       else resolve(data.result);
-    } else if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description || data.params.exceptionDetails.text);
+    } else if (data.method === 'Runtime.consoleAPICalled' && data.params.type === 'error') errors.push(data.params.args);
+    else if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description || data.params.exceptionDetails.text);
     else if (data.method === 'Network.responseReceived' && data.params.response.status >= 400 && data.params.response.url.startsWith(url)) {
       errors.push(`${data.params.response.status} ${data.params.response.url}`);
     }
@@ -91,8 +92,9 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
         const frame=frames.get(this.canvas);
         if(frame) {
           const matrix=this.getTransform(), point=matrix.transformPoint({x,y});
-          frame.lines.set(t,{x:point.x,y:point.y,w:(this.measureText(t).width+4)*matrix.a,h:16*matrix.d});
+          if(!frame.lines.has(t)) frame.lines.set(t,{x:point.x,y:point.y,w:(this.measureText(t).width+4)*matrix.a,h:16*matrix.d});
           if(typeof t==='number') frame.pawns.push(t);
+          if(t===1 && window.travelSample && this.canvas===main()) travelSample.add(Math.round(point.x)+','+Math.round(point.y));
         }
         return draw.call(this,t,x,y,...args);
       };})()`);
@@ -129,6 +131,7 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
       assert.ok(page.width <= width);
       if (mobile) {
         assert.ok(board.width > width - 24);
+        assert.ok(await run(`[...document.querySelectorAll('.trek-camera button,.trek-tour button,.trek-guide button')].every(b=>b.offsetWidth>=40 && b.offsetHeight>=40)`));
         assert.ok(page.tabletop > height && l.log.y >= board.bottom && l.rail.y >= l.log.bottom);
         assert.ok(l.passport.bottom < l.market.y && l.market.bottom < l.itinerary.y);
       } else {
@@ -152,13 +155,17 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     }
     assert.ok(await run(`document.querySelectorAll('.trek-market .trek-face').length===4 && document.querySelectorAll('.trek-tray:not(.gifts)').length===4 && document.querySelectorAll('.trek-poster img').length===4 && document.querySelectorAll('.trek-award').length===4 && document.querySelectorAll('.trek-bonus').length===2 && document.querySelector('.trek-tour-deck').textContent.includes('44 cards')`));
     await wait(`[...document.querySelectorAll('.trek-poster img,.trek-award-art img')].every(img => img.complete && img.naturalWidth > 0)`);
-    assert.equal(await run(`!!document.querySelector('#trekking-stage :is([data-act="fit"],[data-act="in"],[data-act="out"],[data-act="locate"])')`), false);
-    // Wheel and synthetic drag do not affect the fixed chart's rendered pixels.
-    assert.equal(await run(`(()=>{const c=document.querySelector('#trekking-stage canvas'), a=c.toDataURL();
-      c.dispatchEvent(new WheelEvent('wheel',{deltaY:-100,bubbles:true}));
-      c.dispatchEvent(new PointerEvent('pointerdown',{clientX:50,clientY:50}));
-      c.dispatchEvent(new PointerEvent('pointermove',{pointerId:1,pointerType:'touch',clientX:130,clientY:50}));
-      return new Promise(resolve=>requestAnimationFrame(()=>resolve(a===c.toDataURL())));})()`), true);
+    const center = await run(`(()=>{const r=document.querySelector('.trek-board canvas').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    const first = await run('atlasPrint()[0]');
+    await send('Input.dispatchMouseEvent',{type:'mouseWheel',...center,deltaX:0,deltaY:-200});
+    await wait(`atlasPrint()[0].w > ${first.w*1.2}`);
+    const zoomed = await run('atlasPrint()[0]');
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',...center,button:'left',buttons:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',...center,x:center.x+45,buttons:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',...center,x:center.x+45,button:'left'});
+    await wait(`atlasPrint()[0].x > ${zoomed.x+60}`);
+    await click('.trek-camera [data-act=fit]');
+    await wait(`atlasPrint()[0].w === ${first.w}`);
     await click('[data-act="players"][data-id="5"]');
     assert.equal(await run(`document.querySelectorAll('.trek-seat').length`), 5);
     for (const id of ['na', 'sa', 'eu', 'as', 'af']) { await select(id); await click('[data-act="route"]'); }
@@ -173,9 +180,9 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
       const c=document.querySelector('.trek-board canvas'), n=TrekkingMap.nodes.na;
       const badge=atlasText.get(1), tag=atlasText.get('YOU');
       return {order:pawnOrder,onStop:Math.abs(badge.x-c.width*n.x/TrekkingMap.width)<1,
-        badgeAboveBase:badge.y<c.height*n.y/TrekkingMap.height-8, tagAbovePawn:tag.y<badge.y};
+        badgeAboveBase:badge.y<c.height*n.y/TrekkingMap.height-8, tagClear:tag.y<badge.y || Math.abs(tag.x-badge.x)>tag.w/2+12};
     })()`);
-    assert.deepEqual(standing, { order: [3,1,4,5,2], onStop:true, badgeAboveBase:true, tagAbovePawn:true });
+    assert.deepEqual(standing, { order: [3,1,4,5,2], onStop:true, badgeAboveBase:true, tagClear:true });
     const startingAt = 'At: North America Airport (North America)';
     assert.equal(await run(`document.querySelector('.trek-turn [data-part="selfPosition"]').textContent`), startingAt);
     assert.equal(await run(`document.querySelector('.trek-seat.active .trek-seat-position').textContent`), startingAt);
@@ -216,13 +223,25 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     await wait(`innerWidth===390 && (${labels}) && atlasText.has('YOU')`);
     await checkLayout(390, 844, true);
     const mobilePrint = await run('atlasPrint()');
+    const touch = (type,...touchPoints)=>send('Input.dispatchTouchEvent',{type,touchPoints});
+    const spread = radius => [-1,1].map((side,id)=>({id,x:195+side*radius,y:422}));
+    await run("document.querySelector('.trek-board canvas').scrollIntoView({block:'center',behavior:'instant'})");
+    await touch('touchStart',...spread(40));
+    await touch('touchMove',...spread(85));
+    await touch('touchEnd');
+    await wait(`atlasPrint()[0].w > ${mobilePrint[0].w*1.5}`);
+    await click('.trek-camera [data-act=fit]');
+    await wait(`atlasPrint()[0].w === ${mobilePrint[0].w}`);
     const point = await run(`(()=>{const c=document.querySelector('#trekking-stage canvas');c.scrollIntoView({block:'center',behavior:'instant'});
       const n=TrekkingMap.nodes[${JSON.stringify(goal)}], r=c.getBoundingClientRect();
       const {x,y}=atlasText.get(n.print.lines[0]);
       return {x:r.x+x*r.width/c.width, y:r.y+y*r.height/c.height};})()`);
+    await run('void (window.travelSample=new Set())');
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await wait(`document.querySelector('.trek-turn strong').textContent.includes('Choose an action')`);
+    await wait('travelSample.size >= 3');
+    await run('delete window.travelSample');
     assert.deepEqual(await afterPaint('atlasPrint()'), mobilePrint, 'the printed map is unchanged after tapping a label to move');
     assert.equal(await run(`(()=>{const n=TrekkingMap.nodes[${JSON.stringify(goal)}];return document.querySelector('.trek-seat.active .trek-seat-position').textContent === 'At: '+n.name+' ('+TrekkingMap.regions[n.region].name+')';})()`), true);
     assert.match(await run(`document.querySelector('.trek-phases [aria-current]').textContent`), /Take 1 Action/);
@@ -259,8 +278,25 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     await click('[data-act="skip"]');
     await wait(`document.querySelector('.trek-turn strong').textContent.includes('Plot your route')`);
     await click('[data-act="card"]');
-    await select(await run(`document.querySelector('#trek-stop').options[1].value`));
-    await click('[data-act="route"]');
+    await click('[data-act="card"]:nth-child(2)');
+    const [home, end] = await run(`(()=>{
+      const canvas=document.querySelector('.trek-board canvas');
+      canvas.scrollIntoView({block:'center',behavior:'instant'});
+      const r=canvas.getBoundingClientRect();
+      return ['na',document.querySelector('#trek-stop').options[1].value].map(id=>{
+        const n=TrekkingMap.nodes[id];
+        return {x:r.x+n.x*r.width/1440,y:r.y+n.y*r.height/836};
+      });
+    })()`);
+    await touch('touchStart',home);
+    await touch('touchMove',end);
+    await wait(`document.querySelector('.trek-mapkey').textContent.includes('→')`);
+    await touch('touchMove',home);
+    await touch('touchEnd');
+    assert.equal(await run(`document.querySelectorAll('.trek-hand [aria-pressed=true]').length`),2);
+    await touch('touchStart',home);
+    await touch('touchMove',end);
+    await touch('touchEnd');
     await wait(`document.querySelector('.trek-turn strong').textContent.includes('Choose an action')`);
     await click('[data-act="blind"]');
     await wait(`document.querySelector('.trek-turn strong').textContent.includes('Draw one more')`);
@@ -343,6 +379,7 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
     for (const [point, snapshot] of Object.entries(prints).filter(([k]) => ['hovered', 'a', 'handoff', 'b'].includes(k))) {
       assert.deepEqual(snapshot, prints.start, `unchanged label coordinates at ${point}`);
     }
+    assert.deepEqual(errors, []);
     // Deterministic payment cases without relying on the random market or hand.
     assert.deepEqual(await run(`(()=>{
       const root=document.createElement('div'); document.body.append(root);

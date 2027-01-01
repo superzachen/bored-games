@@ -346,7 +346,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
   #trekking-stage{height:100%;min-height:0;max-width:1920px;margin:auto;padding:4px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));gap:5px 8px;align-content:stretch;
     grid-template-columns:clamp(166px,12.5vw,186px) minmax(0,1fr) clamp(217px,18.6vw,252px);
     grid-template-rows:40px clamp(108px,14.4dvh,134px) minmax(0,1fr) clamp(133px,17dvh,166px);
-    grid-template-areas:"header header header" "tours tours tours" "rail board notes" "dock dock dock"}
+    grid-template-areas:"header header header" ". tours finish" "rail board notes" "dock dock dock"}
   .trek-header{grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:0 8px;background:#241c17b0;border:1px solid #7b583d;border-radius:8px}
   .trek-header h2{font-size:clamp(18px,1.68vw,27px);white-space:nowrap}
   .trek-header>.trek-tools{grid-column:3;grid-row:auto;flex-wrap:nowrap}
@@ -392,7 +392,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
   .trek-maphead{display:none}
   .trek-board{display:grid;place-items:center;height:100%;container-type:size}
   .trek-board canvas{width:min(100cqw,calc(100cqh * 1440 / 836));height:auto;max-width:100%;touch-action:auto}
-  .trek-sideboard{grid-area:notes;display:grid;grid-template-areas:"guide" "route" "log" "finish";gap:4px;align-content:start;min-height:0;min-width:0;overflow:auto;scrollbar-width:thin}
+  .trek-sideboard{grid-area:notes;display:grid;grid-template-areas:"guide" "route" "log";gap:4px;align-content:start;min-height:0;min-width:0;overflow:auto;scrollbar-width:thin}
   .trek-guide{padding:5px;gap:3px}
   .trek-guide-links:empty{display:none}
   .trek-guide [data-part="hint"]{font-size:11px}
@@ -443,6 +443,92 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
   .trek-journey-controls>b,.trek-journey-controls>[data-act="skip"]{display:none}
   .trek-itinerary:has(.trek-journey-controls) .trek-face{width:calc(var(--card-w) - 11px)}
   .trek-journey-controls select{min-height:22px}
+}
+
+/* Traveler's desk */
+.trek-board canvas{display:block;touch-action:none}
+.trek-camera{display:flex;width:max-content;margin:4px auto;padding:2px;border:1px solid #d9ab67;border-radius:12px;background:#153537;box-shadow:0 4px 8px #170e0a77}
+#trekking-stage .trek-camera .button{width:40px;height:40px;padding:0;background:transparent;color:#fff0ca;border:none;font-size:13px}
+#trekking-stage .trek-camera .button:nth-child(-n+2){font-size:21px}
+#trekking-stage .trek-camera .button:hover{background:#ffffff22}
+.trek-mapfoot{background:linear-gradient(130deg,#205052,#122727);border:3px double #c39c61}
+.trek-map-tools strong{font:700 15px Georgia;color:#ffdf99}
+.trek-collection summary{cursor:pointer}
+.trek-finish-pad summary{cursor:pointer;font:bold 14px Georgia}
+.trek-passport-title{background:repeating-linear-gradient(85deg,#9358210b 0 1px,transparent 1px 3px),linear-gradient(120deg,#ffefcb,#e4c28e);box-shadow:0 2px 4px #27110e99,inset 0 0 0 2px #784c322b}
+.trek-passport-title>b{font:700 11px Georgia;white-space:nowrap}
+.trek-seal{display:inline-block;white-space:nowrap;border-radius:50%;padding:2px 6px;border:2px double #a7682c;background:linear-gradient(145deg,#fcd88b,#fff2ae,#c68636);font:900 11px Georgia;box-shadow:0 1px 2px #582e20}
+.trek-trays{background:#36160999;border:1px solid #d69758;border-radius:6px;box-shadow:inset 0 2px 6px #210e0b}
+.trek-slot{box-shadow:inset 1px 2px 3px #1e0b09bb,0 1px #f6bb7677}
+.trek-slot .trek-cube{width:125%;height:125%;filter:drop-shadow(1px 2px 1px #140906)}
+.trek-hidden{display:inline-flex;margin-left:6px;vertical-align:middle}
+.trek-hidden i{width:9px;height:13px;margin-left:-3px;border:1px solid #ffe4aa;border-radius:2px;transform:rotate(9deg);background:url('/assets/trekking/airmail.webp') center/cover;box-shadow:-1px 1px 2px #261916}
+.trek-face,.trek-cardback,.trek-tour,.trek-journey{box-shadow:0 1px #b99161,0 2px #f1d8a2,0 3px #774322,0 5px 7px #180e0b99;transition:transform .18s,box-shadow .18s}
+.trek-face{border-color:#fff1ce;outline:1px solid #a47035;outline-offset:-4px}
+.trek-emblem{box-shadow:0 1px 3px #24191499,inset 0 0 0 2px #fff5d4,inset 0 0 0 3px var(--ink)}
+.trek-tour{border:3px solid #fff0cb}
+.trek-poster{outline:1px solid #f9cf83aa;outline-offset:-2px}
+.trek-tour-cost strong{background:radial-gradient(ellipse at 38% 30%,#fff3ad,#d99933 70%,#8c421b)}
+.trek-journey{background:linear-gradient(#fff4dcd9,#f9d698ef),url('/assets/trekking/atlas.webp') center/cover;outline:1px solid #bb955c80;outline-offset:-3px}
+.trek-journey b{font:bold 1.09em Georgia}
+.trek-journey:hover,.trek-tour:hover,.trek-face:hover,.trek-cardback:hover{transform:translateY(-3px);box-shadow:0 2px #d3ab72,0 6px 9px #190c09aa}
+@media(min-width:960px) and (min-height:680px){
+  .trek-camera{position:absolute;bottom:1px;left:0;margin:0}
+  .trek-passport-title{align-items:center}
+  .trek-rail{align-self:start;max-height:100%}
+  .trek-mapfoot .trek-map-tools{margin-bottom:0}
+  .trek-guide-links:not(:has(button:not([data-act="jump"]))){display:none}
+  .trek-finish-pad{align-self:end}
+  .trek-finish-pad summary{line-height:40px}
+  .trek-ticket-type{font-size:min(6px,.68dvh);letter-spacing:.02em}
+  .trek-seat .trek-hidden i{width:11px;height:15px}
+  .trek-seat .trek-hidden{margin-left:4px}
+  .trek-guide .trek-notice{padding-block:1px}
+  .trek-guide .trek-notice:not([hidden])~*{margin:0}
+  #trekking-stage :is(.trek-header,.trek-tour,.trek-journey,.trek-guide-links,.trek-mapfoot,.trek-itinerary) :is(.button,select,.trek-self-ping){min-width:40px;min-height:40px}
+  #trekking-stage .trek-header .button{padding-inline:6px}
+  #trekking-stage .trek-map-tools .button{margin-block:-4px}
+  .trek-tour-body{padding-inline:3px}
+  .trek-journey{gap:1px}
+  .trek-journey ol{margin-block:0}
+  .trek-itinerary .trek-panel-top{min-height:40px}
+  .trek-bottom>.trek-itinerary{padding-block:1px}
+  #trekking-stage .trek-itinerary .trek-picker{margin-top:2px}
+  .trek-itinerary .trek-hand{padding-block:5px}
+  .trek-itinerary .trek-panel-top .trek-tools{gap:3px}
+  .trek-itinerary .trek-panel-top:has([data-act=players]){justify-content:space-between}
+  .trek-itinerary .trek-panel-top:has([data-act=players]) h3{font-size:14px}
+  .trek-itinerary .trek-panel-top:has([data-act=players]) .button{padding-inline:3px}
+  .trek-seat{padding:4px}
+  .trek-seat .trek-cube{width:9px;height:9px}
+  .trek-seat .trek-cubes{font-size:9px}
+  .trek-seat small{white-space:normal}
+  .trek-seat-name{white-space:normal;overflow-wrap:anywhere}
+  #trekking-stage .trek-itinerary .trek-tools .button{min-height:40px}
+  .trek-seat .trek-hidden:empty{display:none}
+  .trek-passport-title h3{flex:none;max-width:40%;font-size:13px}
+  .trek-tray{padding-block:0}
+  .trek-tour-cost{gap:1px}
+  .trek-mapfoot .trek-picker{margin-top:2px}
+  .trek-mapfoot p{max-height:none;overflow:visible}
+  .trek-itinerary .trek-hand{gap:10px}
+  .trek-itinerary .trek-face{--card-w:clamp(40px,5.65dvh,58px)}
+}
+@media(max-width:959px),(max-height:679px){
+  #trekking-stage :is(.button,select,.trek-self-ping,summary){min-height:40px!important;min-width:40px}
+  .trek-finish-pad summary{display:list-item;line-height:40px}
+  .trek-tour{border-width:2px}
+  .trek-seat-name,.trek-award small{white-space:normal;overflow-wrap:anywhere}
+  .trek-tray{padding:3px}
+  .trek-passport-title h3{display:inline;margin:0 8px}
+  .trek-header .trek-tools{flex-wrap:wrap}
+  .trek-collection summary{line-height:40px!important}
+  .trek-guide-links{gap:6px}
+  .trek-poster h4{overflow-wrap:anywhere}
+  .trek-mapfoot .trek-picker label{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .trek-face,.trek-cardback,.trek-tour,.trek-journey{transition:none}
 }
 
 #game-dialog.is-fullscreen{position:fixed;inset:0;width:100%!important;max-width:100%!important;height:100vh!important;height:100dvh!important;max-height:100vh!important;max-height:100dvh!important;margin:0;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));border:0;border-radius:0;background:radial-gradient(ellipse at 50% 0%,#1a2235 0%,#090b10 55%,#05070a 100%);display:flex;flex-direction:column;gap:4px;overflow:hidden;box-sizing:border-box}

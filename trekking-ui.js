@@ -44,12 +44,15 @@
     </header>
     <section class="trek-tour-shelf" data-part="tours" aria-label="Tour deck and face-up destinations"></section>
     <aside class="trek-rail" aria-label="Souvenir awards and player scorecards">
-      <p class="eyebrow">SOUVENIR AWARDS</p><div class="trek-awards" data-part="awards"></div>
+      <details class="trek-collection" open><summary class="eyebrow">SOUVENIR AWARDS</summary><div class="trek-awards" data-part="awards"></div></details>
       <p class="eyebrow">TRAVELERS</p><div class="trek-seats" data-part="seats"></div>
     </aside>
     <section class="trek-atlas" aria-label="World board">
       <div class="trek-maphead"><span>✦ &nbsp; WORLD BOARD</span><span>48 DESTINATIONS · 6 AIRPORTS</span></div>
-      <div class="trek-board"><canvas width="${TrekkingMap.width}" height="${TrekkingMap.height}" aria-label="Fixed world map. Use the destination picker to choose a stop by keyboard."></canvas></div>
+      <div class="trek-board"><canvas width="${TrekkingMap.width}" height="${TrekkingMap.height}" aria-label="Drag your traveler to a lit stop. Use the destination picker to choose a stop by keyboard."></canvas>
+        <div class="trek-camera" role="group" aria-label="Map view">
+          ${button('−','out',{aria:'Zoom out'})}${button('+','in',{aria:'Zoom in'})}${button('Fit','fit')}${button('Me','locate')}
+        </div></div>
     </section>
     <aside class="trek-sideboard" aria-label="Turn controls and field notes">
       <section class="trek-guide" aria-label="What you can do">
@@ -58,12 +61,12 @@
         <p class="trek-notice" data-part="notice" role="status" hidden></p>
       </section>
       <section class="trek-mapfoot" aria-label="Destination picker and route preview">
-        <div class="trek-map-tools"><span class="eyebrow">WORLD BOARD</span>${button('Index', 'index', { aria: 'Open destination index' })}</div>
+        <div class="trek-map-tools"><strong>✥ Traveler’s Compass</strong>${button('Index', 'index', { aria: 'Open destination index' })}</div>
         <p class="trek-mapkey" data-part="inspect"></p><p class="trek-activity" data-part="activity"></p><div data-part="routes"></div>
       </section>
       <section class="trek-log trek-inset" data-part="journeys" aria-label="Journey Log"></section>
-      <section class="trek-notepad trek-inset trek-finish-pad" aria-label="End game triggers"><h3>End Game Triggers</h3><p>5th Region Bonus claimed <b>or</b> 5th Destination card collected</p></section>
     </aside>
+    <details class="trek-notepad trek-inset trek-finish-pad"><summary>End Game Triggers</summary><p>5th Region Bonus claimed <b>or</b> 5th Destination card collected</p></details>
     <div class="trek-bottom">
       <section class="trek-passport" data-part="passport" aria-label="Suitcase and passport"></section>
       <section class="trek-market trek-panel" data-part="market" aria-label="Trek Card Display"></section>
@@ -83,9 +86,10 @@
         <li><b>Tours:</b> Tours on the right give bonus tokens: 5 VP at the far right and 3 VP next to it. When the 5s run out, move the 3s to the far right. Slide cards right to fill the gap, and add a new Tour at the left.</li>
         <li><b>Suitcase:</b> Score only the rightmost completed set of all four cube colors. Each Most Souvenirs tile requires at least two cubes; a challenger must beat the holder, not tie. The last cube in a region earns a private 2–6 VP stamp.</li>
         <li><b>Finish:</b> A fifth Tour or the fifth claimed region ends the game when that traveler completes their current turn. Score Tour cards, VP tokens, stamps, your suitcase set and held Most Souvenirs tiles. Break ties by total cubes, then share the win.</li>
-      </ol><p>Select a lit stop on the atlas or use the destination picker. The atlas always shows the whole map.</p>
+      </ol><p>Select a lit stop on the atlas or use the destination picker. Drag your traveler to a lit stop. Wheel or pinch to zoom, then drag the chart to pan.</p>
     </dialog>`;
     const parts = Object.fromEntries([...root.querySelectorAll('[data-part]')].map(el => [el.dataset.part, el]));
+    if (matchMedia('(max-width: 680px)').matches) root.querySelector('.trek-collection').open = false;
     const help = root.querySelector('.trek-help'), index = root.querySelector('.trek-index');
     const events = new AbortController();
     const on = (el, type, fn) => el.addEventListener(type, fn, { signal: events.signal });
@@ -130,6 +134,12 @@
       if (searchKey !== key) { searchKey = key; routesCache = R.routesFrom(s, actor, distance, { upTo: Boolean(j?.walk) }); }
       return routesCache;
     }
+    function describe(id, itinerary = false) {
+      const s = ctx.state, route = reachable.get(id), cube = SOUVENIRS[s.souvenirs[id]];
+      const distance = route ? `${route.length-1} leg${route.length===2?'':'s'}` : phase()==='fly' ? 'Free flight' : roleOfStop();
+      const legs = itinerary && route ? distance + ': ' + route.map(stop=>nodes[stop].name).join(' → ') : distance;
+      return [legs, cube?.name, s.tourMarket.includes(id) ? `Tour · ${TOURS[id].vp} VP` : nodes[id].airport ? 'Airport' : null].filter(Boolean).join(' · ');
+    }
     function inspect() {
       const s = ctx.state, site = nodes[inspectId || routeValue];
       if (!site) {
@@ -138,7 +148,9 @@
       }
       const path = reachable.get(site.id), color = SOUVENIRS[s.souvenirs[site.id]];
       const pawns = s.players.flatMap((p, i) => p.at === site.id ? [name(i)] : []);
-      setText(parts.inspect, path ? `${path.length - 1} ${path.length === 2 ? 'leg' : 'legs'}: ${path.map(id => nodes[id].name).join(' → ')}`
+      setText(parts.inspect, reachable.has(site.id)
+        ? path ? describe(site.id, true)
+          : `${site.name} · ${describe(site.id)}`
         : [site.name, color ? `${color.name} souvenir` : site.airport ? 'Airport' : site.cubesAt > s.players.length ? `${site.cubesAt}+ souvenir space` : 'No cube', ...pawns].join(' · '));
     }
     function activity() {
@@ -180,7 +192,7 @@
         case 'setup': hint = 'Choose any lit airport on the atlas, or use the list of open airports.'; shortcuts = jump('Airport list ↓', 'routes'); break;
         case 'fly': hint = 'Fly free to another lit airport, or skip to move from here.'; shortcuts = button('Skip flight', 'skip', { primary: true }); break;
         case 'move':
-          hint = steps() ? reachable.size ? `${moveLabel()}. Choose a glowing stop or use the list.` : `${steps()} legs has no legal stop. Change your card selection.` : 'Select Trek cards in your hand, then choose a glowing stop. Use exactly the number of legs shown.';
+          hint = steps() ? reachable.size ? `${moveLabel()}. Drag your traveler or tap a lit stop.` : `${steps()} legs has no legal stop. Change your card selection.` : 'Select Trek cards in your hand, then choose a glowing stop. Use exactly the number of legs shown.';
           shortcuts = jump('Trek hand ↓', 'hand') + (reachable.size ? jump('Atlas ↑', 'atlas') : ''); break;
         case 'choose':
           hint = R.canPassAction(s) ? 'No action is available. End your turn to pass play.' : 'Choose one: draw 2 Trek cards, pay icons for a Tour at your stop, or pay a matching pair for a Journey.';
@@ -201,19 +213,22 @@
         return `<article class="trek-award" style="--award:${type.hex}"><div class="trek-award-art"><img src="${art('award-' + type.name.toLowerCase())}" alt=""></div><div><h3>Most ${type.name}</h3><span>${cube(c)} <b>${R.majorityVP(s, c)} VP</b></span><small>${owner == null ? 'Unclaimed' : esc(name(owner))}</small></div></article>`;
       }).join('');
     }
+    function publicVP(s,p,i) {
+      return s.scores?.[i]?.total ?? p.tokens + R.setsVP(s,p) + p.tours.reduce((sum,id)=>sum+TOURS[id].vp,0)
+        + s.majorities.reduce((sum,owner,c)=>sum+(owner===i ? R.majorityVP(s,c) : 0),0);
+    }
     function standings() {
       const { state: s, online } = ctx;
       return s.players.map((p, i) => {
         const entry = online?.room.players[i];
         const who = !online ? name(i) : !entry ? 'Open seat' : `${name(i)}${viewer() === i ? ' (you)' : ''}${entry.connected ? '' : ' · offline'}`;
-        const score = s.scores?.[i]?.total ?? p.tokens + R.setsVP(s, p) + p.tours.reduce((sum, id) => sum + TOURS[id].vp, 0)
-          + s.majorities.reduce((sum, owner, c) => sum + (owner === i ? R.majorityVP(s, c) : 0), 0);
+        const score = publicVP(s,p,i);
         const active = i === s.turn && !s.over, site = nodes[p.at];
         return `<article class="trek-seat${active ? ' active' : ''}" style="--pawn:${PAWNS[i]}">
           <div class="trek-seat-name" title="${esc(who)}"><span class="trek-pawn">${i + 1}</span> ${esc(who)}</div>
           ${active && site ? `<div class="trek-seat-position">${esc(locationText(site))}</div>` : ''}
           <div class="trek-seat-score"><b>${score} VP</b>${!s.over && p.regions.length ? ` <span title="Hidden region VP">+ ${p.regions.length} ◆</span>` : ''}</div>
-          <small>${p.tours.length} Tours · ${p.handCount ?? p.hand.length} Trek</small>
+          <small>${p.tours.length} Tours · ${p.handCount ?? p.hand.length} Trek ${(curtain() || i!==viewer()) ? `<span class="trek-hidden" aria-hidden="true">${'<i></i>'.repeat(Math.min(5,p.handCount ?? p.hand.length))}</span>` : ''}</small>
           <div class="trek-cubes">${p.suitcase.map((n, c) => `<span title="${SOUVENIRS[c].name}" aria-label="${n} ${SOUVENIRS[c].name}">${cube(c)}${n}</span>`).join('')}</div>
         </article>`;
       }).join('');
@@ -222,9 +237,9 @@
       const s = ctx.state, i = viewer(), p = s.players[i];
       const wins = SET_POINTS[s.players.length === 2 ? 0 : 1];
       const stamp = p.regions.map(r => !curtain() && s.regionTokens[r] != null ? `${regions[r].name} +${s.regionTokens[r]}` : `${regions[r].name} ◆`);
-      return `<div class="trek-passport-title"><p class="eyebrow">PASSPORT / SUITCASE</p><h3>${esc(name(i))}</h3>
+      return `<div class="trek-passport-title"><span class="trek-seal">${publicVP(s,p,i)} VP</span><h3>${esc(name(i))}</h3><b>${p.tours.length} Tours</b>
         <p>Fill each column with all four colors. Score the rightmost complete set.</p>
-        <div class="trek-stamps">${stamp.map(value => `<span class="stamped">✦ ${value}</span>`).join('') || '<span>Awaiting first stamp</span>'}</div>
+        <div class="trek-stamps">${stamp.map(value => `<span class="stamped">✦ ${value}</span>`).join('') || ''}</div>
       </div><div class="trek-trays" aria-label="Souvenir rows and set points">
         ${p.suitcase.map((count, c) => `<div class="trek-tray" style="--cube:${SOUVENIRS[c].hex}"><b>${SOUVENIRS[c].name} <small>${count}</small></b>
           ${[1, 2, 3, 4].map(slot => `<span class="trek-slot" ${slot === 2 ? 'title="At least two for Most Souvenirs"' : ''}>${count >= slot ? cube(c) : slot === 2 ? '✦' : ''}</span>`).join('')}
@@ -372,7 +387,8 @@
       const handStrip = parts.hand.querySelector('.trek-handrow .trek-hand');
       if (handStrip && handOffset != null) handStrip.scrollLeft = handOffset;
       recolorOptions(from, to);
-      atlas.update({ state, reachable, own, pulse: ['move', 'journey'].includes(phase()), origin: phase() === 'fly' ? state.players[viewer()].at : null }); inspect();
+      root.querySelector('[data-act="locate"]').disabled = !site;
+      atlas.update({ state, reachable, own, describe, collect:step()?.collect, pulse: ['move', 'journey'].includes(phase()), origin: phase() === 'fly' || step()?.jump || step()?.swap ? state.players[viewer()].at : null }); inspect();
       if (focus || restore) {
         const target = focus ? root.querySelector(`[data-act="${focus}"]:not(:disabled)`) : selector && root.querySelector(selector + ':not(:disabled)');
         (target || (restore && root.querySelector('#trek-stop')) || parts.turn).focus({ preventScroll: true });
@@ -414,6 +430,7 @@
       if (!b || b.disabled) return;
       const { act, id } = b.dataset;
       switch (act) {
+        case 'in': case 'out': case 'fit': case 'locate': atlas.control(act); return;
         case 'exit': ctx.exitGame(); return;
         case 'fullscreen': ctx.toggleFullscreen(); return;
         case 'sound': GameSfx.toggleMute(); b.setAttribute('aria-pressed', String(!GameSfx.isMuted())); setText(b, GameSfx.isMuted() ? 'Muted' : 'Sound'); return;
