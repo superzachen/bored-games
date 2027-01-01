@@ -304,11 +304,17 @@
     }
 
     const board = NamijiCanvas.create(boardCanvasEl, {
-      onHover() {},
-      onSelect(stopIndex) {
-        if (!ctx || !canLocalOrOnlineAct()) return;
-        if (ctx.state.phase !== 'sail') return;
-        dispatch({ kind: 'sail', to: stopIndex });
+      onHover(target) {
+        const helm = part('action-body').querySelector('.namiji-helm');
+        if (!helm) return;
+        helm.innerHTML = target
+          ? crestSvg(target.kind) + '<span><strong>' + esc(target.label) + '</strong><br>' + esc(target.hint) + '</span>'
+          : helm.dataset.guide;
+      },
+      onSelect(index) {
+        if (!canLocalOrOnlineAct()) return;
+        if (ctx.state.phase === 'berth') dispatch({ kind: 'berth', slot: index });
+        else if (ctx.state.phase === 'sail') dispatch({ kind: 'sail', to: index });
       },
     });
 
@@ -429,32 +435,27 @@
 
       const button = (act, label, value = '') =>
         `<button type="button" class="button button-outline" data-act="${act}" data-value="${value}">${label}</button>`;
-      if (state.phase === 'sail') {
-        const moves = R.legalMoves(state, state.turn);
-        titleEl.textContent = 'Chart Your Course';
-        subEl.textContent = `${moves.length} open · ${state.clockwise ? 'CW' : 'CCW'}`;
-        const chips = moves.map((idx) => {
-          const st = R.route(state)[idx];
-          const spec = R.STOP_TYPES[st.kind];
-          return `<button type="button" class="namiji-stop-chip" data-act="sail" data-stop="${idx}">
-            ${crestSvg(st.kind)}
-            <span><b>${esc(st.kind === 'dock' ? st.name : spec.short)}</b> ${st.kind === 'dock' ? '' : esc(st.name)}</span>
-          </button>`;
-        }).join('');
-        bodyEl.innerHTML = `
-          ${state.movingNeutral ? '<p class="namiji-prompt">Move Neutral (gold). No station rewards.</p>' : ''}
-          ${!R.boats(state).some(b => b.stop) ? button('reverse', 'Reverse route') : ''}
-          <button class="namiji-picker" data-act="picker" aria-expanded="false">Destinations</button>
-          <div class="namiji-stop-list">${chips}</div>`;
-        return;
-      }
-
       const pending = state.pending;
       subEl.textContent = '';
-      if (state.phase === 'berth') {
-        titleEl.textContent = state.movingNeutral ? 'Neutral berth' : 'Choose your berth';
-        bodyEl.innerHTML = '<p class="namiji-prompt">Slot 1 drafts first. Highest slot departs first.</p>'
-          + pending.slots.map(i => button('berth', 'Slot ' + (i+1), i)).join('');
+      if (state.phase === 'sail' || state.phase === 'berth') {
+        const berth = state.phase === 'berth';
+        const moves = berth ? pending.slots : R.legalMoves(state, state.turn);
+        titleEl.textContent = berth ? 'Choose your berth' : state.movingNeutral ? 'Neutral Helm' : 'Your Helm';
+        subEl.textContent = moves.length + ' open · ' + (state.clockwise ? 'CW' : 'CCW');
+        const guide = berth ? 'Drag or tap a red berth. Slot 1 drafts first; highest departs first.'
+          : state.movingNeutral ? 'Drag the gold boat or tap a glowing stop. Neutral collects no rewards.'
+          : 'Drag your boat along the route or tap a glowing stop on the board.';
+        const chips = moves.map(idx => {
+          if (berth) return button('berth', 'Slot ' + (idx+1), idx);
+          const st = R.route(state)[idx];
+          return `<button type="button" class="namiji-stop-chip" data-act="sail" data-stop="${idx}">
+            ${crestSvg(st.kind)}<span><b>${esc(R.STOP_TYPES[st.kind].short)}</b> ${esc(st.name)}</span>
+          </button>`;
+        }).join('');
+        bodyEl.innerHTML = `<div class="namiji-helm" data-guide="${guide}">${guide}</div>
+          ${!R.boats(state).some(b => b.stop) ? button('reverse', 'Reverse route') : ''}
+          <button class="namiji-picker" data-act="picker" aria-expanded="false">Show ${berth ? 'berth' : 'stop'} list</button>
+          <div class="namiji-stop-list">${chips}</div>`;
         return;
       }
       if (state.phase === 'angle') {
@@ -796,6 +797,7 @@
       if (act === 'menu' || act === 'picker') {
         const expand = btn.getAttribute('aria-expanded') !== 'true';
         btn.setAttribute('aria-expanded', String(expand));
+        if (act === 'picker') btn.textContent = btn.textContent.replace(/^(Show|Hide)/, expand ? 'Hide' : 'Show');
         if (expand && act === 'picker') btn.nextElementSibling.scrollIntoView({ block: 'nearest' });
         return;
       }

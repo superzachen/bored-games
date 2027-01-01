@@ -426,12 +426,63 @@
     line('M-14 -17Q-2 -16 10 -20', wood[0], 0.5);
   }
 
-  function drawBoat(ctx, x, y, player, isActive, berth, state) {
+  const hints = {
+    line: 'Choose a single fish', net: 'Land a fish pair', trap: 'Draw shrimp and crabs',
+    sacred: 'Choose a secret card', offering: 'Float an offering',
+    dock: 'Choose your draft order', finish: 'Collect an Early Bird',
+  };
+  const distance = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+
+  // A legal sail never passes a Dock. Bend into the sea lane and back
+  // out to the station, sharing the same curve for preview and motion.
+  function course(from, to, start, end) {
+    const a = { x: from.x, y: from.y };
+    const b = start === end ? a : { x: start.px, y: start.py };
+    const c = start === end ? to : { x: end.px, y: end.py };
+    return t => {
+      const u = 1-t;
+      const axis = k => u**3*a[k] + 3*u*u*t*b[k] + 3*u*t*t*c[k] + t**3*to[k];
+      return { x: axis('x'), y: axis('y') };
+    };
+  }
+
+  function wake(ctx, path, progress, preview = false) {
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const p = path(progress*i/48);
+      ctx.lineTo(p.x,p.y);
+    }
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = preview ? '#163e54ac' : '#1e999c99';
+    ctx.lineWidth = preview ? 5 : 10;
+    ctx.shadowColor = '#baffff';
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+    ctx.setLineDash(preview ? [1,10] : [12,5]);
+    ctx.strokeStyle = preview ? '#ffda80' : '#efffff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function ripple(ctx, point, radius, opacity) {
+    ctx.save();
+    ctx.translate(point.x, point.y);
+    ctx.globalAlpha = opacity;
+    disc(ctx, radius, 'transparent', '#248e99', 5);
+    disc(ctx, radius, 'transparent', '#fffbe3', 2.5);
+    ctx.restore();
+  }
+
+  function drawBoat(ctx, x, y, player, isActive, berth, state, lift = 0, heading = 0) {
     const sprite = piece(player, 'boat', player === state.neutral).canvas;
     const size = berth ? 54 : (state.doubleStopsEnabled ? 72 : 86);
     const half = size / 2;
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y - lift*7);
+    ctx.rotate(heading);
+    ctx.scale(1 + lift*.18, 1 + lift*.18);
     if (isActive) {
       ctx.shadowColor = 'rgba(245, 184, 46, 0.92)';
       ctx.shadowBlur = 14;
@@ -440,9 +491,9 @@
       ctx.drawImage(sprite, -half, -half, size, size);
     }
     ctx.shadowColor = 'rgba(16, 36, 49, 0.44)';
-    ctx.shadowBlur = 7;
+    ctx.shadowBlur = 7 + lift*14;
     ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 4;
+    ctx.shadowOffsetY = 4 + lift*12;
     ctx.drawImage(sprite, -half, -half, size, size);
     ctx.restore();
   }
@@ -452,10 +503,11 @@
     let bgCanvas = null;
     let state = null;
     let canAct = false;
-    let legalSet = new Set();
-    let hoveredStop = null;
-    let animFrame = null;
-    let boatVisuals = new Map(); // seat -> { x, y, fromX, fromY, toX, toY, t0 }
+    const targets = new Map();
+    const boatVisuals = new Map();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let held = null, hoveredStop = null, animFrame = null;
+    let revision;
     const board = new Image();
     board.onload = () => {
       bgCanvas = null;
@@ -525,36 +577,44 @@
         coords = buildStopCoords(NamijiRules.route(nextState), nextState.doubleStopsEnabled, nextState.clockwise);
         bgCanvas = null;
       }
-      const prevState = state;
       state = nextState;
-      canAct = Boolean(nextCanAct);
-      const legal = canAct && state && state.phase === 'sail' && !state.over
-        ? NamijiRules.legalMoves(state, state.turn)
-        : [];
-      legalSet = new Set(legal);
-      if (prevState !== state || state.phase !== 'sail') handleLeave();
-
-      if (state) {
-        const now = performance.now();
-        const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        for (const p of NamijiRules.boats(state)) {
-          const target = targetBoatPos(state, p);
-          const prev = boatVisuals.get(p.seat);
-          if (!prev || !prevState || prevState.playerCount !== state.playerCount || reduced) {
-            boatVisuals.set(p.seat, { x: target.x, y: target.y, fromX: target.x, fromY: target.y, toX: target.x, toY: target.y, t0: 0 });
-          } else if (Math.hypot(target.x - prev.toX, target.y - prev.toY) > 2) {
-            boatVisuals.set(p.seat, {
-              x: prev.x,
-              y: prev.y,
-              fromX: prev.x,
-              fromY: prev.y,
-              toX: target.x,
-              toY: target.y,
-              t0: now,
-            });
-          }
+      canAct = nextCanAct && !state.over && ['sail','berth'].includes(state.phase);
+      if (revision !== state.revision || !canAct) {
+        if (held) release(null);
+        handleLeave();
+      }
+      revision = state.revision;
+      const fleet = NamijiRules.boats(state);
+      const mover = NamijiRules.mover(state);
+      targets.clear();
+      const berth = state.phase === 'berth';
+      const choices = !canAct ? [] : berth ? state.pending.slots : NamijiRules.legalMoves(state, state.turn);
+      for (const key of choices) {
+        const c = coords[berth ? mover.stop : key];
+        const { kind, name } = c.stop;
+        const occupied = NamijiRules.occupantsAt(state,c.index);
+        const slot = berth ? key : fleet.findIndex((_,i) => !occupied.some(p => p.slot === i));
+        const pos = boatPosition(c, slot, fleet.length);
+        targets.set(key, { key, c, kind, x: pos.x, y: pos.y,
+          label: berth ? name + ' · Slot ' + (key+1) : c.harbor ? name : NamijiRules.STOP_TYPES[kind].label + ' ' + name,
+          hint: berth ? 'Set down your boat' : state.movingNeutral ? 'Block without collecting rewards'
+            : hints[kind] || 'Expand your panorama' });
+      }
+      for (const p of fleet) {
+        const to = targetBoatPos(state,p);
+        const prev = boatVisuals.get(p.seat);
+        if (!prev || prev.count !== fleet.length || prev.stop > p.stop || reduced.matches) {
+          boatVisuals.set(p.seat, { x:to.x, y:to.y, to, stop:p.stop, count:fleet.length, heading:0 });
+        } else if (distance(prev.to,to) > 1 || prev.stop !== p.stop) {
+          // A dragged piece has already covered the sea lane. Only sail
+          // the remaining distance, never loop back through its old stop.
+          const dropped = prev.drop === p.stop && distance(prev,to) < 95;
+          const path = dropped ? course(prev,to,null,null) : course(prev,to,coords[prev.stop],coords[p.stop]);
+          Object.assign(prev, { path, to, stop:p.stop, since:performance.now(),
+            duration:dropped ? 220 : clamp(350 + distance(prev,to)*.26,350,550), splash:true, dropped, drop:null });
         }
       }
+      onHover?.(targets.get(hoveredStop));
       schedule();
     }
 
@@ -583,31 +643,31 @@
       drawScores(ctx, state);
       const activePlayer = NamijiRules.mover(state);
 
-      // Preview sailing wake when hovering a legal destination
-      if (canAct && hoveredStop !== null && legalSet.has(hoveredStop) && activePlayer) {
-        const startIdx = activePlayer.stop;
-        ctx.save();
-        traceRoute(ctx, coords, startIdx, hoveredStop);
-        ctx.strokeStyle = '#e5bb69';
-        ctx.lineWidth = 4.5;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.setLineDash([8, 6]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.restore();
-      }
-
+      const target = targets.get(hoveredStop);
+      const origin = targetBoatPos(state,activePlayer);
+      const idle = canAct && !reduced.matches;
+      const pulse = idle ? Math.sin(now/330) : 0;
       const starting = NamijiRules.boats(state).some(b => b.stop === 0);
       for (const coord of coords) {
         if (coord.index === (starting ? NamijiRules.FINISH_INDEX : 0)) continue;
-        const isLegal = legalSet.has(coord.index);
-        const isHovered = hoveredStop === coord.index;
-        drawStation(ctx, coord, state, isLegal, isHovered);
+        const isLegal = state.phase !== 'berth' && targets.has(coord.index);
+        drawStation(ctx, coord, state, isLegal, target?.c === coord);
+      }
+      if (state.phase === 'berth') {
+        for (const slot of targets.values()) ripple(ctx,slot,15,.85);
+      }
+      if (target) {
+        ripple(ctx,target,(held ? 42 : 29) + pulse*3,1);
+        if (!held) {
+          wake(ctx,course(origin,target,coords[activePlayer.stop],target.c),1,true);
+          ctx.save();
+          ctx.globalAlpha = .38;
+          drawBoat(ctx,target.x,target.y,activePlayer,false,target.c.harbor,state);
+          ctx.restore();
+        }
       }
 
-      // Update & draw boats (active boat drawn last so it stands out)
-      let animating = false;
+      let animating = idle;
       const order = NamijiRules.boats(state).slice().sort((a, b) => {
         if (a === activePlayer) return 1;
         if (b === activePlayer) return -1;
@@ -616,49 +676,83 @@
       for (const p of order) {
         const vis = boatVisuals.get(p.seat);
         if (!vis) continue;
-        if (vis.t0 > 0) {
-          const elapsed = (now - vis.t0) / 360;
-          if (elapsed >= 1) {
-            vis.x = vis.toX;
-            vis.y = vis.toY;
-            vis.t0 = 0;
-          } else {
-            const ease = 1 - Math.pow(1 - elapsed, 3);
-            vis.x = vis.fromX + (vis.toX - vis.fromX) * ease;
-            vis.y = vis.fromY + (vis.toY - vis.fromY) * ease;
-            animating = true;
+        const active = p === activePlayer;
+        let lift = 0, angle = 0;
+        if (held && active) {
+          const dest = target || held.point;
+          const c = target?.c || coords[p.stop];
+          const follow = reduced.matches ? 1 : .38;
+          vis.x += (dest.x-vis.x)*follow;
+          vis.y += (dest.y-vis.y)*follow;
+          wake(ctx,course(origin,vis,coords[p.stop],c),1);
+          angle = Math.atan2(dest.y-origin.y,dest.x-origin.x);
+          lift = 1;
+        } else if (vis.path) {
+          const t = clamp((now-vis.since)/vis.duration,0,1);
+          const progress = t*t*(3-2*t);
+          Object.assign(vis,vis.path(progress));
+          if (vis.dropped) {
+            lift = 1-t;
+          } else if (vis.splash) {
+            ctx.save();
+            ctx.globalAlpha = 1-t**4;
+            wake(ctx,vis.path,progress);
+            ctx.restore();
+            const ahead = vis.path(Math.min(1,progress+.04));
+            angle = Math.atan2(ahead.y-vis.y,ahead.x-vis.x);
+            lift = .45*Math.sin(t*Math.PI);
           }
+          if (t === 1) {
+            vis.path = null;
+            if (vis.splash) vis.arrival = now;
+            vis.drop = null;
+            vis.dropped = false;
+          }
+          animating = true;
         }
-        drawBoat(ctx, vis.x, vis.y, p, !state.over && p === activePlayer, coords[p.stop].harbor, state);
+        if (now-vis.arrival < 380) {
+          const t = (now-vis.arrival)/380;
+          ripple(ctx,vis,20+t*34,1-t);
+          ripple(ctx,vis,14+t*23,1-t);
+          animating = true;
+        }
+        // Keep the side-on wooden sprite upright on westbound legs.
+        if (Math.cos(angle) < 0) angle -= Math.sign(angle)*Math.PI;
+        if (Math.abs(angle-vis.heading) > Math.PI*.7) angle = -angle;
+        vis.heading += (angle-vis.heading)*.22;
+        const bob = active && !lift ? pulse*2 : 0;
+        drawBoat(ctx,vis.x,vis.y+bob,p,active && !state.over,!lift && coords[p.stop].harbor,state,lift,vis.heading);
       }
 
-      // Hover tooltip pill near hovered stop
-      if (hoveredStop !== null) {
-        const c = coords[hoveredStop];
-        const spec = NamijiRules.STOP_TYPES[c.stop.kind];
-        const label = `${c.stop.name} · ${spec.label}${legalSet.has(hoveredStop) ? ' (Sail here)' : ''}`;
+      if (target) {
+        const c = target;
+        const label = c.label + ' · ' + c.hint;
         ctx.save();
         // Keep the tooltip in CSS pixels even on a phone at Fit.
         const size = canvas.clientWidth;
         const ratio = canvas.width / size;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         ctx.font = '700 13px system-ui, sans-serif';
-        const tw = ctx.measureText(label).width + 20;
+        const tw = Math.min(size-12,ctx.measureText(label).width + 46);
         const tx = clamp((c.x * view.z + view.x) * size / WIDTH, tw/2 + 6, size - tw/2 - 6);
         const anchorY = (c.y * view.z + view.y) * size / HEIGHT;
-        const gap = 22 + 22 * size * view.z / HEIGHT;
+        const gap = 22 + 47 * size * view.z / HEIGHT;
         const ty = clamp(anchorY + (anchorY > size/2 ? -gap : gap), 18, size - 18);
         ctx.fillStyle = 'rgba(13, 27, 42, 0.92)';
         ctx.beginPath();
         ctx.roundRect(tx - tw / 2, ty - 14, tw, 28, 8);
         ctx.fill();
-        ctx.strokeStyle = legalSet.has(hoveredStop) ? '#deb871' : 'rgba(243, 233, 210, 0.5)';
+        ctx.strokeStyle = '#deb871';
         ctx.lineWidth = 1.4;
         ctx.stroke();
         ctx.fillStyle = '#fbf7ec';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, tx, ty + 0.5);
+        ctx.fillText(label, tx+12, ty + 0.5, tw-44);
+        ctx.translate(tx-tw/2+17,ty);
+        disc(ctx,11,'#fff5d6','#deb871');
+        ctx.scale(.58,.58);
+        drawCrest(ctx,crests[c.kind] || crests.dock);
         ctx.restore();
       }
 
@@ -683,33 +777,53 @@
       };
     }
 
-    function stopAtPoint(clientX, clientY) {
-      const point = viewportPoint(clientX, clientY);
-      if (!point) return null;
-      const pt = { x: (point.x-view.x)/view.z, y: (point.y-view.y)/view.z };
-      let best = null;
-      let bestDist = 34;
-      for (const c of coords) {
-        if (c.index === 0) continue;
-        if (c.harbor) {
-          const dx = pt.x - c.x, dy = pt.y - c.y;
-          if (Math.abs(dx*c.ny - dy*c.nx) < 69 && Math.abs(dx*c.nx + dy*c.ny) < 32) return c.index;
-        }
-        const d1 = Math.hypot(pt.x - c.x, pt.y - c.y);
-        if (d1 < bestDist) {
-          bestDist = d1;
-          best = c.index;
-        }
-        if (state && state.doubleStopsEnabled && c.stop.double) {
-          const sec = secondarySlotPos(c);
-          const d2 = Math.hypot(pt.x - sec.x, pt.y - sec.y);
-          if (d2 < bestDist) {
-            bestDist = d2;
-            best = c.index;
-          }
+    function world(point) {
+      return { x:(point.x-view.x)/view.z, y:(point.y-view.y)/view.z };
+    }
+    function boatAt(point) {
+      if (!canAct) return false;
+      const p = NamijiRules.mover(state);
+      return distance(point,boatVisuals.get(p.seat)) < (coords[p.stop].harbor ? 24 : 31);
+    }
+    function nearest(point, sailing) {
+      let key = null;
+      let radius = state.phase === 'berth' ? 25 : sailing ? 70 : 34;
+      if (sailing && distance(point,held.origin) < (state.phase === 'berth' ? 15 : 35)) return null;
+      for (const t of targets.values()) {
+        const d = distance(point,t);
+        if (d < radius) {
+          key = t.key;
+          radius = d;
         }
       }
-      return best;
+      if (key === null && state.phase === 'sail') {
+        for (const t of targets.values()) {
+          if (t.c.harbor && distance(point,t.c) < 68) return t.key;
+        }
+      }
+      return key;
+    }
+    function hover(key) {
+      if (hoveredStop === key) return;
+      hoveredStop = key;
+      onHover?.(targets.get(key));
+      schedule();
+    }
+    function release(key) {
+      const { vis, origin } = held;
+      held = null;
+      handleLeave();
+      const destination = targets.get(key);
+      vis.drop = destination?.c.index;
+      const quickSail = destination && distance(vis,destination) >= 95;
+      vis.path = quickSail ? course(vis,destination,coords[vis.stop],destination.c)
+        : course(vis,destination || origin,null,null);
+      vis.since = performance.now();
+      vis.duration = reduced.matches ? 1 : quickSail ? 420 : 220;
+      vis.dropped = !quickSail;
+      vis.splash = !!destination;
+      schedule();
+      if (destination) onSelect?.(key);
     }
 
     const pointers = new Map();
@@ -725,7 +839,16 @@
       pointers.set(event.pointerId, { ...point, start: point });
       drag = pointers.size > 1;
       if (transition) moveCamera(view.z, view.x, view.y);
+      if (drag && held) release(null);
       if (drag) handleLeave();
+      else if (boatAt(world(point))) {
+        const p = NamijiRules.mover(state);
+        const vis = boatVisuals.get(p.seat);
+        held = { vis, origin:targetBoatPos(state,p), point:{ x:vis.x, y:vis.y } };
+        hover(null);
+        canvas.style.cursor = 'grabbing';
+        schedule();
+      }
     }
     function handleMove(event) {
       const old = pointers.get(event.pointerId);
@@ -733,6 +856,12 @@
         const next = viewportPoint(event.clientX, event.clientY);
         if (!drag && Math.hypot(next.x-old.start.x,next.y-old.start.y) * canvas.clientWidth / WIDTH < 5) return;
         drag = true;
+        if (held) {
+          held.point = world(next);
+          hover(nearest(held.point,true));
+          schedule();
+          return;
+        }
         const before = gesture();
         pointers.set(event.pointerId, next);
         const after = gesture();
@@ -740,28 +869,32 @@
         return;
       }
       if (event.pointerType === 'touch') return;
-      const idx = stopAtPoint(event.clientX, event.clientY);
-      if (idx !== hoveredStop) {
-        hoveredStop = idx;
-        canvas.style.cursor = legalSet.has(idx) ? 'pointer' : '';
-        onHover?.(idx);
-        schedule();
-      }
+      const point = world(viewportPoint(event.clientX,event.clientY));
+      const key = nearest(point,false);
+      canvas.style.cursor = boatAt(point) ? 'grab' : key !== null ? 'pointer' : '';
+      hover(key);
     }
     function handleLeave() {
       canvas.style.cursor = '';
-      if (hoveredStop !== null) {
-        hoveredStop = null;
-        onHover?.(null);
-        schedule();
-      }
+      hover(null);
     }
     function handleUp(event) {
-      if (!pointers.delete(event.pointerId) || drag || event.type !== 'pointerup') return;
-      const idx = stopAtPoint(event.clientX, event.clientY);
-      if (legalSet.has(idx)) onSelect?.(idx);
+      if (!pointers.delete(event.pointerId)) return;
+      const up = event.type === 'pointerup';
+      const point = world(viewportPoint(event.clientX,event.clientY));
+      if (held) {
+        const key = up && (drag || state.phase === 'berth') ? nearest(point,drag) : null;
+        release(key);
+      } else if (up && !drag) {
+        const key = nearest(point,false);
+        if (key !== null) onSelect?.(key);
+      }
     }
     function wheel(event) {
+      if (held) {
+        event.preventDefault();
+        return;
+      }
       if (!event.deltaY || (goal.z === 1 && event.deltaY > 0) || (goal.z === 2.6 && event.deltaY < 0)) return;
       event.preventDefault();
       const delta = event.deltaY * (event.deltaMode ? 16 : 1);
@@ -774,9 +907,9 @@
       : null;
     resizeObs?.observe(canvas);
 
-    // Leave single-finger page scrolling native at Fit; claim two-finger gestures.
+    // At Fit only a boat pickup or pinch should claim native scrolling.
     function touchstart(event) {
-      if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+      if ((held || event.touches.length > 1) && event.cancelable) event.preventDefault();
     }
     const events = { touchstart, pointerdown: handleDown, pointermove: handleMove, pointerup: handleUp,
       pointercancel: handleUp, lostpointercapture: handleUp, pointerleave: handleLeave, wheel };
@@ -790,10 +923,7 @@
       camera,
       update: updateState,
       setHover(idx) {
-        if (hoveredStop !== idx) {
-          hoveredStop = idx;
-          schedule();
-        }
+        hover(idx);
       },
       request: schedule,
       destroy() {

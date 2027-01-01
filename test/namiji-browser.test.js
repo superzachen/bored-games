@@ -186,6 +186,13 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
     const x = phone.x + phone.width/2, y = phone.y + phone.height/2;
     await host.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
     const touch = (type, points) => host.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+    const phoneBoat = {x:phone.left+phone.width*.907,y:phone.top+phone.height*.141};
+    const shrine = {x:phone.left+phone.width*.478,y:phone.top+phone.height*.071};
+    await touch('touchStart',[phoneBoat]);
+    await touch('touchMove',[shrine]);
+    await host.wait("document.querySelector('.namiji-helm').textContent.includes('Sacred Rock')");
+    await touch('touchMove',[phoneBoat]);
+    await touch('touchEnd',[]);
     await touch('touchStart',[{x:x-35,y},{x:x+35,y}]);
     await touch('touchMove',[{x:x-80,y},{x:x+80,y}]);
     await touch('touchEnd',[]);
@@ -267,17 +274,35 @@ test('Chromium: Namiji desktop/mobile layout, local pass-and-play handoff, rack 
     state.turn = 0;
     state.movingNeutral = false;
     await guest.run(`BoardGameMultiplayer.joinRoom({ code: ${JSON.stringify(code)}, playerName: 'Kenji' })`);
-    await host.wait(`document.querySelector('#namiji-stage [data-part="action-title"]')?.textContent.includes('Chart Your Course')`);
+    await host.wait(`document.querySelector('#namiji-stage [data-part="action-title"]')?.textContent.includes('Your Helm')`);
     await guest.wait(`document.querySelector('#namiji-stage [data-part="status"]')?.textContent.includes('Hana')`);
 
-    // Host sails to Sacred Rock and picks a secret card
-    await host.click('#namiji-stage [data-act="sail"][data-stop="8"]');
+    // Grab the last boat at the starting port and sail to Sacred Rock.
+    assert.equal(await host.run("document.querySelector('.namiji-stop-list').offsetHeight"), 0);
+    const board = await boardRect();
+    const at = ({x,y}) => ({x:board.left+board.width*x/1000,y:board.top+board.height*y/1000,button:'left'});
+    const sacred = at(await host.run('NamijiCanvas.buildStopCoords(NamijiRules.ROUTE,false)[8]'));
+    const origin = at({x:907,y:141});
+    await mouse('mouseMoved',sacred);
+    await host.wait("document.querySelector('.namiji-helm').textContent.includes('Sacred Rock')");
+    await mouse('mousePressed',{...origin,buttons:1});
+    await mouse('mouseMoved',{...sacred,buttons:1});
+    await mouse('mouseMoved',{...origin,buttons:1});
+    await mouse('mouseReleased',origin);
+    await delay(260);
+    assert.equal(state.players[0].stop,0,'returning to port cancels a drag');
+    await mouse('mousePressed',{...origin,buttons:1});
+    await mouse('mouseMoved',{...sacred,buttons:1});
+    await host.wait("document.querySelector('.namiji-helm').textContent.includes('Sacred Rock')");
+    assert.equal(await host.run("document.querySelector('.namiji-canvas').style.cursor"), 'grabbing');
+    await mouse('mouseReleased',sacred);
+    await until(() => state.players[0].stop === 8, 'drag commits stop 8');
     await host.wait(`document.querySelectorAll('#namiji-stage [data-act="pick-sacred"]').length === 2`);
     const secretTitle = await host.run(`document.querySelector('#namiji-stage [data-act="pick-sacred"] strong').textContent.replace('⛩ ', '').trim()`);
     // Guest cannot see offered cards in DOM
     assert.equal(await guest.run(`document.querySelectorAll('#namiji-stage [data-act="pick-sacred"]').length`), 0);
     await host.click('#namiji-stage [data-act="pick-sacred"]');
-    await guest.wait(`document.querySelector('#namiji-stage [data-part="action-title"]')?.textContent.includes('Chart Your Course')`);
+    await guest.wait(`document.querySelector('#namiji-stage [data-part="action-title"]')?.textContent.includes('Your Helm')`);
     // Host sees their secret card; Guest does NOT see the secret card title anywhere in #namiji-stage!
     assert.equal(await host.run(`document.querySelector('#namiji-stage').textContent.includes(${JSON.stringify(secretTitle)})`), true);
     assert.equal(await guest.run(`document.querySelector('#namiji-stage').textContent.includes(${JSON.stringify(secretTitle)})`), false);
