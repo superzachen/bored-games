@@ -98,7 +98,7 @@
       const left = Math.max(pad + inset('left'), (w - 1450) / 2);
       const right = Math.min(w - pad - inset('right'), left + 1450);
       const top = 6 + inset('top'), bottom = h - 7 - inset('bottom');
-      const bar = h < 500 ? 30 : 38;
+      const bar = h < 500 ? 30 : 40;
       const gap = ctx.online?.connection ? 60 : 8;
       const r = rect(left, top + bar + gap, right - left, bottom - top - bar - gap);
       box(rect(0, 0, w, h), gradient(rect(0, 0, w, h), '#101d33', '#060b14'), null, 0);
@@ -111,9 +111,9 @@
         x -= 6;
       }
       tool('Exit', 47, ctx.exitGame);
-      if (document.fullscreenEnabled) tool(compact ? '⛶' : document.fullscreenElement ? 'Restore' : 'Fullscreen', compact ? 34 : 92, ctx.toggleFullscreen, 'Toggle fullscreen');
+      if (document.fullscreenEnabled) tool(compact ? '⛶' : document.fullscreenElement ? 'Restore' : 'Fullscreen', compact ? 40 : 92, ctx.toggleFullscreen, 'Toggle fullscreen');
       const mute = GameSfx.isMuted();
-      tool(compact ? (mute ? '🔇' : '🔊') : mute ? 'Unmute' : 'Sound', compact ? 36 : 68, () => GameSfx.toggleMute(), mute ? 'Unmute' : 'Mute');
+      tool(compact ? (mute ? '🔇' : '🔊') : mute ? 'Unmute' : 'Sound', compact ? 40 : 68, () => GameSfx.toggleMute(), mute ? 'Unmute' : 'Mute');
       if (ctx.online?.connection === 'offline') tool('Retry', 66, ctx.retry);
       else if (ctx.online) tool('⧉ ' + ctx.online.code, 89, copyInvite, 'Copy invite ' + ctx.online.code);
       text(ctx.title, left, top + bar / 2, compact ? 15 : 21, ink, 'left', x - left, 840);
@@ -166,6 +166,7 @@
     function cancel() { pointers.clear(); press = pinch = null; request(); }
     on(canvas, 'pointerdown', e => {
       if (e.button !== 0) return;
+      scene.hover?.(null);
       canvas.setPointerCapture(e.pointerId);
       const p = point(e);
       pointers.set(e.pointerId, p); focus = -1;
@@ -177,9 +178,11 @@
       }
       request();
     });
+    on(canvas, 'pointerleave', () => scene.hover?.(null));
     on(canvas, 'pointermove', e => {
       const p = point(e);
       if (!pointers.has(e.pointerId)) {
+        if (e.pointerType !== 'touch') scene.hover?.(p);
         canvas.style.cursor = at(p) ? 'pointer' : 'default';
         return;
       }

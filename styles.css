@@ -129,6 +129,8 @@ dialog::backdrop{background:#05070bcc;backdrop-filter:blur(6px)}
   --left:env(safe-area-inset-left,0px); --right:env(safe-area-inset-right,0px);
 }
 html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;height:100%}
+.canvas-stage[open][aria-label="City Tycoon"] {overscroll-behavior:none;overflow:clip}
+.canvas-stage[aria-label="City Tycoon"] canvas { -webkit-tap-highlight-color:transparent; }
 
 /* Trekking: the full table scrolls on narrow screens; desktop fits it to the viewport. */
 .canvas-stage:has(#trekking-stage:not([hidden])){overflow:auto;overscroll-behavior:contain;scrollbar-color:#9a734d #2e1e19}
