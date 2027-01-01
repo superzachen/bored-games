@@ -179,7 +179,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
 .trek-seat{min-width:0;padding:7px;background:linear-gradient(135deg,#3e3128,#262019);border:1px solid #806047;border-left:3px solid var(--pawn);border-radius:8px;box-shadow:0 2px 4px #110e0b66;line-height:1.29;font-size:12px}
 #trekking-stage .trek-rail .eyebrow{margin:4px 0 8px 3px}.trek-seat b{color:#ffdc9d}
 .trek-seat.active{border-color:#c19964;border-left-color:var(--pawn);background:linear-gradient(130deg,#624832,#35291e);box-shadow:inset 0 0 0 1px #dbb47b36}
-.trek-seat-name{font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px}
+.trek-seat-name{font-size:13px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px}
 .trek-pawn{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid #f4d3a680;border-radius:45% 45% 35% 35%;background:linear-gradient(135deg,#fff5ca60,transparent 47%,#150e1577),var(--pawn);box-shadow:0 1px 2px #16100c;color:white;font-size:10px}
 .trek-seat .trek-cubes{gap:4px;margin-top:4px;font-size:10px}
 .trek-cubes>span{display:flex;align-items:center;gap:2px}
@@ -353,7 +353,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
   .trek-header h2{font-size:clamp(18px,1.68vw,27px);white-space:nowrap}
   .trek-header>.trek-tools{grid-column:3;grid-row:auto;flex-wrap:nowrap}
   .trek-turn{grid-column:2;display:flex;align-items:center;justify-content:center;gap:8px}
-  .trek-turn strong{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .trek-turn strong{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .trek-position{margin:0;min-width:0}
   .trek-self-ping{padding-block:3px;line-height:1.15}
   .trek-self-ping [data-part="selfPosition"],.trek-position [data-part="otherPosition"]{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -365,7 +365,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
   .trek-tour-deck{gap:1px;box-shadow:-2px 2px #c3a079,-3px 4px #382115,-4px 5px #9e734d}
   .trek-tour-deck span{font-size:14px}
   .trek-tour-deck b{font-size:30px}
-  .trek-poster h4{font-size:13px;padding-block:3px}
+  .trek-poster h4{font-size:14px;padding-block:3px}
   .trek-bonus{width:23px;right:4px;bottom:3px;font-size:11px}
   .trek-tour-body{padding:1px 5px 2px}
   .trek-pip{width:15px;height:15px}
@@ -383,7 +383,7 @@ html.bg-fs-lock,html.bg-fs-lock body{overflow:hidden;overscroll-behavior:none;he
   .trek-award small{line-height:1.15}
   .trek-seats{grid-template-columns:minmax(0,1fr);gap:3px}
   .trek-seat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 3px;padding:3px 4px;font-size:11px;line-height:1.15}
-  .trek-seat-name{margin:0;grid-area:1/1}
+  .trek-seat-name{margin:0;grid-area:1/1;line-height:1}
   .trek-seat-score{grid-area:1/2;justify-self:end;white-space:nowrap}
   .trek-seat-position{grid-area:3/1/4/-1;margin:0;font-size:10px}
   .trek-seat small{grid-area:2/1;font-size:9px;white-space:nowrap}

@@ -92,7 +92,7 @@ test('Chromium: tabletop layout, unsquished board, local privacy, mobile taps, l
         const frame=frames.get(this.canvas);
         if(frame) {
           const matrix=this.getTransform(), point=matrix.transformPoint({x,y});
-          if(!frame.lines.has(t)) frame.lines.set(t,{x:point.x,y:point.y,w:(this.measureText(t).width+4)*matrix.a,h:16*matrix.d});
+          if(!frame.lines.has(t)) frame.lines.set(t,{x:point.x,y:point.y,w:(this.measureText(t).width+4)*matrix.a,h:20*matrix.d});
           if(typeof t==='number') frame.pawns.push(t);
           if(t===1 && window.travelSample && this.canvas===main()) travelSample.add(Math.round(point.x)+','+Math.round(point.y));
         }

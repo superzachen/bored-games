@@ -575,7 +575,7 @@
           return motion.ripple >= 0 && p.pos === i;
         });
         const label = shortNames[sp.name] && u < 67 ? shortNames[sp.name] : sp.name;
-        const size = Math.min(0.22, 0.91 / (label.length * 0.63)) * u;
+        const size = Math.min(0.18, 0.75 / (label.length * 0.63)) * u;
         if (!occupied.length || (occupied.length <= 2 && !sp.group)) {
           text(label, x, y + u * (sp.group ? -0.02 : -0.31), size, print, 'center', Infinity, 800);
           if (!occupied.length && !sp.group) {
@@ -671,7 +671,7 @@
         : mine() ? (ctx.online ? 'Your turn' : name(p.id) + '’s turn') : 'Waiting for ' + name(p.id);
       ui.status = title + ' · ' + sp.name + ' · $' + p.cash;
       box(r, '#111e32', '#304466', 13);
-      text(title, x, r.y + 20, 17, blue, 'left', w - 90);
+      text(title, x, r.y + 20, 16, blue, 'left', w - 90);
       box(rect(x+w-83,r.y+9,83,34),'#154839','#a9c48b',6);
       text('$' + p.cash.toLocaleString('en-US'), x+w-42,r.y+26,16,paper,'center',78);
       text(sp.name + (p.jail ? ' · In jail' : '') + (p.jailCards ? ' · Free pass ×' + p.jailCards : ''), x, r.y + 46, 14, ink, 'left', w-90);
@@ -875,7 +875,7 @@
       const head = small ? 30 : 70;
       box(rect(x + 12, y + 12, w - 24, head), groups[sp.group] || '#e6bd7d', print, 2);
       if (!small) text(sp.price ? 'T I T L E   D E E D' : 'C I T Y   G U I D E', cx, y + 29, 12, print, 'center');
-      text(sp.name, cx, y + (small ? 27 : 57), small ? 16 : 26, print, 'center', w - 32, 900);
+      text(sp.name, cx, y + (small ? 27 : 57), small ? 15 : 23, print, 'center', w - 32, 900);
       const top = y + head + 29;
       if (!sp.price) return wrap(extra[sp.type], rect(x + 18, top, w - 36), small ? 13 : 16, print);
       const font = small ? 12 : 15;

@@ -171,8 +171,8 @@
     // state, pointer state and viewport scale never enter the lettering geometry.
     const lettering = depthOrder.map(n => {
       const { dx, dy, lines } = n.print;
-      const x = n.x + dx, y = n.y + dy, leading = 16;
-      const font = n.airport ? 'italic 650 14px system-ui' : '650 15px system-ui';
+      const x = n.x + dx, y = n.y + dy, leading = 20;
+      const font = n.airport ? 'italic 700 18px system-ui' : '700 19px system-ui';
       c.font = font;
       const widths = lines.map(line => c.measureText(line).width + 4);
       const rows = lines.map((line, i) => {
@@ -287,7 +287,7 @@
         ink('#f9ebcebf', 1.8); ink('#27434b9e', .85);
       }
       c.textBaseline = 'middle'; c.textAlign = 'center';
-      c.fillStyle = '#132f3a'; c.strokeStyle = '#fff3d9f0'; c.lineWidth = 2.7;
+      c.fillStyle = '#132f3a'; c.strokeStyle = '#fff6dd'; c.lineWidth = 4; c.lineJoin = 'round';
       for (const { font, x, rows } of lettering) {
         c.font = font;
         for (const { line, center } of rows) {
