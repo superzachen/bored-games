@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { newCheckers, checkerMoves, moveChecker, newFour, dropFour, newWords, playWord } = require('../game-rules.js');
+const { MONOPOLY_LOCATIONS } = require('../monopoly-locations.js');
 const { TYCOON_BOARD, CHANCE_CARDS, CHEST_CARDS, newTycoon, tycoonRent, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('../tycoon-rules.js');
 const {
   createTileDeck,
@@ -288,6 +289,21 @@ test('Monopoly Chance (16) and Community Chest (16) decks implement all classic 
     assert.equal(s.players[0].cash, 1500);
     assert.equal(s.turn, 1);
   }
+});
+
+test('MONOPOLY_LOCATIONS is the single source of truth for board spaces and Chance destinations', () => {
+  assert.equal(MONOPOLY_LOCATIONS.length, 40);
+  assert.equal(TYCOON_BOARD.length, 40);
+  for (let i = 0; i < 40; i++) {
+    assert.equal(TYCOON_BOARD[i].name, MONOPOLY_LOCATIONS[i].name);
+    assert.equal(TYCOON_BOARD[i].short, MONOPOLY_LOCATIONS[i].short);
+    assert.equal(TYCOON_BOARD[i].icon, MONOPOLY_LOCATIONS[i].icon);
+  }
+  assert.ok(CHANCE_CARDS[0].text.includes(MONOPOLY_LOCATIONS[0].name));
+  assert.ok(CHANCE_CARDS[1].text.includes(MONOPOLY_LOCATIONS[24].name));
+  assert.ok(CHANCE_CARDS[2].text.includes(MONOPOLY_LOCATIONS[11].name));
+  assert.ok(CHANCE_CARDS[12].text.includes(MONOPOLY_LOCATIONS[5].name));
+  assert.ok(CHANCE_CARDS[13].text.includes(MONOPOLY_LOCATIONS[39].name));
 });
 
 test('Rummikub Twist deck has 112 tiles (8 special jokers) and deals 14 per player', () => {

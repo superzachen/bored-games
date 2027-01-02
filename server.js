@@ -36,6 +36,7 @@ const STATIC_FILES = new Map([
   ['/styles.css', { file: 'styles.css', type: 'text/css; charset=utf-8' }],
   ['/app.js', { file: 'app.js', type: 'application/javascript; charset=utf-8' }],
   ['/game-rules.js', { file: 'game-rules.js', type: 'application/javascript; charset=utf-8' }],
+  ['/monopoly-locations.js', { file: 'monopoly-locations.js', type: 'application/javascript; charset=utf-8' }],
   ['/tycoon-rules.js', { file: 'tycoon-rules.js', type: 'application/javascript; charset=utf-8' }],
   ['/rummikub-rules.js', { file: 'rummikub-rules.js', type: 'application/javascript; charset=utf-8' }],
   ['/sfx.js', { file: 'sfx.js', type: 'application/javascript; charset=utf-8' }],

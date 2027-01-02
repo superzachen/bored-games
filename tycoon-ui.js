@@ -239,11 +239,6 @@
   }
 
   const groups = { brown: '#ce8656', sky: '#8fdafa', pink: '#fc92c4', orange: '#ffa653', red: '#ff6965', yellow: '#ffda5a', green: '#6ad9a2', blue: '#749dff' };
-  const shortNames = {
-    'Community Chest': 'Chest', 'Income Tax': 'Tax', 'Luxury Tax': 'Tax', 'JFK Hub': 'JFK', 'Solar Grid': 'Solar',
-    Heathrow: 'LHR', 'Free Parking': 'Park', 'Water Works': 'Water', 'New York': 'NYC',
-    'Hong Kong': 'HK', 'Go to Jail': '→ Jail', Singapore: 'SG', Bangkok: 'BKK',
-  };
   const seats = ['#91c4ff', '#ffba69', '#96ebc0', '#e9a6ff'];
 
   function create() {
@@ -578,27 +573,16 @@
           if (motion.elapsed <= 350) return motion.move.from === i;
           return motion.ripple >= 0 && p.pos === i;
         });
-        const label = shortNames[sp.name] && u < 67 ? shortNames[sp.name] : sp.name;
+        const label = sp.short && u < 67 ? sp.short : sp.name;
         const size = Math.min(0.18, 0.75 / (label.length * 0.63)) * u;
         if (!occupied.length || (occupied.length <= 2 && !sp.group)) {
-          text(label, x, y + u * (sp.group ? -0.02 : -0.31), size, print, 'center', Infinity, 800);
-          if (!occupied.length && !sp.group) {
-            const symbol = {
-              go: '↑',
-              jail: '▥',
-              chance: '?',
-              chest: '◆',
-              rail: '✈',
-              tax: '$',
-              parking: 'P',
-              gotojail: '↱',
-              util: i === 12 ? '☀' : '≈',
-            }[sp.type];
+          text(label, x, y + u * (sp.group ? (sp.icon ? -0.1 : -0.02) : -0.31), size, print, 'center', Infinity, 800);
+          if (!occupied.length && sp.icon) {
             text(
-              symbol,
+              sp.icon,
               x,
-              y + u * (sp.price ? -0.04 : 0.12),
-              u * (sp.price ? 0.29 : 0.44),
+              y + u * (sp.group ? 0.08 : sp.price ? -0.04 : 0.12),
+              u * (sp.group ? 0.2 : sp.price ? 0.29 : 0.44),
               ['chance', 'tax', 'gotojail'].includes(sp.type) ? '#aa3525' : '#20597a',
               'center',
             );
