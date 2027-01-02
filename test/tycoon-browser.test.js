@@ -66,7 +66,16 @@ test(
       await run(`window.canvas=document.querySelector('#game-canvas');
       const create=TycoonUI.create;
       TycoonUI.create=()=>{
-        const scene=create(), sync=scene.sync;
+        const scene=create(), sync=scene.sync, paint=scene.paint;
+        scene.paint=(ui,...args)=>{
+          const hit=ui.hit;
+          window.tiles=[];
+          ui.hit=(r,label,...rest)=>{
+            if(label.startsWith('Inspect ')) tiles.push(r);
+            hit(r,label,...rest);
+          };
+          try { paint(ui,...args); } finally { ui.hit=hit; }
+        };
         scene.sync=(ctx,ui)=>{
           const s=window.position=ctx.state;
           if(s.phase==='lobby'){
@@ -88,6 +97,14 @@ test(
         [390, 844],
       ]) {
         await resize(width, height);
+        const [corner, left, top] = await run('[tiles[0],tiles[1],tiles[11]]');
+        const side = width < 600 ? width - 16 : height - 61;
+        const near = (a, b) => assert.ok(Math.abs(a - b) < .01, a + ' vs ' + b);
+        near(corner.w, corner.h);
+        near(2 * corner.w + 9 * top.w, side);
+        near(2 * corner.h + 9 * left.h, side);
+        near(top.h / top.w, 1.55);
+        near(left.w / left.h, 1.55);
         for (const label of ['Deeds', 'Trade', 'Players', 'Log']) {
           await choose(label);
           assert.equal(await run('canvas.textContent.includes("Inspect ")'), false);

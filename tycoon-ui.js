@@ -271,27 +271,35 @@
   const groupInk = Object.fromEntries(Object.entries(groups).map(([id, color]) => [id, headerInk(color)]));
 
   function boardLayout(square) {
-    const { step, inner, cell } = BoardCanvas.perimeterGrid(square, 11, 1.75);
+    // Nine equal edge spaces plus two square corners, each 1.55 spaces deep.
+    const { step, inner, cell } = BoardCanvas.perimeterGrid(square, 11, 1.55);
     const spaces = GRID_POS.map(([row, col]) => {
       const bounds = cell(row, col);
-      const header = bounds.h * (bounds.h < bounds.w * .95 ? .42 : .26);
+      const header = bounds.h * (bounds.h < bounds.w * .95 ? .43 : .30);
       const x = bounds.x + bounds.w / 2, y = bounds.y + (bounds.h + header) / 2;
       return { bounds, header, x, y };
     });
     return { step, inner, spaces };
   }
 
-  // Preserve custom names, wrapping longer ones at the most central space.
+  // Compare natural text widths at a common size. Prefer one line unless
+  // wrapping at a word boundary makes the type appreciably larger.
   function locationLabel(c, name, x, y, width, height, ink) {
-    const lines = [name];
-    if (name.length > 9 && name.includes(' ')) {
-      const breaks = [...name.matchAll(/ /g)].map(m => m.index);
-      const split = breaks.reduce((a, b) => Math.abs(a - name.length / 2) < Math.abs(b - name.length / 2) ? a : b);
-      lines.splice(0, 1, name.slice(0, split), name.slice(split + 1));
+    c.save();
+    c.font = '800 100px system-ui, sans-serif';
+    const fit = label => width * 100 / c.measureText(label).width;
+    let lines = [name];
+    let size = Math.min(height * .58, width * .22, fit(name));
+    for (const { index } of name.matchAll(/ /g)) {
+      const pair = [name.slice(0, index), name.slice(index + 1)];
+      const candidate = Math.min(height * .40, fit(pair[0]), fit(pair[1]));
+      if (candidate > size * (lines.length === 1 ? 1.05 : 1)) {
+        lines = pair;
+        size = candidate;
+      }
     }
     const line = height / lines.length;
-    c.save();
-    c.font = '800 ' + Math.min(line * (lines.length > 1 ? .86 : .62), width * .22) + 'px system-ui, sans-serif';
+    c.font = '800 ' + size + 'px system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = ink;
@@ -299,7 +307,7 @@
       c.shadowColor = '#0007';
       c.shadowOffsetY = 1;
     }
-    lines.forEach((label, i) => c.fillText(label, x, y + (i + .5) * line, width));
+    lines.forEach((label, i) => c.fillText(label, x, y + (i + .5) * line));
     c.restore();
   }
 
@@ -625,7 +633,7 @@
         const corner = i % 10 === 0;
         box(tile, ui.gradient(tile, over ? '#ffdb87' : '#fff8de', corner ? '#ebbc74' : '#eedbb7'), over ? '#ffd65e' : '#745631', u * .04);
         if (sp.group) box(rect(tile.x, tile.y, tile.w, header), groups[sp.group], null, u * .035);
-        locationLabel(c, sp.name, x, tile.y, tile.w - u * .09, header, groupInk[sp.group] || print);
+        locationLabel(c, sp.name, x, tile.y, tile.w - u * .13, header, groupInk[sp.group] || print);
         const occupied = players.filter(p => {
           if (p.bankrupt) return false;
           if (p.id !== motion?.move.player) return p.pos === i;

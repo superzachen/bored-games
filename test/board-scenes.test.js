@@ -17,7 +17,7 @@ function mount(game, state, online) {
   const controls = new Map(), sent = [];
   function noop() {}
   const ui = {
-    c: new Proxy({}, { get: () => noop }), reduced: { matches: true },
+    c: new Proxy({ measureText: label => ({ width: label.length * 60 }) }, { get: (target, key) => target[key] ?? noop }), reduced: { matches: true },
     rect: (x, y, w, h) => ({ x, y, w, h }), clamp: (n, a, b) => Math.min(b, Math.max(a, n)),
     circle: noop, text: noop, gradient: noop, box: noop, request: noop, wrap: (_, r) => r.y + 18,
     hit(r, label, action) { if (action) controls.set(label, { r, action }); },
