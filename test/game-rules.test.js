@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { newCheckers, checkerMoves, moveChecker, newFour, dropFour, newWords, playWord } = require('../game-rules.js');
-const { MONOPOLY_LOCATIONS } = require('../monopoly-locations.js');
+const { MONOPOLY_MONEY, formatMonopolyMoney, MONOPOLY_LOCATIONS } = require('../monopoly-locations.js');
 const { TYCOON_BOARD, CHANCE_CARDS, CHEST_CARDS, newTycoon, tycoonRent, startTokenSelect, pickToken, finalizeTokens, tycoonAction } = require('../tycoon-rules.js');
 const {
   createTileDeck,
@@ -291,13 +291,25 @@ test('Monopoly Chance (16) and Community Chest (16) decks implement all classic 
   }
 });
 
-test('MONOPOLY_LOCATIONS is the single source of truth for board spaces and Chance destinations', () => {
+test('MONOPOLY_LOCATIONS and MONOPOLY_MONEY are the single source of truth for board spaces, costs, and Chance destinations', () => {
+  assert.equal(MONOPOLY_MONEY.symbol, '$');
+  assert.equal(MONOPOLY_MONEY.startingCash, 1500);
+  assert.equal(MONOPOLY_MONEY.goSalary, 200);
+  assert.equal(MONOPOLY_MONEY.jailBail, 50);
+  assert.deepEqual(MONOPOLY_MONEY.denominations.map((d) => d.value), [500, 100, 50, 20, 10, 5, 1]);
+  assert.equal(formatMonopolyMoney(1500), '$1,500');
+  assert.equal(formatMonopolyMoney(-50), '-$50');
+
   assert.equal(MONOPOLY_LOCATIONS.length, 40);
   assert.equal(TYCOON_BOARD.length, 40);
   for (let i = 0; i < 40; i++) {
     assert.equal(TYCOON_BOARD[i].name, MONOPOLY_LOCATIONS[i].name);
     assert.equal(TYCOON_BOARD[i].short, MONOPOLY_LOCATIONS[i].short);
     assert.equal(TYCOON_BOARD[i].icon, MONOPOLY_LOCATIONS[i].icon);
+    if (MONOPOLY_LOCATIONS[i].price !== undefined) assert.equal(TYCOON_BOARD[i].price, MONOPOLY_LOCATIONS[i].price);
+    if (MONOPOLY_LOCATIONS[i].rent !== undefined) assert.deepEqual(TYCOON_BOARD[i].rents, MONOPOLY_LOCATIONS[i].rent);
+    if (MONOPOLY_LOCATIONS[i].houseCost !== undefined) assert.equal(TYCOON_BOARD[i].houseCost, MONOPOLY_LOCATIONS[i].houseCost);
+    if (MONOPOLY_LOCATIONS[i].amount !== undefined) assert.equal(TYCOON_BOARD[i].amount, MONOPOLY_LOCATIONS[i].amount);
   }
   assert.ok(CHANCE_CARDS[0].text.includes(MONOPOLY_LOCATIONS[0].name));
   assert.ok(CHANCE_CARDS[1].text.includes(MONOPOLY_LOCATIONS[24].name));

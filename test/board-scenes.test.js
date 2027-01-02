@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 globalThis.BoardGameRules = require('../game-rules.js');
+globalThis.MonopolyLocations = require('../monopoly-locations.js');
 globalThis.TycoonRules = require('../tycoon-rules.js');
 require('../vendor/chess.js');
 require('../classic-canvas.js');

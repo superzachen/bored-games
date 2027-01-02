@@ -1,8 +1,13 @@
 (() => {
-  const { MONOPOLY_LOCATIONS } =
+  const { MONOPOLY_MONEY, formatMonopolyMoney, MONOPOLY_LOCATIONS } =
     typeof module === 'object' && module.exports
       ? require('./monopoly-locations.js')
       : globalThis.MonopolyLocations;
+
+  const fmt = formatMonopolyMoney;
+  const GO_SALARY = MONOPOLY_MONEY.goSalary;
+  const JAIL_BAIL = MONOPOLY_MONEY.jailBail;
+  const START_CASH = MONOPOLY_MONEY.startingCash;
 
   const TYCOON_TOKENS = [
     { id: 'cat', label: 'Cat', icon: '🐱' },
@@ -25,95 +30,100 @@
 
   const TYCOON_BOARD_BASE = [
     { type: 'go' },
-    { type: 'prop', group: 'brown', price: 60, rents: [2, 10, 30, 90, 160, 250], houseCost: 50 },
+    { type: 'prop', group: 'brown' },
     { type: 'chest' },
-    { type: 'prop', group: 'brown', price: 60, rents: [4, 20, 60, 180, 320, 450], houseCost: 50 },
-    { type: 'tax', amount: 200 },
-    { type: 'rail', price: 200 },
-    { type: 'prop', group: 'sky', price: 100, rents: [6, 30, 90, 270, 400, 550], houseCost: 50 },
+    { type: 'prop', group: 'brown' },
+    { type: 'tax' },
+    { type: 'rail' },
+    { type: 'prop', group: 'sky' },
     { type: 'chance' },
-    { type: 'prop', group: 'sky', price: 100, rents: [6, 30, 90, 270, 400, 550], houseCost: 50 },
-    { type: 'prop', group: 'sky', price: 120, rents: [8, 40, 100, 300, 450, 600], houseCost: 50 },
+    { type: 'prop', group: 'sky' },
+    { type: 'prop', group: 'sky' },
     { type: 'jail' },
-    { type: 'prop', group: 'pink', price: 140, rents: [10, 50, 150, 450, 625, 750], houseCost: 100 },
-    { type: 'util', price: 150 },
-    { type: 'prop', group: 'pink', price: 140, rents: [10, 50, 150, 450, 625, 750], houseCost: 100 },
-    { type: 'prop', group: 'pink', price: 160, rents: [12, 60, 180, 500, 700, 900], houseCost: 100 },
-    { type: 'rail', price: 200 },
-    { type: 'prop', group: 'orange', price: 180, rents: [14, 70, 200, 550, 750, 950], houseCost: 100 },
+    { type: 'prop', group: 'pink' },
+    { type: 'util' },
+    { type: 'prop', group: 'pink' },
+    { type: 'prop', group: 'pink' },
+    { type: 'rail' },
+    { type: 'prop', group: 'orange' },
     { type: 'chest' },
-    { type: 'prop', group: 'orange', price: 180, rents: [14, 70, 200, 550, 750, 950], houseCost: 100 },
-    { type: 'prop', group: 'orange', price: 200, rents: [16, 80, 220, 600, 800, 1000], houseCost: 100 },
+    { type: 'prop', group: 'orange' },
+    { type: 'prop', group: 'orange' },
     { type: 'parking' },
-    { type: 'prop', group: 'red', price: 220, rents: [18, 90, 250, 700, 875, 1050], houseCost: 150 },
+    { type: 'prop', group: 'red' },
     { type: 'chance' },
-    { type: 'prop', group: 'red', price: 220, rents: [18, 90, 250, 700, 875, 1050], houseCost: 150 },
-    { type: 'prop', group: 'red', price: 240, rents: [20, 100, 300, 750, 925, 1100], houseCost: 150 },
-    { type: 'rail', price: 200 },
-    { type: 'prop', group: 'yellow', price: 260, rents: [22, 110, 330, 800, 975, 1150], houseCost: 150 },
-    { type: 'prop', group: 'yellow', price: 260, rents: [22, 110, 330, 800, 975, 1150], houseCost: 150 },
-    { type: 'util', price: 150 },
-    { type: 'prop', group: 'yellow', price: 280, rents: [24, 120, 360, 850, 1025, 1200], houseCost: 150 },
+    { type: 'prop', group: 'red' },
+    { type: 'prop', group: 'red' },
+    { type: 'rail' },
+    { type: 'prop', group: 'yellow' },
+    { type: 'prop', group: 'yellow' },
+    { type: 'util' },
+    { type: 'prop', group: 'yellow' },
     { type: 'gotojail' },
-    { type: 'prop', group: 'green', price: 300, rents: [26, 130, 390, 900, 1100, 1275], houseCost: 200 },
-    { type: 'prop', group: 'green', price: 300, rents: [26, 130, 390, 900, 1100, 1275], houseCost: 200 },
+    { type: 'prop', group: 'green' },
+    { type: 'prop', group: 'green' },
     { type: 'chest' },
-    { type: 'prop', group: 'green', price: 320, rents: [28, 150, 450, 1000, 1200, 1400], houseCost: 200 },
-    { type: 'rail', price: 200 },
+    { type: 'prop', group: 'green' },
+    { type: 'rail' },
     { type: 'chance' },
-    { type: 'prop', group: 'blue', price: 350, rents: [35, 175, 500, 1100, 1300, 1500], houseCost: 200 },
-    { type: 'tax', amount: 100 },
-    { type: 'prop', group: 'blue', price: 400, rents: [50, 200, 600, 1400, 1700, 2000], houseCost: 200 },
+    { type: 'prop', group: 'blue' },
+    { type: 'tax' },
+    { type: 'prop', group: 'blue' },
   ];
 
   const TYCOON_BOARD = TYCOON_BOARD_BASE.map((base, i) => {
     const loc = MONOPOLY_LOCATIONS[i] || {};
-    return {
+    const space = {
       ...base,
       name: loc.name || `Space ${i}`,
       short: loc.short || loc.name || `Space ${i}`,
       icon: loc.icon || '',
     };
+    if (loc.price !== undefined) space.price = loc.price;
+    if (Array.isArray(loc.rent)) space.rents = [...loc.rent];
+    if (loc.houseCost !== undefined) space.houseCost = loc.houseCost;
+    if (loc.amount !== undefined) space.amount = loc.amount;
+    return space;
   });
 
   const locName = (i) => TYCOON_BOARD[i].name;
 
   const CHANCE_CARDS = [
-    { text: `Advance to ${locName(0)} (Collect $200).`, kind: 'move', target: 0 },
-    { text: `Advance to ${locName(24)}. If you pass ${locName(0)}, collect $200.`, kind: 'move', target: 24 },
-    { text: `Advance to ${locName(11)}. If you pass ${locName(0)}, collect $200.`, kind: 'move', target: 11 },
+    { text: `Advance to ${locName(0)} (Collect ${fmt(GO_SALARY)}).`, kind: 'move', target: 0 },
+    { text: `Advance to ${locName(24)}. If you pass ${locName(0)}, collect ${fmt(GO_SALARY)}.`, kind: 'move', target: 24 },
+    { text: `Advance to ${locName(11)}. If you pass ${locName(0)}, collect ${fmt(GO_SALARY)}.`, kind: 'move', target: 11 },
     { text: 'Advance token to nearest Utility. If unowned, you may buy it. If owned, roll dice and pay owner 10× the amount rolled.', kind: 'nearestUtil' },
     { text: 'Advance token to nearest Railroad. If unowned, you may buy it. If owned, pay owner 2× normal rent.', kind: 'nearestRail' },
     { text: 'Advance token to nearest Railroad. If unowned, you may buy it. If owned, pay owner 2× normal rent.', kind: 'nearestRail' },
-    { text: 'Bank pays you dividend of $50.', kind: 'cash', amount: 50 },
+    { text: `Bank pays you dividend of ${fmt(50)}.`, kind: 'cash', amount: 50 },
     { text: 'Get Out of Jail Free.', kind: 'jailCard' },
     { text: 'Go Back 3 Spaces.', kind: 'back', steps: 3 },
-    { text: `Go to ${locName(10)}. Go directly to ${locName(10)}, do not pass ${locName(0)}, do not collect $200.`, kind: 'jail' },
-    { text: 'Make general repairs on all your property: pay $25 per house, $100 per hotel.', kind: 'repairs', house: 25, hotel: 100 },
-    { text: 'Speeding fine $15.', kind: 'tax', amount: 15 },
-    { text: `Take a trip to ${locName(5)}. If you pass ${locName(0)}, collect $200.`, kind: 'move', target: 5 },
+    { text: `Go to ${locName(10)}. Go directly to ${locName(10)}, do not pass ${locName(0)}, do not collect ${fmt(GO_SALARY)}.`, kind: 'jail' },
+    { text: `Make general repairs on all your property: pay ${fmt(25)} per house, ${fmt(100)} per hotel.`, kind: 'repairs', house: 25, hotel: 100 },
+    { text: `Speeding fine ${fmt(15)}.`, kind: 'tax', amount: 15 },
+    { text: `Take a trip to ${locName(5)}. If you pass ${locName(0)}, collect ${fmt(GO_SALARY)}.`, kind: 'move', target: 5 },
     { text: `Advance to ${locName(39)}.`, kind: 'move', target: 39 },
-    { text: 'You have been elected Chairman of the Board. Pay each player $50.', kind: 'payEach', amount: 50 },
-    { text: 'Your building loan matures. Collect $150.', kind: 'cash', amount: 150 },
+    { text: `You have been elected Chairman of the Board. Pay each player ${fmt(50)}.`, kind: 'payEach', amount: 50 },
+    { text: `Your building loan matures. Collect ${fmt(150)}.`, kind: 'cash', amount: 150 },
   ];
 
   const CHEST_CARDS = [
-    { text: `Advance to ${locName(0)} (Collect $200).`, kind: 'move', target: 0 },
-    { text: 'Bank error in your favor. Collect $200.', kind: 'cash', amount: 200 },
-    { text: "Doctor's fee. Pay $50.", kind: 'tax', amount: 50 },
-    { text: 'From sale of stock you get $50.', kind: 'cash', amount: 50 },
+    { text: `Advance to ${locName(0)} (Collect ${fmt(GO_SALARY)}).`, kind: 'move', target: 0 },
+    { text: `Bank error in your favor. Collect ${fmt(200)}.`, kind: 'cash', amount: 200 },
+    { text: `Doctor's fee. Pay ${fmt(50)}.`, kind: 'tax', amount: 50 },
+    { text: `From sale of stock you get ${fmt(50)}.`, kind: 'cash', amount: 50 },
     { text: 'Get Out of Jail Free.', kind: 'jailCard' },
-    { text: 'Go to Jail. Go directly to Jail, do not pass GO, do not collect $200.', kind: 'jail' },
-    { text: 'Holiday fund matures. Collect $100.', kind: 'cash', amount: 100 },
-    { text: 'Income tax refund. Collect $20.', kind: 'cash', amount: 20 },
-    { text: 'It is your birthday. Collect $10 from every player.', kind: 'birthday', amount: 10 },
-    { text: 'Life insurance matures. Collect $100.', kind: 'cash', amount: 100 },
-    { text: 'Pay hospital fees of $100.', kind: 'tax', amount: 100 },
-    { text: 'Pay school fees of $50.', kind: 'tax', amount: 50 },
-    { text: 'Receive $25 consultancy fee.', kind: 'cash', amount: 25 },
-    { text: 'You are assessed for street repairs: pay $40 per house, $115 per hotel.', kind: 'repairs', house: 40, hotel: 115 },
-    { text: 'You have won second prize in a beauty contest. Collect $10.', kind: 'cash', amount: 10 },
-    { text: 'You inherit $100.', kind: 'cash', amount: 100 },
+    { text: `Go to ${locName(10)}. Go directly to ${locName(10)}, do not pass ${locName(0)}, do not collect ${fmt(GO_SALARY)}.`, kind: 'jail' },
+    { text: `Holiday fund matures. Collect ${fmt(100)}.`, kind: 'cash', amount: 100 },
+    { text: `Income tax refund. Collect ${fmt(20)}.`, kind: 'cash', amount: 20 },
+    { text: `It is your birthday. Collect ${fmt(10)} from every player.`, kind: 'birthday', amount: 10 },
+    { text: `Life insurance matures. Collect ${fmt(100)}.`, kind: 'cash', amount: 100 },
+    { text: `Pay hospital fees of ${fmt(100)}.`, kind: 'tax', amount: 100 },
+    { text: `Pay school fees of ${fmt(50)}.`, kind: 'tax', amount: 50 },
+    { text: `Receive ${fmt(25)} consultancy fee.`, kind: 'cash', amount: 25 },
+    { text: `You are assessed for street repairs: pay ${fmt(40)} per house, ${fmt(115)} per hotel.`, kind: 'repairs', house: 40, hotel: 115 },
+    { text: `You have won second prize in a beauty contest. Collect ${fmt(10)}.`, kind: 'cash', amount: 10 },
+    { text: `You inherit ${fmt(100)}.`, kind: 'cash', amount: 100 },
   ];
 
   const BUYABLE_TYPES = new Set(['prop', 'rail', 'util']);
@@ -123,7 +133,7 @@
     return {
       players: Array.from({ length: count }, (_, id) => ({
         id,
-        cash: 1500,
+        cash: START_CASH,
         pos: 0,
         jail: 0,
         jailCards: 0,
@@ -145,7 +155,7 @@
       doubles: 0,
       trade: null, // { from, to, offerCash, requestCash, offerProps, requestProps }
       winner: null,
-      log: ['Welcome to Monopoly! Everyone starts with $1,500.'],
+      log: [`Welcome to Monopoly! Everyone starts with ${fmt(START_CASH)}.`],
     };
   }
 
@@ -176,7 +186,8 @@
       for (let i = 0; i < TYCOON_BOARD.length; i++) {
         if (TYCOON_BOARD[i].type === 'rail' && state.owners[i] === owner && !state.mortgaged[i]) count++;
       }
-      return [0, 25, 50, 100, 200][count] || 25;
+      const railRents = Array.isArray(space.rents) ? space.rents : [25, 50, 100, 200];
+      return railRents[Math.min(count, railRents.length) - 1] || railRents[0] || 25;
     }
     if (space.type === 'util') {
       let count = 0;
@@ -198,7 +209,7 @@
     const count = Math.max(2, Math.min(4, Number(activePlayerCount) || state.players.length));
     state.players = Array.from({ length: count }, (_, id) => ({
       id,
-      cash: 1500,
+      cash: START_CASH,
       pos: 0,
       jail: 0,
       jailCards: 0,
@@ -435,7 +446,7 @@
         } else if (card.kind === 'jailCard') {
           p.jailCards++;
         } else if (card.kind === 'move') {
-          if (card.target <= p.pos) p.cash += 200;
+          if (card.target <= p.pos) p.cash += GO_SALARY;
           p.pos = card.target;
           if (card.target !== 0) {
             landOn(p, isDoubles, diceSum);
@@ -445,8 +456,8 @@
           const utils = [12, 28];
           const target = utils.find((idx) => idx > p.pos) ?? utils[0];
           if (target <= p.pos) {
-            p.cash += 200;
-            addLog(`${label(p.id)} passed GO and collected $200.`);
+            p.cash += GO_SALARY;
+            addLog(`${label(p.id)} passed ${locName(0)} and collected ${fmt(GO_SALARY)}.`);
           }
           p.pos = target;
           const utilSpace = TYCOON_BOARD[target];
@@ -478,8 +489,8 @@
           const rails = [5, 15, 25, 35];
           const target = rails.find((idx) => idx > p.pos) ?? rails[0];
           if (target <= p.pos) {
-            p.cash += 200;
-            addLog(`${label(p.id)} passed GO and collected $200.`);
+            p.cash += GO_SALARY;
+            addLog(`${label(p.id)} passed ${locName(0)} and collected ${fmt(GO_SALARY)}.`);
           }
           p.pos = target;
           const railSpace = TYCOON_BOARD[target];
@@ -548,11 +559,11 @@
 
     if (action?.kind === 'bail') {
       if (state.phase !== 'roll' || !player.jail) return 'You are not in Jail.';
-      if (player.cash < 50) return 'You need $50 to pay bail.';
-      player.cash -= 50;
-      state.pot += 50;
+      if (player.cash < JAIL_BAIL) return `You need ${fmt(JAIL_BAIL)} to pay bail.`;
+      player.cash -= JAIL_BAIL;
+      state.pot += JAIL_BAIL;
       player.jail = 0;
-      addLog(`${label(player.id)} paid $50 bail and left Jail.`);
+      addLog(`${label(player.id)} paid ${fmt(JAIL_BAIL)} bail and left Jail.`);
       return null;
     }
 
@@ -630,8 +641,8 @@
         player.jail++;
         if (player.jail > 3) {
           player.jail = 0;
-          addLog(`${label(player.id)} paid $50 bail after 3 tries and rolled ${d1}+${d2}.`);
-          if (!charge(player, 50, null)) {
+          addLog(`${label(player.id)} paid ${fmt(JAIL_BAIL)} bail after 3 tries and rolled ${d1}+${d2}.`);
+          if (!charge(player, JAIL_BAIL, null)) {
             if (state.winner === null) advanceTurn();
             return null;
           }
@@ -650,8 +661,8 @@
       player.pos = (player.pos + sum) % TYCOON_BOARD.length;
       state.lastMove = { player: player.id, from: startPos, to: player.pos, dice: [d1, d2], seq: state.rollSeq };
       if (player.pos < startPos) {
-        player.cash += 200;
-        addLog(`${label(player.id)} passed GO and collected $200.`);
+        player.cash += GO_SALARY;
+        addLog(`${label(player.id)} passed ${locName(0)} and collected ${fmt(GO_SALARY)}.`);
       }
       landOn(player, false, sum);
       return null;

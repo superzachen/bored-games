@@ -1,5 +1,12 @@
 (() => {
   const {
+    MONOPOLY_MONEY,
+    formatMonopolyMoney,
+  } = MonopolyLocations;
+  const fmt = formatMonopolyMoney;
+  const cur = () => MONOPOLY_MONEY.symbol;
+
+  const {
     TYCOON_TOKENS,
     TYCOON_BOARD,
     tycoonHasMonopoly,
@@ -10,6 +17,21 @@
     finalizeTokens,
     tycoonAction,
   } = TycoonRules;
+
+  function breakDownBills(cash) {
+    let rem = Math.max(0, Math.floor(Number(cash) || 0));
+    const sorted = [...MONOPOLY_MONEY.denominations].sort((a, b) => b.value - a.value);
+    const stacks = [];
+    for (const d of sorted) {
+      if (d.value <= 0) continue;
+      const count = Math.floor(rem / d.value);
+      if (count > 0) {
+        stacks.push({ ...d, count });
+        rem -= count * d.value;
+      }
+    }
+    return stacks;
+  }
 
   const TOKEN_MAP = new Map(TYCOON_TOKENS.map((t) => [t.id, t]));
   const tokenIcon = (id, fallbackNum) => TOKEN_MAP.get(id)?.icon || String(fallbackNum);
@@ -246,6 +268,7 @@
     let page = 0, screen = 'board', deed, offer, cashSide = 'offer';
     let viewport, pointer, zoom = 1, dx = 0, dy = 0;
     let camera = { zoom, dx, dy }, transition;
+    let lastCash = [], cashDelta = null;
     const name = i => ctx.seatDisplayName(i + 1);
     const describe = str => str.replace(/Player (\d+)/g, (_, n) => name(Number(n) - 1));
     const mine = () => !ctx.online || (ctx.online.seat - 1 === state.turn && ctx.online.room.ready && !ctx.online.connection);
@@ -368,7 +391,7 @@
         box(rect(x, y, w, h), '#121f35', '#354b69', 18);
         text('WORLD CITIES', cx, y + h * .14, 13, gold, 'center');
         text('Monopoly', cx, y + h * .29, 30, ink, 'center', w, 850);
-        text('2–4 players  ·  $1,500 each  ·  No auctions', cx, y + h * .43, 13, muted, 'center', w - 14);
+        text('2–4 players  ·  ' + fmt(MONOPOLY_MONEY.startingCash) + ' each  ·  No auctions', cx, y + h * .43, 13, muted, 'center', w - 14);
         if (online) {
           const names = joined.map(p => p.name).join('  ·  ');
           text(names, cx, y + h * .62, 15, blue, 'center', w - 24);
@@ -503,7 +526,7 @@
       c.fillStyle = paper;
       c.fillText('MONOPOLY', 0, -62, 550);
       c.shadowOffsetY = 0;
-      text('◆   Free Parking   ·   $' + state.pot + '   ◆', 0, -6, 22, '#ffdc97', 'center');
+      text('◆   Free Parking   ·   ' + fmt(state.pot) + '   ◆', 0, -6, 22, '#ffdc97', 'center');
       dice(0, 95, motion?.beat < 6 ? 90 : 72, motion);
       text(
         motion?.beat < 6 ? 'Rolling…' : state.dice ? 'Rolled ' + (state.dice[0] + state.dice[1]) : 'Ready to roll',
@@ -589,7 +612,7 @@
           }
           if (!occupied.length && sp.price)
             text(
-              state.mortgaged[i] ? 'MORT' : '$' + (owner === null ? sp.price : tycoonRent(state, i)),
+              state.mortgaged[i] ? 'MORT' : cur() + (owner === null ? sp.price : tycoonRent(state, i)),
               x,
               y + 0.24 * u,
               0.19 * u,
@@ -650,18 +673,91 @@
       cashSide = 'offer'; show('trade');
     }
 
-    function dashboard(r, motion) {
-      const { box, rect, text, row, wrap, ink, blue, muted, gold } = ui;
+    function bankersTray(r, cash) {
+      const { c, box, rect, text } = ui;
+      const stacks = breakDownBills(cash);
+      if (!stacks.length) return;
+      const gap = 6;
+      const maxBills = Math.min(stacks.length, Math.max(1, Math.floor((r.w + gap) / 48)));
+      const shown = stacks.slice(0, maxBills);
+      const bw = Math.min(64, Math.floor((r.w - gap * (shown.length - 1)) / shown.length));
+      const bh = r.h;
+      let bx = r.x;
+      for (const b of shown) {
+        c.save();
+        c.shadowColor = '#00000055';
+        c.shadowBlur = 5;
+        c.shadowOffsetY = 2;
+        box(rect(bx, r.y, bw, bh), b.color, b.border, 4);
+        c.restore();
+        // Delicate engraved inner border
+        box(rect(bx + 2.5, r.y + 2.5, bw - 5, bh - 5), 'transparent', b.border + 'aa', 2.5);
+        // Oval center medallion
+        c.save();
+        c.beginPath();
+        c.ellipse(bx + bw / 2, r.y + bh / 2, bw * 0.34, bh * 0.33, 0, 0, Math.PI * 2);
+        c.fillStyle = '#ffffff88';
+        c.fill();
+        c.lineWidth = 0.9;
+        c.strokeStyle = b.border;
+        c.stroke();
+        c.restore();
+        // Corner denomination marks
+        if (bw >= 48) {
+          text(String(b.value), bx + 5, r.y + 7.5, 7, b.ink, 'left', 16, 700);
+          text(String(b.value), bx + bw - 5, r.y + bh - 7, 7, b.ink, 'right', 16, 700);
+        }
+        // Center value
+        text(cur() + b.value, bx + bw / 2, r.y + bh / 2 + 0.5, bw >= 52 ? 11 : 9.5, b.ink, 'center', bw * 0.64, 800);
+        // Stack count badge
+        if (b.count > 1) {
+          const badge = '×' + b.count;
+          const bdw = Math.max(18, badge.length * 6.5 + 6);
+          box(rect(bx + bw - bdw + 2, r.y - 5, bdw, 14), '#0f1b2d', '#f5d07a', 7);
+          text(badge, bx + bw - bdw / 2 + 2, r.y + 2.5, 9, '#fff5d6', 'center', bdw - 2, 800);
+        }
+        bx += bw + gap;
+      }
+    }
+
+    function dashboard(r, motion, now) {
+      const { box, rect, text, row, wrap, ink, blue, muted, gold, c } = ui;
       const p = state.players[state.turn], sp = TYCOON_BOARD[p.pos];
       const x = r.x + 10, w = r.w - 20;
 
+      // Track cash changes for subtle floating delta badge
+      if (lastCash.length === state.players.length) {
+        const diff = p.cash - lastCash[p.id];
+        if (diff !== 0) cashDelta = { player: p.id, diff, start: now || performance.now() };
+      }
+      lastCash = state.players.map((pl) => pl.cash);
+
       const title = state.winner !== null ? name(state.winner) + ' wins!' : motion ? name(motion.move.player) + ' is moving…'
         : mine() ? (ctx.online ? 'Your turn' : name(p.id) + '’s turn') : 'Waiting for ' + name(p.id);
-      ui.status = title + ' · ' + sp.name + ' · $' + p.cash;
+      ui.status = title + ' · ' + sp.name + ' · ' + fmt(p.cash);
       box(r, '#111e32', '#304466', 13);
       text(title, x, r.y + 20, 16, blue, 'left', w - 90);
       box(rect(x+w-83,r.y+9,83,34),'#154839','#a9c48b',6);
-      text('$' + p.cash.toLocaleString('en-US'), x+w-42,r.y+26,16,paper,'center',78);
+      text(fmt(p.cash), x+w-42,r.y+26,16,paper,'center',78);
+      // Floating cash-delta badge
+      if (cashDelta && cashDelta.player === p.id) {
+        const elapsed = (now || performance.now()) - cashDelta.start;
+        if (elapsed < 1500) {
+          const t = elapsed / 1500;
+          const alpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+          const lift = t * 14;
+          const pos = cashDelta.diff > 0;
+          const label = (pos ? '+ ' : '− ') + fmt(Math.abs(cashDelta.diff));
+          c.save();
+          c.globalAlpha = Math.max(0, alpha);
+          box(rect(x + w - 83, r.y - 12 - lift, 83, 20), pos ? '#14532d' : '#7f1d1d', pos ? '#86efac' : '#fca5a5', 10);
+          text(label, x + w - 42, r.y - 2 - lift, 11, '#ffffff', 'center', 78, 800);
+          c.restore();
+          ui.request();
+        } else {
+          cashDelta = null;
+        }
+      }
       text(sp.name + (p.jail ? ' · In jail' : '') + (p.jailCards ? ' · Free pass ×' + p.jailCards : ''), x, r.y + 46, 14, ink, 'left', w-90);
       const actions = [];
       const command = (label, kind, primary = false, enabled = true) => actions.push([label, enabled && (() => send(kind)), primary]);
@@ -672,11 +768,11 @@
           command(p.jail ? 'Roll doubles' : 'Roll dice', 'roll', true);
           if (!p.jail) actions.push(['Trade', beginTrade]);
           if (p.jail) {
-            command('Bail $50', 'bail', false, p.cash >= 50);
+            command('Bail ' + fmt(MONOPOLY_MONEY.jailBail), 'bail', false, p.cash >= MONOPOLY_MONEY.jailBail);
             if (p.jailCards) command('Free pass', 'useJailCard');
           }
         } else if (state.phase === 'buy') {
-          command('Buy $' + sp.price, 'buy', true, p.cash >= sp.price);
+          command('Buy ' + fmt(sp.price), 'buy', true, p.cash >= sp.price);
           command('Skip', 'skip');
         } else if (state.phase === 'manage') {
           command('End turn', 'end', true);
@@ -692,7 +788,11 @@
         ['Properties', () => show('portfolio')],
         ['Log', () => show('log')],
       ]);
-      let y = r.y + 69;
+      let y = r.y + 66;
+      if (actionY - y >= 48 && p.cash > 0) {
+        bankersTray(rect(x, y + 2, w, 34), p.cash);
+        y += 44;
+      }
       const room = actionY - y - 8;
       if (room >= 98 && !motion && state.lastCard?.player === p.id && state.phase !== 'roll') {
         const h = Math.min(room, 136);
@@ -1022,7 +1122,7 @@
       map(ui.rect(x, y, side, side), motion, now);
       const panel = wide ? ui.rect(x + side + 10, r.y, panelW, r.h) : ui.rect(r.x, y + side + 9, r.w, r.h - side - 9);
       toolbar(ui.rect(panel.x,panel.y,panel.w,50));
-      dashboard(ui.rect(panel.x,panel.y+58,panel.w,panel.h-58), motion);
+      dashboard(ui.rect(panel.x,panel.y+58,panel.w,panel.h-58), motion, now);
     }
     return {
       sync, paint, zoom: zoomAt,
