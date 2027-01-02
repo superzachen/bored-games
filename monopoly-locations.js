@@ -32,16 +32,16 @@
 
   const MONOPOLY_LOCATIONS = [
     // Bottom side (0–10): GO → Jail
-    { name: 'GO',              short: 'GO',      icon: '↑' }, // 0
-    { name: 'Cairo',           short: 'Cairo',   icon: '',  price: 60,  rent: [2, 10, 30, 90, 160, 250],     houseCost: 50  }, // 1  (brown)
-    { name: 'Community Chest', short: 'Chest',   icon: '◆' }, // 2
-    { name: 'Lima',            short: 'Lima',    icon: '',  price: 60,  rent: [4, 20, 60, 180, 320, 450],    houseCost: 50  }, // 3  (brown)
-    { name: 'Income Tax',      short: 'Tax',     icon: '$', amount: 200 }, // 4
-    { name: 'JFK Hub',         short: 'JFK',     icon: '✈', price: 200, rent: [...RAIL_RENTS] }, // 5  (railroad)
-    { name: 'Bangkok',         short: 'BKK',     icon: '',  price: 100, rent: [6, 30, 90, 270, 400, 550],    houseCost: 50  }, // 6  (sky)
-    { name: 'Chance',          short: 'Chance',  icon: '?' }, // 7
-    { name: 'Athens',          short: 'Athens',  icon: '',  price: 100, rent: [6, 30, 90, 270, 400, 550],    houseCost: 50  }, // 8  (sky)
-    { name: 'Lisbon',          short: 'Lisbon',  icon: '',  price: 120, rent: [8, 40, 100, 300, 450, 600],   houseCost: 50  }, // 9  (sky)
+    { name: 'Pass Go',              short: 'GO',      icon: '↑' }, // 0
+    { name: 'Mediterranean Avenue',           short: 'Mediterranean Avenue',   icon: '',  price: 60,  rent: [2, 10, 30, 90, 160, 250],     houseCost: 50  }, // 1  (brown)
+    { name: 'Community Chest', short: 'Community Chest',   icon: '🪎' }, // 2
+    { name: 'Baltic Avenue',            short: 'Baltic Avenue',    icon: '',  price: 60,  rent: [4, 20, 60, 180, 320, 450],    houseCost: 50  }, // 3  (brown)
+    { name: 'Income Tax',      short: 'Income Tax',     icon: '◆', amount: 200 }, // 4
+    { name: 'Reading Railroad',         short: 'Reading Railroad',     icon: '🚂', price: 200, rent: [...RAIL_RENTS] }, // 5  (railroad)
+    { name: 'Oriental Avenue',         short: 'Oriental Avenue',     icon: '',  price: 100, rent: [6, 30, 90, 270, 400, 550],    houseCost: 50  }, // 6  (sky)
+    { name: 'Chance',          short: 'Chance',  icon: '❓' }, // 7
+    { name: 'Vermont Avenue',          short: 'Vermont Avenue',  icon: '',  price: 100, rent: [6, 30, 90, 270, 400, 550],    houseCost: 50  }, // 8  (sky)
+    { name: 'Conneticut Avenue',          short: 'Conneticut Avenue',  icon: '',  price: 120, rent: [8, 40, 100, 300, 450, 600],   houseCost: 50  }, // 9  (sky)
     { name: 'Jail',            short: 'Jail',    icon: '▥' }, // 10
 
     // Left side (11–20): Dublin → Free Parking
