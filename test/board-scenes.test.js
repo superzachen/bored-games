@@ -6,6 +6,7 @@ globalThis.MonopolyLocations = require('../monopoly-locations.js');
 globalThis.TycoonRules = require('../tycoon-rules.js');
 require('../vendor/chess.js');
 require('../classic-canvas.js');
+require('../board-canvas.js');
 require('../tycoon-ui.js');
 globalThis.GameSfx = { play() {} };
 globalThis.Path2D = class {};
@@ -98,21 +99,32 @@ test('Four in a Row uses full-column targets and stops accepting discs on a win'
   assert.deepEqual([...view.controls.keys()], ['Rematch']);
 });
 
+test('Monopoly cash reserves change and balances every tray', () => {
+  assert.deepEqual(TycoonUI.breakDownBills(1500).map(({ value, count }) => [value, count]),
+    [[500, 2], [100, 4], [50, 1], [20, 1], [10, 2], [5, 1], [1, 5]]);
+  for (const cash of [0, 1, 4, 5, 19, 49, 99, 100, 205, 499, 500, 999, 1499, 1501, 2000, 123456]) {
+    const bills = TycoonUI.breakDownBills(cash);
+    assert.equal(bills.reduce((sum, b) => sum + b.value * b.count, 0), cash);
+    assert.ok(bills.every(b => Number.isInteger(b.count) && b.count >= 0));
+    if (cash >= 1000) assert.ok(bills.every(b => b.count > 0));
+  }
+});
+
 test('City Tycoon deed actions and two-sided trade use the authoritative local rules', () => {
   const state = TycoonRules.newTycoon(2, { phase: 'manage' });
   state.owners[1] = state.owners[3] = 0;
   state.owners[8] = 1;
   const view = mount('tycoon', state);
-  view.choose('Inspect Cairo', 'House', 'Back');
+  view.choose('Inspect ' + TycoonRules.TYCOON_BOARD[1].name, 'House', 'Back');
   assert.equal(state.houses[1], 1);
-  view.choose('Trade', '+100', 'Ask', 'Choose properties', 'Athens', 'Done', 'Send offer');
+  view.choose('Trade', '+100', 'Ask', 'Choose properties', TycoonRules.TYCOON_BOARD[8].name, 'Done', 'Send offer');
   assert.deepEqual(state.trade.requestProps, [8]);
   assert.equal(state.owners[8], 1);
   view.choose('Accept');
   assert.equal(state.trade, null);
   assert.equal(state.owners[8], 0);
   assert.equal(state.players[1].cash, 1600);
-  view.choose('Inspect Athens', 'Mortgage', 'Redeem $55', 'Back', 'End turn');
+  view.choose('Inspect ' + TycoonRules.TYCOON_BOARD[8].name, 'Mortgage', 'Redeem $55', 'Back', 'End turn');
   assert.equal(state.players[0].cash, 1345);
   assert.equal(state.turn, 1);
 });

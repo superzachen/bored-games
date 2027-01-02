@@ -88,6 +88,11 @@ test(
         [390, 844],
       ]) {
         await resize(width, height);
+        for (const label of ['Deeds', 'Trade', 'Players', 'Log']) {
+          await choose(label);
+          assert.equal(await run('canvas.textContent.includes("Inspect ")'), false);
+          await choose('Back');
+        }
         assert.deepEqual(await run('[canvas.clientWidth,canvas.clientHeight,document.documentElement.scrollWidth]'), [
           width,
           height,
@@ -104,21 +109,24 @@ test(
       await touch('touchStart', [155, 235]);
       await touch('touchMove', [85, 305]);
       await touch('touchEnd', []);
-      await wait('canvas.textContent.includes("Fit") && !canvas.textContent.includes("Inspect GO")');
+      await wait('canvas.textContent.includes("Fit") && !canvas.textContent.includes("Inspect Pass Go")');
       await choose('Fit');
-      await wait('canvas.textContent.includes("Inspect GO")');
+      await wait('canvas.textContent.includes("Inspect Pass Go")');
       await delay(180);
       await resize(1440, 900);
       const count = () => run('[...canvas.children].filter(b=>b.textContent.startsWith("Inspect ")).length');
-      await mouse('mouseMoved', 166, 778);
+      await mouse('mouseMoved', 285, 738);
       await frame();
       const click = async (x, y) => {
         for (const type of ['mousePressed', 'mouseReleased']) await mouse(type, x, y, { button: 'left', clickCount: 1 });
         await frame();
       };
-      await click(166, 778);
-      assert.equal(await run('canvas.nextElementSibling.textContent'), 'Cairo');
-      await choose('Back');
+      // Probe the inner part of each deeper edge and the enlarged GO corner.
+      for (const [x, y, index] of [[285, 738, 1], [331, 155, 11], [918, 206, 21], [870, 790, 31], [285, 790, 0]]) {
+        await click(x, y);
+        assert.equal(await run('canvas.nextElementSibling.textContent'), await run('TycoonRules.TYCOON_BOARD[' + index + '].name'));
+        await choose('Back');
+      }
       await wait('canvas.textContent.includes("Me")');
       await choose('Me');
       await wait('!canvas.textContent.includes("Inspect Jail ·")');
@@ -126,8 +134,8 @@ test(
       await choose('Fit');
       await wait('canvas.textContent.includes("Inspect Jail ·")');
       await delay(180);
-      await mouse('mouseWheel', 165, 55, { deltaX: 0, deltaY: -500 });
-      await wait('!canvas.textContent.includes("Inspect GO")');
+      await mouse('mouseWheel', 220, 85, { deltaX: 0, deltaY: -500 });
+      await wait('!canvas.textContent.includes("Inspect Pass Go")');
       await frame();
       await delay(220);
       assert.equal(await run('canvas.textContent.includes("Inspect Jail ·")'), true);
@@ -144,7 +152,12 @@ test(
       await choose('Roll dice');
       await run('Math.random=savedRandom');
       assert.deepEqual(await run('[position.lastMove.to,position.players[0].pos]'), [7, 39]);
-      await wait('canvas.textContent.includes("Buy $400")');
+      await wait('canvas.textContent.includes("Dismiss")');
+      await choose('Dismiss');
+      await choose('Buy $400');
+      assert.deepEqual(await run('[position.owners[39],position.players[0].cash]'), [0, 1100]);
+      await choose('End turn');
+      assert.equal(await run('position.turn'), 1);
       assert.deepEqual(errors, [], `Browser errors encountered: ${errors.join('; ')}`);
     } finally {
       for (const t of tabs) t.close();

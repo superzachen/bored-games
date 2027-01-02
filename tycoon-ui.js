@@ -19,17 +19,17 @@
   } = TycoonRules;
 
   function breakDownBills(cash) {
-    let rem = Math.max(0, Math.floor(Number(cash) || 0));
-    const sorted = [...MONOPOLY_MONEY.denominations].sort((a, b) => b.value - a.value);
-    const stacks = [];
-    for (const d of sorted) {
-      if (d.value <= 0) continue;
-      const count = Math.floor(rem / d.value);
-      if (count > 0) {
-        stacks.push({ ...d, count });
-        rem -= count * d.value;
-      }
+    let remaining = Math.max(0, Math.floor(cash));
+    const stacks = MONOPOLY_MONEY.denominations.map(d => ({ ...d, count: 0 })).sort((a,b) => b.value - a.value);
+    // Reserve change first, then make up the balance with larger notes.
+    const reserve = { 1: 5, 5: 1, 10: 2, 20: 1, 50: 1, 100: 4 };
+    function take(stack, limit = Infinity) {
+      const count = Math.min(limit, Math.floor(remaining / stack.value));
+      stack.count += count;
+      remaining -= count * stack.value;
     }
+    for (const stack of [...stacks].reverse()) take(stack, reserve[stack.value] || 0);
+    for (const stack of stacks) take(stack);
     return stacks;
   }
 
@@ -260,7 +260,49 @@
     }
   }
 
-  const groups = { brown: '#ce8656', sky: '#8fdafa', pink: '#fc92c4', orange: '#ffa653', red: '#ff6965', yellow: '#ffda5a', green: '#6ad9a2', blue: '#749dff' };
+  const groups = { brown: '#874325', sky: '#8fdafa', pink: '#b42069', orange: '#ba4708', red: '#c52232', yellow: '#ffda5a', green: '#06744c', blue: '#204ea4' };
+  function headerInk(color) {
+    const [r, g, b] = color.slice(1).match(/../g).map(hex => {
+      const v = parseInt(hex, 16) / 255;
+      return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+    });
+    return .2126 * r + .7152 * g + .0722 * b > .179 ? '#101922' : '#fff';
+  }
+  const groupInk = Object.fromEntries(Object.entries(groups).map(([id, color]) => [id, headerInk(color)]));
+
+  function boardLayout(square) {
+    const { step, inner, cell } = BoardCanvas.perimeterGrid(square, 11, 1.75);
+    const spaces = GRID_POS.map(([row, col]) => {
+      const bounds = cell(row, col);
+      const header = bounds.h * (bounds.h < bounds.w * .95 ? .42 : .26);
+      const x = bounds.x + bounds.w / 2, y = bounds.y + (bounds.h + header) / 2;
+      return { bounds, header, x, y };
+    });
+    return { step, inner, spaces };
+  }
+
+  // Preserve custom names, wrapping longer ones at the most central space.
+  function locationLabel(c, name, x, y, width, height, ink) {
+    const lines = [name];
+    if (name.length > 9 && name.includes(' ')) {
+      const breaks = [...name.matchAll(/ /g)].map(m => m.index);
+      const split = breaks.reduce((a, b) => Math.abs(a - name.length / 2) < Math.abs(b - name.length / 2) ? a : b);
+      lines.splice(0, 1, name.slice(0, split), name.slice(split + 1));
+    }
+    const line = height / lines.length;
+    c.save();
+    c.font = '800 ' + Math.min(line * (lines.length > 1 ? .86 : .62), width * .22) + 'px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = ink;
+    if (ink === '#fff') {
+      c.shadowColor = '#0007';
+      c.shadowOffsetY = 1;
+    }
+    lines.forEach((label, i) => c.fillText(label, x, y + (i + .5) * line, width));
+    c.restore();
+  }
+
   const seats = ['#91c4ff', '#ffba69', '#96ebc0', '#e9a6ff'];
 
   function create() {
@@ -268,7 +310,7 @@
     let page = 0, screen = 'board', deed, offer, cashSide = 'offer';
     let viewport, pointer, zoom = 1, dx = 0, dy = 0;
     let camera = { zoom, dx, dy }, transition;
-    let lastCash = [], cashDelta = null;
+    let lastCash = [], cashDelta = null, pendingCard = false;
     const name = i => ctx.seatDisplayName(i + 1);
     const describe = str => str.replace(/Player (\d+)/g, (_, n) => name(Number(n) - 1));
     const mine = () => !ctx.online || (ctx.online.seat - 1 === state.turn && ctx.online.room.ready && !ctx.online.connection);
@@ -327,6 +369,7 @@
         if (TYCOON_BOARD[move.to].type === 'chance' &&
             (final === reverse || state.lastCard?.deck === 'chest')) travel(reverse, -1);
         travel(final);
+        pendingCard = Boolean(state.lastCard);
         show('board'); fit();
         if (ui.reduced.matches) {
           sfx('diceLand', { doubles: move.dice[0] === move.dice[1] });
@@ -551,7 +594,9 @@
         }
         c.restore();
       }
-      text('Select a space to inspect', 0, 256, 21, '#c8dfd6', 'center');
+      const update = state.winner !== null ? name(state.winner) + ' wins!'
+        : state.rollSeq && state.log.length ? describe(state.log[0]) : 'Select a space to inspect';
+      text(update, 0, 256, 21, '#c8dfd6', 'center', 550);
       c.restore();
     }
 
@@ -560,87 +605,87 @@
       viewport = r;
       const { zoom, dx, dy } = cameraAt(r, now);
       const limit = ((zoom - 1) * r.w) / 2;
-      const u = (r.w * zoom) / 11;
-      const ox = r.x + dx - limit,
-        oy = r.y + dy - limit;
-      function center(i) {
-        const [row, col] = GRID_POS[i];
-        return { x: ox + (col - 0.5) * u, y: oy + (row - 0.5) * u };
-      }
+      const square = rect(r.x + dx - limit, r.y + dy - limit, r.w * zoom, r.w * zoom);
+      const { step: u, inner, spaces } = boardLayout(square);
       c.save();
       c.beginPath();
       c.rect(r.x, r.y, r.w, r.h);
       c.clip();
       box(r, '#513e2a');
-      infield(ox + 5.5 * u, oy + 5.5 * u, u, motion);
+      infield(inner.x + inner.w / 2, inner.y + inner.h / 2, inner.w / 9, motion);
       let preview;
       const players = state.players;
       TYCOON_BOARD.forEach((sp, i) => {
-        const { x, y } = center(i);
-        const tile = rect(x - u * 0.49, y - u * 0.49, 0.98 * u, 0.98 * u);
-        const owner = state.owners[i],
-          level = state.houses[i];
-        const over = !motion && pointer && ui.contains(r, pointer) && ui.contains(tile, pointer);
+        const { bounds, header, x } = spaces[i];
+        const gap = u * .012;
+        const tile = rect(bounds.x + gap, bounds.y + gap, bounds.w - 2 * gap, bounds.h - 2 * gap);
+        const owner = state.owners[i], level = state.houses[i];
+        const over = !motion && pointer && ui.contains(r, pointer) && ui.contains(bounds, pointer);
         if (over) preview = i;
         const corner = i % 10 === 0;
-        box(tile, ui.gradient(tile, over ? '#ffdb87' : '#fff8de', corner ? '#ebbc74' : '#eedbb7'), over ? '#ffd65e' : '#745631', u * 0.04);
-        if (sp.group) {
-          box(rect(x - 0.46 * u, y - 0.46 * u, 0.92 * u, 0.26 * u), groups[sp.group], '#0004', u * 0.03);
-          const count = level === 5 ? 1 : level;
-          for (let j = 0; j < count; j++)
-            building(ui, x + (j - (count - 1) / 2) * u * 0.22, y - u * 0.33, u * (level === 5 ? 0.34 : 0.22), level === 5);
-        }
+        box(tile, ui.gradient(tile, over ? '#ffdb87' : '#fff8de', corner ? '#ebbc74' : '#eedbb7'), over ? '#ffd65e' : '#745631', u * .04);
+        if (sp.group) box(rect(tile.x, tile.y, tile.w, header), groups[sp.group], null, u * .035);
+        locationLabel(c, sp.name, x, tile.y, tile.w - u * .09, header, groupInk[sp.group] || print);
         const occupied = players.filter(p => {
           if (p.bankrupt) return false;
           if (p.id !== motion?.move.player) return p.pos === i;
           if (motion.elapsed <= 350) return motion.move.from === i;
           return motion.ripple >= 0 && p.pos === i;
         });
-        const label = sp.short && u < 67 ? sp.short : sp.name;
-        const size = Math.min(0.18, 0.75 / (label.length * 0.63)) * u;
-        if (!occupied.length || (occupied.length <= 2 && !sp.group)) {
-          text(label, x, y + u * (sp.group ? (sp.icon ? -0.1 : -0.02) : -0.31), size, print, 'center', Infinity, 800);
-          if (!occupied.length && sp.icon) {
-            text(
-              sp.icon,
-              x,
-              y + u * (sp.group ? 0.08 : sp.price ? -0.04 : 0.12),
-              u * (sp.group ? 0.2 : sp.price ? 0.29 : 0.44),
-              ['chance', 'tax', 'gotojail'].includes(sp.type) ? '#aa3525' : '#20597a',
-              'center',
-            );
-          }
-          if (!occupied.length && sp.price)
-            text(
-              state.mortgaged[i] ? 'MORT' : cur() + (owner === null ? sp.price : tycoonRent(state, i)),
-              x,
-              y + 0.24 * u,
-              0.19 * u,
-              print,
-              'center',
-            );
+        const top = tile.y + header;
+        const foot = tile.y + tile.h - (owner === null ? .035 : .11) * u;
+        const body = foot - top;
+        const hasArt = level || sp.icon;
+        // Reserve a price column on the sides and a price row on the ends.
+        const splitPrice = sp.price && (hasArt || occupied.length);
+        const priceWidth = splitPrice && !corner && bounds.w > bounds.h ? .63 * u : 0;
+        const artWidth = tile.w - priceWidth;
+        const artX = tile.x + artWidth / 2;
+        const artHeight = body - (splitPrice && !priceWidth ? .31 * u : 0);
+        const split = occupied.length && hasArt;
+        const pieceHeight = split ? artHeight * .54 : artHeight;
+        const artH = split ? artHeight - pieceHeight : artHeight;
+        const artY = top + artH / 2;
+        if (level) {
+          const count = level === 5 ? 1 : level;
+          const strip = artWidth * (sp.icon ? .68 : 1);
+          const size = Math.min(strip * .94 / count, artH * .9, u * (level === 5 ? .44 : .26));
+          for (let j = 0; j < count; j++)
+            building(ui, tile.x + strip / 2 + (j - (count - 1) / 2) * size, artY, size, level === 5);
         }
-        if (owner !== null) box(rect(x - 0.42 * u, y + 0.38 * u, 0.84 * u, 0.075 * u), metals[owner], null, 2);
+        if (sp.icon) {
+          const size = Math.min(artH * .78, artWidth * (level ? .27 : .65), u * .67);
+          text(sp.icon, level ? tile.x + artWidth * .84 : artX, artY, size,
+            ['chance', 'tax', 'gotojail'].includes(sp.type) ? '#aa3525' : '#20597a', 'center');
+        }
+        if (sp.price) {
+          const value = state.mortgaged[i] ? 'MORT' : cur() + (owner === null ? sp.price : tycoonRent(state, i));
+          const px = priceWidth ? tile.x + tile.w - priceWidth / 2 : x;
+          const py = priceWidth || !splitPrice ? top + body / 2 : foot - .14 * u;
+          const size = Math.min(.225 * u, (priceWidth || tile.w) / (value.length * .74));
+          text(value, px, py, size, print, 'center', Infinity, 800);
+        }
+        if (owner !== null) box(rect(tile.x + .06 * u, foot + .01 * u, tile.w - .12 * u, .07 * u), metals[owner], null, 2);
+        const cols = occupied.length > 2 && pieceHeight > artWidth * .6 ? 2 : occupied.length;
         occupied.forEach((p, j) => {
-          const rows = occupied.length > 2,
-            band = !!sp.group;
-          const tx = occupied.length === 1 || (j === 2 && occupied.length === 3) ? x : x + ((j % 2) - 0.5) * 0.46 * u;
-          const ty = y + u * (band ? 0.09 : rows ? 0 : 0.11) + (rows ? (Math.floor(j / 2) - 0.5) * u * (band ? 0.3 : 0.44) : 0);
-          miniature(ui, p, tx, ty, u * (rows ? (band ? 0.32 : 0.45) : occupied.length === 2 ? 0.49 : band ? 0.61 : 0.72), p.id === state.turn);
+          const rows = Math.ceil(occupied.length / cols), row = Math.floor(j / cols);
+          const count = Math.min(cols, occupied.length - row * cols);
+          const size = Math.min(artWidth / cols, pieceHeight / rows, .73 * u) * .9;
+          const tx = artX + (j % cols - (count - 1) / 2) * size;
+          const ty = top + artHeight - pieceHeight / 2 + (row - (rows - 1) / 2) * size;
+          miniature(ui, p, tx, ty, size, p.id === state.turn);
         });
-        // Include the seams in the touch target.
-        const x0 = Math.max(x - u / 2, r.x),
-          y0 = Math.max(y - u / 2, r.y);
-        const w = Math.min(x + u / 2, r.x + r.w) - x0,
-          h = Math.min(y + u / 2, r.y + r.h) - y0;
-        if (!motion && w > 0.01 && h > 0.01) hit(rect(x0, y0, w, h), 'Inspect ' + sp.name + ' · ' + i, () => openDeed(i));
+        const x0 = Math.max(bounds.x, r.x), y0 = Math.max(bounds.y, r.y);
+        const w = Math.min(bounds.x + bounds.w, r.x + r.w) - x0;
+        const h = Math.min(bounds.y + bounds.h, r.y + r.h) - y0;
+        if (screen === 'board' && !motion && w > 0.01 && h > 0.01) hit(rect(x0, y0, w, h), 'Inspect ' + sp.name + ' · ' + i, () => openDeed(i));
       });
       if (motion) {
         const { path, step, fraction: f, ripple } = motion;
-        const a = center(path[step]),
-          b = center(path[step + 1] ?? path[step]);
+        const a = spaces[path[step]],
+          b = spaces[path[step + 1] ?? path[step]];
         const x = a.x + (b.x - a.x) * f;
-        const y = clamp(a.y + (b.y - a.y) * f - Math.sin(f * Math.PI) * u * 0.14, oy + 0.37 * u, oy + 10.63 * u);
+        const y = clamp(a.y + (b.y - a.y) * f - Math.sin(f * Math.PI) * u * 0.14, square.y + .37 * u, square.y + square.h - .37 * u);
         if (ripple > 0) {
           c.globalAlpha = 1 - ripple;
           c.beginPath();
@@ -666,79 +711,54 @@
       sfx('uiTap');
     }
 
-    function beginTrade() {
+    function beginTrade(sale) {
       const other = state.players.find(p => p.id !== state.turn && !p.bankrupt);
       if (!other) return;
       offer = { to: other.id, offerCash: 0, requestCash: 0, offerProps: [], requestProps: [] };
-      cashSide = 'offer'; show('trade');
+      if (sale != null) offer.offerProps.push(sale);
+      cashSide = sale == null ? 'offer' : 'request';
+      show('trade');
     }
 
-    function bankersTray(r, cash) {
+    function bankersTray(r, p, now, compact) {
       const { c, box, rect, text } = ui;
-      const stacks = breakDownBills(cash);
-      if (!stacks.length) return;
-      const gap = 6;
-      const maxBills = Math.min(stacks.length, Math.max(1, Math.floor((r.w + gap) / 48)));
-      const shown = stacks.slice(0, maxBills);
-      const bw = Math.min(64, Math.floor((r.w - gap * (shown.length - 1)) / shown.length));
-      const bh = r.h;
-      let bx = r.x;
-      for (const b of shown) {
+      const x = r.x, w = r.w;
+      const head = compact ? 36 : 60;
+      text(name(p.id) + ' · Cash', x, r.y + head / 2, 13, seats[p.id], 'left', w - 92);
+      text(fmt(p.cash), x + w, r.y + head / 2, 21, paper, 'right', 88);
+      const cols = compact ? 2 : 1;
+      const step = (r.h - head) / (compact ? 4 : 7);
+      const bw = (w + 8) / cols - 8, bh = Math.min(step - 7, bw * .48);
+      breakDownBills(p.cash).forEach((b, i) => {
+        const bx = x + (i % cols) * (bw + 8);
+        const by = r.y + head + Math.floor(i / cols) * step + (step - bh) / 2;
+        const cy = by + bh / 2;
         c.save();
-        c.shadowColor = '#00000055';
-        c.shadowBlur = 5;
-        c.shadowOffsetY = 2;
-        box(rect(bx, r.y, bw, bh), b.color, b.border, 4);
-        c.restore();
-        // Delicate engraved inner border
-        box(rect(bx + 2.5, r.y + 2.5, bw - 5, bh - 5), 'transparent', b.border + 'aa', 2.5);
-        // Oval center medallion
-        c.save();
+        if (!b.count) c.globalAlpha = .42;
+        for (let j = Math.min(2, b.count - 1); j > 0; j--)
+          box(rect(bx + j, by + 2*j, bw - 2*j, bh), b.color, b.border, 5);
+        box(rect(bx, by, bw, bh), b.color, b.border, 5);
+        box(rect(bx + 4, by + 4, bw - 8, bh - 8), 'transparent', b.border, 3);
+        const cx = bx + bw * .44;
         c.beginPath();
-        c.ellipse(bx + bw / 2, r.y + bh / 2, bw * 0.34, bh * 0.33, 0, 0, Math.PI * 2);
-        c.fillStyle = '#ffffff88';
+        c.ellipse(cx, cy, bw * .185, bh * .37, 0, 0, Math.PI * 2);
+        c.fillStyle = '#ffffff77';
         c.fill();
-        c.lineWidth = 0.9;
         c.strokeStyle = b.border;
         c.stroke();
+        const size = Math.min(21, bh * .42);
+        text(b.count + '×', bx + bw * .14, cy, size * .8, b.ink, 'center', bw * .18);
+        text(fmt(b.value), cx, cy, size, b.ink, 'center', bw * .32, 850);
+        text(fmt(b.count * b.value), bx + bw * .8, cy, size * .74, b.ink, 'center', bw * .29);
+        if (bh > 56) {
+          text(b.value, bx + 9, by + 13, 10, b.ink);
+          text(b.value, bx + bw - 9, by + bh - 13, 10, b.ink, 'right');
+        }
         c.restore();
-        // Corner denomination marks
-        if (bw >= 48) {
-          text(String(b.value), bx + 5, r.y + 7.5, 7, b.ink, 'left', 16, 700);
-          text(String(b.value), bx + bw - 5, r.y + bh - 7, 7, b.ink, 'right', 16, 700);
-        }
-        // Center value
-        text(cur() + b.value, bx + bw / 2, r.y + bh / 2 + 0.5, bw >= 52 ? 11 : 9.5, b.ink, 'center', bw * 0.64, 800);
-        // Stack count badge
-        if (b.count > 1) {
-          const badge = '×' + b.count;
-          const bdw = Math.max(18, badge.length * 6.5 + 6);
-          box(rect(bx + bw - bdw + 2, r.y - 5, bdw, 14), '#0f1b2d', '#f5d07a', 7);
-          text(badge, bx + bw - bdw / 2 + 2, r.y + 2.5, 9, '#fff5d6', 'center', bdw - 2, 800);
-        }
-        bx += bw + gap;
-      }
-    }
-
-    function dashboard(r, motion, now) {
-      const { box, rect, text, row, wrap, ink, blue, muted, gold, c } = ui;
-      const p = state.players[state.turn], sp = TYCOON_BOARD[p.pos];
-      const x = r.x + 10, w = r.w - 20;
-
-      // Track cash changes for subtle floating delta badge
-      if (lastCash.length === state.players.length) {
-        const diff = p.cash - lastCash[p.id];
-        if (diff !== 0) cashDelta = { player: p.id, diff, start: now || performance.now() };
-      }
-      lastCash = state.players.map((pl) => pl.cash);
-
-      const title = state.winner !== null ? name(state.winner) + ' wins!' : motion ? name(motion.move.player) + ' is moving…'
-        : mine() ? (ctx.online ? 'Your turn' : name(p.id) + '’s turn') : 'Waiting for ' + name(p.id);
-      ui.status = title + ' · ' + sp.name + ' · ' + fmt(p.cash);
-      box(r, '#111e32', '#304466', 13);
-      text(title, x, r.y + 20, 16, blue, 'left', w - 90);
-      box(rect(x+w-83,r.y+9,83,34),'#154839','#a9c48b',6);
-      text(fmt(p.cash), x+w-42,r.y+26,16,paper,'center',78);
+      });
+      const diff = p.cash - lastCash[p.id];
+      if (diff) cashDelta = { player: p.id, diff, start: now };
+      lastCash = state.players.map(pl => pl.cash);
       // Floating cash-delta badge
       if (cashDelta && cashDelta.player === p.id) {
         const elapsed = (now || performance.now()) - cashDelta.start;
@@ -750,15 +770,22 @@
           const label = (pos ? '+ ' : '− ') + fmt(Math.abs(cashDelta.diff));
           c.save();
           c.globalAlpha = Math.max(0, alpha);
-          box(rect(x + w - 83, r.y - 12 - lift, 83, 20), pos ? '#14532d' : '#7f1d1d', pos ? '#86efac' : '#fca5a5', 10);
-          text(label, x + w - 42, r.y - 2 - lift, 11, '#ffffff', 'center', 78, 800);
+          box(rect(x, r.y + head / 2 - 3 - lift, 83, 20), pos ? '#14532d' : '#7f1d1d', pos ? '#86efac' : '#fca5a5', 10);
+          text(label, x + 41, r.y + head / 2 + 7 - lift, 11, '#ffffff', 'center', 78, 800);
           c.restore();
           ui.request();
         } else {
           cashDelta = null;
         }
       }
-      text(sp.name + (p.jail ? ' · In jail' : '') + (p.jailCards ? ' · Free pass ×' + p.jailCards : ''), x, r.y + 46, 14, ink, 'left', w-90);
+    }
+
+    function turnBar(r, motion) {
+      const { text, row, rect } = ui;
+      const p = state.players[state.turn], sp = TYCOON_BOARD[p.pos];
+      const title = state.winner !== null ? name(state.winner) + ' wins!' : motion ? 'Moving…'
+        : mine() ? name(p.id) + '’s turn' : 'Waiting for ' + name(p.id);
+      ui.status = title + ' · ' + sp.name + ' · ' + fmt(p.cash);
       const actions = [];
       const command = (label, kind, primary = false, enabled = true) => actions.push([label, enabled && (() => send(kind)), primary]);
       if (state.winner !== null) actions.push(['Rematch', !ctx.online?.connection && ctx.restartGame, true]);
@@ -766,97 +793,55 @@
         if (state.trade) command('Withdraw trade', 'tradeDecline');
         else if (state.phase === 'roll') {
           command(p.jail ? 'Roll doubles' : 'Roll dice', 'roll', true);
-          if (!p.jail) actions.push(['Trade', beginTrade]);
           if (p.jail) {
             command('Bail ' + fmt(MONOPOLY_MONEY.jailBail), 'bail', false, p.cash >= MONOPOLY_MONEY.jailBail);
             if (p.jailCards) command('Free pass', 'useJailCard');
           }
         } else if (state.phase === 'buy') {
           command('Buy ' + fmt(sp.price), 'buy', true, p.cash >= sp.price);
-          command('Skip', 'skip');
+          command('Pass', 'skip');
         } else if (state.phase === 'manage') {
           command('End turn', 'end', true);
-          actions.push(['Trade', beginTrade]);
         }
       }
-      const bh = 44,
-        buttons = r.y + r.h - bh - 12,
-        actionY = buttons - bh - 8;
-      if (actions.length) row(rect(x, actionY, w, bh), actions);
-      row(rect(x, buttons, w, bh), [
-        ['Players', () => show('players')],
-        ['Properties', () => show('portfolio')],
-        ['Log', () => show('log')],
-      ]);
-      let y = r.y + 66;
-      if (actionY - y >= 48 && p.cash > 0) {
-        bankersTray(rect(x, y + 2, w, 34), p.cash);
-        y += 44;
-      }
-      const room = actionY - y - 8;
-      if (room >= 98 && !motion && state.lastCard?.player === p.id && state.phase !== 'roll') {
-        const h = Math.min(room, 136);
-        const isChance = state.lastCard.deck === 'chance';
-        const cardRect = rect(x, y, w, h);
-        const { c, gradient } = ui;
-        c.save();
-        c.shadowColor = '#0008';
-        c.shadowBlur = 14;
-        c.shadowOffsetY = 6;
-        box(
-          cardRect,
-          gradient(cardRect, isChance ? '#fff5df' : '#fdfbf0', isChance ? '#f6d294' : '#e6e8d5'),
-          isChance ? '#c96a2b' : '#285984',
-          9,
-        );
-        c.restore();
-        box(rect(x + 5, y + 5, w - 10, h - 10), 'transparent', isChance ? '#d97a3688' : '#2b639188', 5);
-        box(rect(x + 11, y + 11, w - 22, 26), isChance ? '#c96a2b' : '#285984', null, 4);
-        text(isChance ? '✦   CHANCE   ✦' : '◆   COMMUNITY CHEST   ◆', x + w / 2, y + 24, 13, '#fff9eb', 'center', w - 30, 800);
-        wrap(state.lastCard.text, rect(x + 18, y + 45, w - 36), 13.5, isChance ? '#4a2308' : '#133046', 4);
-        y += h + 15;
-      } else if (room >= 35) {
-        y =
-          wrap(
-            motion ? 'Rolling  ·  ' + motion.move.dice.join(' + ') : describe(state.log[0]),
-            rect(x, y, w),
-            14,
-            muted,
-            Math.min(3, Math.floor(room / 19)),
-          ) + 16;
-      }
-      if (actionY - y > 94) {
-        const all = actionY - y > playersHeight();
-        text(all ? 'PORTFOLIOS' : 'PORTFOLIO', x, y + 6, 12, gold);
-        y += 25;
-        for (const player of all ? state.players : [p]) {
-          portfolio(player, rect(x, y, w, 62));
-          y += 68;
-        }
-        if (actionY - y > 144 && sp.price && !motion) {
-          card(rect(x, y + 5, w, 124), p.pos, true);
-          y += 146;
-        }
-        if (actionY - y > 88 && state.log.length > 1 && !/Host started|All tokens locked/.test(state.log[1])) {
-          text('RECENT ACTIVITY', x, y + 14, 12, gold);
-          y += 36;
-          for (const log of state.log.slice(1, 6)) {
-            if (actionY - y < 44 || /Host started|All tokens locked/.test(log)) break;
-            y = wrap(describe(log), rect(x, y, w), 13, muted, 2) + 7;
-          }
-        }
-      }
-      function playersHeight() {
-        return 28 + 68 * state.players.length;
-      }
+      dice(r.x + 29, r.y + r.h / 2, 19, motion);
+      if (actions.length) row(rect(r.x + 60, r.y, r.w - 60, r.h), actions);
+      else text(title, r.x + 60, r.y + r.h / 2, 14, paper, 'left', r.w - 60);
     }
+
+    function drawnCard(r) {
+      const { rect, box, text, wrap } = ui;
+      const w = Math.min(360, r.w - 14), h = 160;
+      const x = r.x + (r.w - w) / 2, y = r.y + (r.h - h) / 2;
+      ui.status = state.lastCard.text;
+      const isChance = state.lastCard.deck === 'chance';
+      const cardRect = rect(x, y, w, h);
+      const { c, gradient } = ui;
+      c.save();
+      c.shadowColor = '#0008';
+      c.shadowBlur = 14;
+      c.shadowOffsetY = 6;
+      box(
+        cardRect,
+        gradient(cardRect, isChance ? '#fff5df' : '#fdfbf0', isChance ? '#f6d294' : '#e6e8d5'),
+        isChance ? '#c96a2b' : '#285984',
+        9,
+      );
+      c.restore();
+      box(rect(x + 5, y + 5, w - 10, h - 10), 'transparent', isChance ? '#d97a3688' : '#2b639188', 5);
+      box(rect(x + 11, y + 11, w - 22, 26), isChance ? '#c96a2b' : '#285984', null, 4);
+      text(isChance ? '✦   CHANCE   ✦' : '◆   COMMUNITY CHEST   ◆', x + w / 2, y + 24, 13, '#fff9eb', 'center', w - 30, 800);
+      wrap(state.lastCard.text, rect(x + 18, y + 45, w - 36), 13.5, isChance ? '#4a2308' : '#133046', 4);
+      ui.button(rect(x + w / 2 - 54, y + h - 50, 108, 38), 'Dismiss', () => show('board'));
+    }
+
     function portfolio(player, r) {
       const { box, rect, text } = ui;
       const { x, y, w } = r;
       box(r, '#0a1626', state.turn === player.id ? seats[player.id] : '#34465b', 8);
       miniature(ui, player, x + 25, y + 30, 37);
       text(name(player.id), x + 52, y + 17, 14, seats[player.id], 'left', w - 136);
-      text(player.bankrupt ? 'OUT' : '$' + player.cash, x + w - 10, y + 17, 14, paper, 'right');
+      text(player.bankrupt ? 'OUT' : fmt(player.cash), x + w - 10, y + 17, 14, paper, 'right');
       const held = new Map();
       state.owners.forEach((o, i) => {
         if (o !== player.id) return;
@@ -881,23 +866,21 @@
       }
     }
     function toolbar(r) {
-      const { rect, row, box } = ui;
+      const { rect, row } = ui;
       const center = { x: viewport.x + viewport.w / 2, y: viewport.y + viewport.h / 2 };
+      const target = boardLayout(rect(-.5, -.5, 1, 1)).spaces[state.players[state.turn].pos];
       const zoomIn = () => {
-        const [row, col] = GRID_POS[state.players[state.turn].pos];
-        const x = center.x + dx + ((col - 6) * viewport.w * zoom) / 11;
-        const y = center.y + dy + ((row - 6) * viewport.w * zoom) / 11;
+        const x = center.x + dx + target.x * viewport.w * zoom;
+        const y = center.y + dy + target.y * viewport.w * zoom;
         zoomAt(1.35, ui.contains(viewport, { x, y }) ? { x, y } : center);
       };
       const focus = () => {
-        const [row, col] = GRID_POS[state.players[state.turn].pos];
         zoom = 2.3;
-        dx = ((6 - col) * viewport.w * zoom) / 11;
-        dy = ((6 - row) * viewport.w * zoom) / 11;
+        dx = -target.x * viewport.w * zoom;
+        dy = -target.y * viewport.w * zoom;
         glide();
       };
-      box(r, '#0c1728', '#495c70', 12);
-      row(rect(r.x + 5, r.y + 5, r.w - 10, 40), [
+      row(r, [
         ['−', () => zoomAt(1 / 1.35, center), false, 'Zoom out'],
         ['+', zoomIn, false, 'Zoom in'],
         [
@@ -942,7 +925,7 @@
         return pages(body, list, 49, (i, a) => {
           const sp = TYCOON_BOARD[i],
             o = state.owners[i];
-          const label = sp.price ? sp.name + '   ·   ' + (o === null ? '$' + sp.price : name(o)) : sp.name;
+          const label = sp.price ? sp.name + '   ·   ' + (o === null ? fmt(sp.price) : name(o)) : sp.name;
           ui.button(a, label, () => openDeed(i), o === state.turn);
         });
       }
@@ -966,9 +949,9 @@
         owner = state.owners[i],
         level = state.houses[i];
       const extra = {
-        go: 'Collect $200 when passing GO.',
-        tax: 'Pay $' + sp.amount + ' into Free Parking.',
-        parking: 'Parking pot: $' + state.pot,
+        go: 'Collect ' + fmt(MONOPOLY_MONEY.goSalary) + ' when passing GO.',
+        tax: 'Pay ' + fmt(sp.amount) + ' into Free Parking.',
+        parking: 'Parking pot: ' + fmt(state.pot),
         jail: 'Just visiting unless sent to jail.',
         gotojail: 'Go directly to jail.',
         chest: 'Draw a Community Chest card.',
@@ -983,7 +966,7 @@
       if (!sp.price) return wrap(extra[sp.type], rect(x + 18, top, w - 36), small ? 13 : 16, print);
       const font = small ? 12 : 15;
       const rent = owner === null ? (sp.rents?.[0] ?? (sp.type === 'rail' ? 25 : '4× roll')) : tycoonRent(state, i);
-      text('Price $' + sp.price + '   ·   Rent ' + (typeof rent === 'number' ? '$' : '') + rent, cx, top, font, print, 'center');
+      text('Price ' + fmt(sp.price) + '   ·   Rent ' + (typeof rent === 'number' ? fmt(rent) : rent), cx, top, font, print, 'center');
       text(owner === null ? 'For sale' : 'Owner · ' + name(owner), cx, top + 21, font, print, 'center', w - 34);
       text(
         state.mortgaged[i] ? 'MORTGAGED' : level === 5 ? 'Hotel' : sp.group ? level + ' houses  ·  Clear' : 'Clear',
@@ -1003,13 +986,13 @@
           : j + 1 + (sp.type === 'rail' ? (j ? ' hubs' : ' hub') : j ? ' utilities' : ' utility');
         if (j % 2 === 0) box(rect(x + 18, yy - stride / 2, w - 36, stride), '#68420910', null, 2);
         text(label, x + 28, yy, Math.min(15, stride * 0.76), print);
-        text(typeof v === 'number' ? '$' + v : v, x + w - 28, yy, Math.min(15, stride * 0.76), print, 'right');
+        text(typeof v === 'number' ? fmt(v) : v, x + w - 28, yy, Math.min(15, stride * 0.76), print, 'right');
       });
       if (sp.houseCost)
         for (const hotel of [false, true]) {
           const bx = x + w * (hotel ? 0.73 : 0.27);
           box(rect(bx - w * 0.21, y + h - 45, w * 0.42, 28), hotel ? '#932d34' : '#17624e', null, 5);
-          text((hotel ? 'Hotel' : 'House') + ' $' + sp.houseCost, bx, y + h - 31, 13, paper, 'center');
+          text((hotel ? 'Hotel' : 'House') + ' ' + fmt(sp.houseCost), bx, y + h - 31, 13, paper, 'center');
         }
       if (state.mortgaged[i]) {
         c.save();
@@ -1034,7 +1017,7 @@
       const buttons = [];
       if (!animation && mine() && state.phase === 'buy' && state.players[state.turn].pos === deed)
         buttons.push([
-          'Buy $' + sp.price,
+          'Buy ' + fmt(sp.price),
           () => {
             show('board');
             send('buy');
@@ -1044,12 +1027,13 @@
       if (!animation && owner === state.turn && mine() && !state.trade && ['manage', 'roll'].includes(state.phase)) {
         const levels = sp.group ? TYCOON_BOARD.flatMap((s, i) => (s.group === sp.group ? [state.houses[i]] : [])) : [];
         if (level < 5 && level === Math.min(...levels) && tycoonHasMonopoly(state, owner, sp.group))
-          buttons.push([(level === 4 ? 'Hotel' : 'House') + ' $' + sp.houseCost, () => send('build', { space: deed }), true]);
+          buttons.push([(level === 4 ? 'Hotel' : 'House') + ' ' + fmt(sp.houseCost), () => send('build', { space: deed }), true]);
+        if (!level) buttons.push(['Sell', () => beginTrade(deed)]);
         if (!levels.some(Boolean))
           buttons.push(
             state.mortgaged[deed]
-              ? ['Redeem $' + redemptionCost(sp), () => send('unmortgage', { space: deed })]
-              : ['Mortgage $' + Math.floor(sp.price / 2), () => send('mortgage', { space: deed })],
+              ? ['Redeem ' + fmt(redemptionCost(sp)), () => send('unmortgage', { space: deed })]
+              : ['Mortgage ' + fmt(Math.floor(sp.price / 2)), () => send('mortgage', { space: deed })],
           );
       }
       buttons.push(['Back', () => show('board')]);
@@ -1063,8 +1047,8 @@
         const describeDeed = i => TYCOON_BOARD[i].name + (state.mortgaged[i] ? ' · mortgaged' : '');
         ui.status = 'Trade from ' + name(t.from) + ' to ' + name(t.to);
         const b = sheet(r, ui.status, false);
-        const details = ['Offers $' + t.offerCash, ...t.offerProps.map(i => '+ ' + describeDeed(i)),
-          'Requests $' + t.requestCash, ...t.requestProps.map(i => '− ' + describeDeed(i))];
+        const details = ['Offers ' + fmt(t.offerCash), ...t.offerProps.map(i => '+ ' + describeDeed(i)),
+          'Requests ' + fmt(t.requestCash), ...t.requestProps.map(i => '− ' + describeDeed(i))];
         pages({ ...b, h: b.h - 46 }, details, 28, (item, a) => text(item, a.x, a.y + 12, 14, ink, 'left', a.w));
         row(rect(b.x, b.y + b.h - 40, b.w, 40), [['Accept', !ctx.online?.connection && (() => send('tradeAccept')), true], ['Decline', !ctx.online?.connection && (() => send('tradeDecline'))]]);
         return;
@@ -1095,13 +1079,13 @@
         if (p.id !== offer.to) { offer.to = p.id; offer.requestProps = []; offer.requestCash = 0; }
       }, p.id === offer.to]));
       row(rect(x, y + step, w, step - 5), ['offer', 'request'].map(side => [
-        (side === 'offer' ? 'Give' : 'Ask') + ' $' + offer[side + 'Cash'] + ' · ' + offer[side + 'Props'].length + (offer[side + 'Props'].length === 1 ? ' deed' : ' deeds'),
+        (side === 'offer' ? 'Give' : 'Ask') + ' ' + fmt(offer[side + 'Cash']) + ' · ' + offer[side + 'Props'].length + (offer[side + 'Props'].length === 1 ? ' deed' : ' deeds'),
         () => { cashSide = side; }, side === cashSide,
       ]));
       row(rect(x, y + step * 2, w, step - 5), [-100, -10, -1, 1, 10, 100].map(n => [(n > 0 ? '+' : '') + n,
         () => { offer[cash] = ui.clamp(offer[cash] + n, 0, state.players[who].cash); }]));
       button(rect(x, y + step * 3, w, step - 5), giving ? 'Choose properties to give' : 'Choose properties to request', () => show('properties'));
-      if (h - step * 4 > 88) wrap(name(who) + ' · $' + state.players[who].cash + ' available · ' + props.map(i => TYCOON_BOARD[i].name).join(', '), rect(x, y + step * 4 + 4, w), 13, gold);
+      if (h - step * 4 > 88) wrap(name(who) + ' · ' + fmt(state.players[who].cash) + ' available · ' + props.map(i => TYCOON_BOARD[i].name).join(', '), rect(x, y + step * 4 + 4, w), 13, gold);
       const valid = offer.offerCash || offer.requestCash || offer.offerProps.length || offer.requestProps.length;
       button(foot, 'Send offer', valid && (() => { show('board'); send('tradePropose', offer); }), true);
     }
@@ -1110,19 +1094,59 @@
       viewport = null;
       if (state.phase === 'lobby' || state.phase === 'tokens') return setup(r);
       const motion = animate(now);
-      if (['log', 'players', 'portfolio'].includes(screen)) return activity(r);
-      if (screen === 'deed') return inspect(r);
-      if (screen !== 'board') return trade(r);
-      const wide = r.w >= r.h + 246 || (r.h < 415 && r.w >= 440);
-      const size = wide ? Math.min(r.h, r.w - 246) : Math.min(r.w, r.h - 251);
-      const side = Math.max(80, size);
-      const panelW = Math.min(394, r.w - side - 10);
-      const x = r.x + (r.w - side - (wide ? panelW + 10 : 0)) / 2;
-      const y = wide ? r.y + (r.h - side) / 2 : r.y;
-      map(ui.rect(x, y, side, side), motion, now);
-      const panel = wide ? ui.rect(x + side + 10, r.y, panelW, r.h) : ui.rect(r.x, y + side + 9, r.w, r.h - side - 9);
-      toolbar(ui.rect(panel.x,panel.y,panel.w,50));
-      dashboard(ui.rect(panel.x,panel.y+58,panel.w,panel.h-58), motion, now);
+      const { rect, row, box, text } = ui;
+      if (!motion && pendingCard && screen === 'board') {
+        pendingCard = false;
+        if (state.lastCard) show('draw');
+      }
+      const wide = r.w >= Math.min(640, r.h + 170) || r.h < 430;
+      const p = state.players[state.turn];
+      const header = ui.header?.w >= 840 && !(p.jail && state.phase === 'roll');
+      const top = header ? 0 : wide ? 46 : 86;
+      const bottom = header ? 0 : wide ? 46 : 92;
+      const side = Math.min(r.w - (wide ? 178 : 0), r.h - top - bottom - (wide ? 0 : 172));
+      const trayWidth = wide ? Math.min(222, r.w - side - 16) : r.w;
+      const x = r.x + (r.w - side - (wide ? trayWidth + 16 : 0)) / 2;
+      const y = r.y + top;
+      map(rect(x, y, side, side), motion, now);
+      const tray = wide ? rect(x + side + 16, y, trayWidth, side)
+        : rect(r.x, y + side + bottom, r.w, r.h - side - top - bottom);
+      bankersTray(tray, p, now, !wide);
+      if (screen !== 'board') {
+        viewport = null;
+        box(r, '#030911aa', null, 0);
+        if (screen === 'draw') return drawnCard(r);
+        if (screen === 'deed') return inspect(r);
+        if (['log', 'players', 'portfolio'].includes(screen)) return activity(r);
+        return trade(r);
+      }
+
+      const bar = header ? ui.header : r;
+      const navW = wide ? Math.min(320, bar.w * .28) : bar.w;
+      const zoomW = wide ? 170 : bar.w;
+      const actionW = header ? Math.min(250, bar.w * .23) : wide ? 300 : bar.w;
+      const canTrade = !motion && mine() && !state.trade && !p.jail && state.winner === null &&
+        ['roll', 'manage'].includes(state.phase);
+      row(rect(bar.x, bar.y, navW, 38), [
+        ['Deeds', () => show('portfolio')],
+        ['Trade', canTrade && (() => beginTrade())],
+        ['Players', () => show('players')],
+        ['Log', () => show('log')],
+      ]);
+      toolbar(rect(wide ? bar.x + navW + 8 : bar.x, wide ? bar.y : y + side + 6, zoomW, 38));
+      const start = wide ? bar.x + navW + zoomW + 18 : bar.x;
+      const end = bar.x + bar.w - (header ? actionW + 10 : 0);
+      const stride = (end - start) / state.players.length;
+      state.players.forEach((player, i) => {
+        const chip = rect(start + i * stride, bar.y + (wide ? 0 : 42), stride - 4, 38);
+        const active = player === p;
+        box(chip, active ? '#294568' : '#101c30', active ? seats[i] : '#304466', 8);
+        text(name(i), chip.x + chip.w / 2, chip.y + 11, 12, seats[i], 'center', chip.w - 6);
+        text(player.bankrupt ? 'OUT' : player.jail ? 'Jail' : fmt(player.cash),
+          chip.x + chip.w / 2, chip.y + 26, 11, paper, 'center', chip.w - 6);
+      });
+      turnBar(header ? rect(bar.x + bar.w - actionW, bar.y, actionW, 38)
+        : rect(r.x + (r.w - actionW) / 2, y + side + bottom - 42, actionW, 40), motion);
     }
     return {
       sync, paint, zoom: zoomAt,
@@ -1137,5 +1161,5 @@
     };
   }
 
-  globalThis.TycoonUI = { create };
+  globalThis.TycoonUI = { create, breakDownBills };
 })();

@@ -6,6 +6,20 @@
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const ink = '#f4f7ff', muted = '#a8b9d4', blue = '#98c4ff', gold = '#ffda8c';
 
+  // The first and last tracks are deeper than the interior tracks. Use the
+  // same boundaries for rendering, pointer targets and camera destinations.
+  function perimeterGrid(square, tracks, depthRatio) {
+    const step = square.w / (tracks - 2 + 2 * depthRatio);
+    const depth = step * depthRatio;
+    const inset = i => i === 0 ? 0 : i === tracks ? square.w : depth + (i - 1) * step;
+    const inner = rect(square.x + depth, square.y + depth, square.w - 2 * depth, square.w - 2 * depth);
+    function cell(row, col) {
+      const left = inset(col - 1), top = inset(row - 1);
+      return rect(square.x + left, square.y + top, inset(col) - left, inset(row) - top);
+    }
+    return { step, inner, cell };
+  }
+
   function mount(canvas, scene) {
     const c = canvas.getContext('2d');
     const controller = new AbortController();
@@ -117,6 +131,8 @@
       if (ctx.online?.connection === 'offline') tool('Retry', 66, ctx.retry);
       else if (ctx.online) tool('⧉ ' + ctx.online.code, 89, copyInvite, 'Copy invite ' + ctx.online.code);
       text(ctx.title, left, top + bar / 2, compact ? 15 : 21, ink, 'left', x - left, 840);
+      // Let scenes use the spare header space without covering the title or system tools.
+      ui.header = rect(left + 140, top, Math.max(0, x - left - 146), bar);
       ui.drag = press?.moved ? press : null;
       ui.status = '';
       scene.paint(ui, ctx, r, now);
@@ -245,5 +261,5 @@
       },
     };
   }
-  globalThis.BoardCanvas = { mount };
+  globalThis.BoardCanvas = { mount, perimeterGrid };
 })();
